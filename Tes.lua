@@ -215,21 +215,21 @@ local function GetPlayerDataReplion()
     return result or PlayerData or nil
 end
 
-if isMobile then
-    pcall(function()
-        local ctrl = ReplicatedStorage:WaitForChild("Controllers", 5)
-        if ctrl then
-            local notifCtrl = ctrl:FindFirstChild("NotificationController")
-            if notifCtrl then Controllers.Notification = require(notifCtrl) end
-            local vfxCtrl = ctrl:FindFirstChild("VFXController")
-            if vfxCtrl then Controllers.VFX = require(vfxCtrl) end
-            local fishCtrl = ctrl:FindFirstChild("FishingController")
-            if fishCtrl then Controllers.Fishing = require(fishCtrl) end
-            local backCtrl = ctrl:FindFirstChild("BackpackController")
-            if backCtrl then Controllers.Backpack = require(backCtrl) end
-        end
-    end)
-end
+pcall(function()
+    local ctrl = ReplicatedStorage:FindFirstChild("Controllers") or ReplicatedStorage:WaitForChild("Controllers", 5)
+    if ctrl then
+        local notifCtrl = ctrl:FindFirstChild("NotificationController")
+        if notifCtrl then Controllers.Notification = require(notifCtrl) end
+        local vfxCtrl = ctrl:FindFirstChild("VFXController")
+        if vfxCtrl then Controllers.VFX = require(vfxCtrl) end
+        local fishCtrl = ctrl:FindFirstChild("FishingController")
+        if fishCtrl then Controllers.Fishing = require(fishCtrl) end
+        local autoFishCtrl = ctrl:FindFirstChild("AutoFishingController")
+        if autoFishCtrl then Controllers.AutoFishing = require(autoFishCtrl) end
+        local backCtrl = ctrl:FindFirstChild("BackpackController")
+        if backCtrl then Controllers.Backpack = require(backCtrl) end
+    end
+end)
 
 local origPlaySmallItemObtained
 pcall(function()
@@ -926,6 +926,32 @@ local function isHoldingFishingRod(char)
 end
 
 local _lastEquipTime = 0
+local _lastBoundRodUUID = nil
+
+-- Ambil rod yang SEDANG di-equip player dari replion EquippedItems
+-- Return: rod object {UUID, Id, ...} atau nil
+local function getPlayerEquippedRodData()
+    local result = nil
+    pcall(function()
+        local replion = GetPlayerDataReplion()
+        if not replion then return end
+        local ok1, equipped = pcall(function() return replion:Get("EquippedItems") end)
+        if not ok1 or not equipped then return end
+        local ok2, inv = pcall(function() return replion:GetExpect("Inventory") end)
+        if not ok2 or not inv or not inv["Fishing Rods"] then return end
+        -- EquippedItems biasanya berupa array/dict of UUIDs
+        for _, uuid in pairs(equipped) do
+            for _, rod in ipairs(inv["Fishing Rods"]) do
+                if rod.UUID == uuid then
+                    result = rod
+                    return
+                end
+            end
+        end
+    end)
+    return result
+end
+
 local function ensureRodEquipped(force)
     local lp = Players.LocalPlayer
     local char = lp and lp.Character
@@ -936,7 +962,7 @@ local function ensureRodEquipped(force)
     end
 
     local now = os.clock()
-    if not force and (now - _lastEquipTime < 0.4) then
+    if not force and (now - _lastEquipTime < 1.5) then
         return isHoldingFishingRod(char)
     end
     _lastEquipTime = now
@@ -944,51 +970,64 @@ local function ensureRodEquipped(force)
     local RE_EquipItem = Events.equipItemRemote or Events.equip_item or GetServerRemote("RE/EquipItem") or (net and net:FindFirstChild("RE/EquipItem"))
     local RE_EquipTool = Events.equipToolRemote or Events.equip_tool_remote or Events.equip or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.equip) or GetServerRemote("RE/EquipToolFromHotbar") or (net and net:FindFirstChild("RE/EquipToolFromHotbar"))
 
-    -- 1. Bind best rod to slot 1 in Replion inventory
-    pcall(function()
-        local replion = GetPlayerDataReplion()
-        if replion then
+    -- 1. Cari rod yang SEDANG di-equip player (dari EquippedItems replion)
+    --    Ini prioritas utama: jangan ganti rod yang player sudah pilih!
+    local targetRod = getPlayerEquippedRodData()
+
+    -- 2. Kalau tidak ada rod equipped di replion, baru fallback ke priority list
+    if not targetRod then
+        pcall(function()
+            local replion = GetPlayerDataReplion()
+            if not replion then return end
             local ok, inv = pcall(function() return replion:GetExpect("Inventory") end)
             if ok and inv and inv["Fishing Rods"] and #inv["Fishing Rods"] > 0 then
+                -- Fallback priority: hanya dipakai kalau player BENAR-BENAR tidak ada rod equipped
                 local priority = {257, 169, 126, 5, 7, 6, 80, 4, 78, 77, 85, 76, 79, 1}
-                local bestRod = nil
                 for _, id in ipairs(priority) do
                     for _, r in ipairs(inv["Fishing Rods"]) do
-                        if tonumber(r.Id) == id then bestRod = r; break end
+                        if tonumber(r.Id) == id then targetRod = r; break end
                     end
-                    if bestRod then break end
+                    if targetRod then break end
                 end
-                if not bestRod then bestRod = inv["Fishing Rods"][1] end
-
-                if bestRod and bestRod.UUID and RE_EquipItem then
-                    if RE_EquipItem:IsA("RemoteEvent") then
-                        RE_EquipItem:FireServer(bestRod.UUID, "Fishing Rods")
-                    elseif RE_EquipItem:IsA("RemoteFunction") then
-                        RE_EquipItem:InvokeServer(bestRod.UUID, "Fishing Rods")
-                    end
-                end
-            end
-        end
-    end)
-
-    -- 2. Equip Hotbar slot 1 (Holds rod on server & client)
-    if RE_EquipTool then
-        pcall(function()
-            if RE_EquipTool:IsA("RemoteEvent") then
-                RE_EquipTool:FireServer(1)
-            elseif RE_EquipTool:IsA("RemoteFunction") then
-                RE_EquipTool:InvokeServer(1)
+                if not targetRod then targetRod = inv["Fishing Rods"][1] end
             end
         end)
-    else
-        local bp = lp:FindFirstChild("Backpack")
-        if bp and char:FindFirstChild("Humanoid") then
-            for _, t in ipairs(bp:GetChildren()) do
-                if t:IsA("Tool") then
-                    local tName = t.Name:lower()
-                    if t:GetAttribute("ItemType") == "Fishing Rods" or tName:find("rod") then
-                        pcall(function() char.Humanoid:EquipTool(t) end)
-                        break
+    end
+
+    -- 3. Fire RE/EquipItem HANYA jika rod UUID berbeda atau dipaksa
+    if targetRod and targetRod.UUID and RE_EquipItem then
+        if _lastBoundRodUUID ~= targetRod.UUID or force then
+            _lastBoundRodUUID = targetRod.UUID
+            pcall(function()
+                if RE_EquipItem:IsA("RemoteEvent") then
+                    RE_EquipItem:FireServer(targetRod.UUID, "Fishing Rods")
+                elseif RE_EquipItem:IsA("RemoteFunction") then
+                    RE_EquipItem:InvokeServer(targetRod.UUID, "Fishing Rods")
+                end
+            end)
+        end
+    end
+
+    -- 4. Equip Hotbar slot 1 HANYA jika belum dipegang
+    if not isHoldingFishingRod(char) then
+        if RE_EquipTool then
+            pcall(function()
+                if RE_EquipTool:IsA("RemoteEvent") then
+                    RE_EquipTool:FireServer(1)
+                elseif RE_EquipTool:IsA("RemoteFunction") then
+                    RE_EquipTool:InvokeServer(1)
+                end
+            end)
+        else
+            local bp = lp:FindFirstChild("Backpack")
+            if bp and char:FindFirstChild("Humanoid") then
+                for _, t in ipairs(bp:GetChildren()) do
+                    if t:IsA("Tool") then
+                        local tName = t.Name:lower()
+                        if t:GetAttribute("ItemType") == "Fishing Rods" or tName:find("rod") then
+                            pcall(function() char.Humanoid:EquipTool(t) end)
+                            break
+                        end
                     end
                 end
             end
@@ -1000,12 +1039,6 @@ end
 
 local function equipRod()
     ensureRodEquipped(true)
-    if Config.autoFishing or Config.AutoCatch or Config.PerfectionEnchant then
-        pcall(function()
-            local r = Events.UpdateAutoFishing or Events.update_auto_fishing or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.UpdateAutoFishing) or GetServerRemote("RF/UpdateAutoFishingState")
-            if r then CallRemote(r, true) end
-        end)
-    end
 end
 
 pcall(function()
@@ -1311,6 +1344,9 @@ local LOCATIONS = {
     ["Elemental Island (Storm Area)"]=CFrame.new(-853.494629, 93.8661575, 5541.74609, 0.68788904, -3.32617915e-08, 0.725815892, 2.66287898e-08, 1, 2.05894359e-08, -0.725815892, 5.1643525e-09, 0.68788904),
     ["Elemental Island (Volcano Area)"]=CFrame.new(-619.441223, 107.02948, 5522.54736, -0.351876795, 4.22376578e-09, 0.936046302, 3.75576299e-08, 1, 9.60624735e-09, -0.936046302, 3.85358945e-08, -0.351876795),
     ["Elemental Island (Blizzard Area)"]=CFrame.new(-1082.68604, 124.093239, 5538.86182, -0.394805819, 5.95509704e-08, -0.918764591, -6.92057398e-08, 1, 9.45550127e-08, 0.918764591, 1.00914647e-07, -0.394805819),
+    ["Hydra Throne - Lava Area"]=CFrame.new(-1275.4125, -855.4992, 5544.4956, -0.958041, 0.000000, 0.286631, 0.000000, 1.000000, -0.000000, -0.286631, -0.000000, -0.958041),
+    ["Hydra Throne - Ice Area"]=CFrame.new(-1238.0322, -855.2133, 5585.0435, -0.181977, -0.000000, 0.983303, -0.000000, 1.000000, 0.000000, -0.983303, -0.000000, -0.181977),
+    ["Hydra Throne - Storm Area"]=CFrame.new(-1318.4458, -855.8404, 5642.5874, 0.873372, 0.000000, -0.487054, -0.000000, 1.000000, 0.000000, 0.487054, 0.000000, 0.873372),
 }
 
 local function NormalizeTargetCFrame(targetCFrame)
@@ -1467,9 +1503,13 @@ local function UB_init()
     return true
 end
 
-local NOTIF_DELAY_DURATION = 3.5
-local NOTIF_DELAY_DURATION_V1 = 3.5
-local _currentNotifDelayDuration = 3.5
+local NOTIF_DELAY_DURATION        = 8   -- Cloudy Fishing (UB) & Cloudy V1
+local NOTIF_DELAY_DURATION_V1     = 8   -- Cloudy V1
+local NOTIF_DELAY_DURATION_YTTA   = 18  -- Ultra Blatant (Cloudy Max)
+local NOTIF_DELAY_DURATION_INST   = 6   -- Instant Fishing normal
+local NOTIF_DELAY_DURATION_INSTV2 = 8   -- Super Instant (Instant V2)
+local NOTIF_DELAY_DURATION_1N     = 1   -- Cloudy 1N (cepat)
+local _currentNotifDelayDuration  = 8
 local _notifDelayActive = false
 local _notifHooksApplied = false
 
@@ -1741,7 +1781,6 @@ local function CompleteFishing(quality)
 end
 
 local function legit_fishing_loop()
-    UB_init()
     local charge = (Config.UB and Config.UB.Remotes and Config.UB.Remotes.ChargeFishingRod) or GetServerRemote("RF/ChargeFishingRod")
     local reqMinigame = (Config.UB and Config.UB.Remotes and Config.UB.Remotes.RequestMinigame) or GetServerRemote("RF/RequestFishingMinigameStarted")
     local completedRE = (Config.UB and Config.UB.Remotes and Config.UB.Remotes.FishingCompletedRE) or GetServerRemote("RE/CatchFishCompleted")
@@ -1749,21 +1788,27 @@ local function legit_fishing_loop()
 
     while Config.AutoCatch do
         local ok, err = pcall(function()
-            ensureRodEquipped()
+            ensureRodEquipped(false)
             local currentTime = tick()
+
+            -- 1. Cast / Charge Rod
             if charge and charge.Parent then
                 pcall(function() charge:InvokeServer({[1] = currentTime}) end)
             end
+
+            -- 2. Request Minigame Start
             local qualityParam = 1
             if reqMinigame and reqMinigame.Parent then
                 pcall(function() reqMinigame:InvokeServer(1, qualityParam, currentTime) end)
             end
 
-            local catchDelay = math.clamp(Config.CatchDelay or 0.7, 0.05, 10)
-            task.wait(catchDelay)
+            -- 3. Delay penarikan ikan (Kecepatan Tarik sesuai Input Player)
+            local pullDelay = math.clamp(tonumber(Config.CatchDelay) or 0.7, 0.01, 10)
+            task.wait(pullDelay)
 
             if not Config.AutoCatch then return end
 
+            -- 4. Tarik ikan / Complete Catch
             local q = Config.CatchQuality or "Perfect"
             if completedRE and completedRE.Parent then
                 pcall(completedRE.FireServer, completedRE, q)
@@ -1771,6 +1816,7 @@ local function legit_fishing_loop()
                 pcall(completedRF.InvokeServer, completedRF, q)
             end
 
+            -- 5. Jeda wajar sebelum cast berikutnya agar tidak glitch/hidup-mati
             task.wait(0.35)
         end)
         if not ok then task.wait(0.1) end
@@ -1781,18 +1827,29 @@ local function onToggleLegitFishing(val)
     Config.AutoCatch = val
     Config.autoFishing = val
     if val then
-        equipRod()
+        -- Pastikan mode mancing lain mati
+        if Config.UB.Active then onToggleUB(false) end
+        if Config.amblatant then onToggleYTTA(false) end
+        if Config.CloudyV1.Active then onToggleCloudyV1(false) end
+        if Config.Cloudy1N.Active then onToggleCloudy1N(false) end
+        if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
+        if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
+
+        ensureRodEquipped(false)
         task.wait(0.1)
+
+        -- Matikan server-side auto fishing bawaan agar tidak bentrok dengan delay tarik custom kita
         pcall(function()
             local r = Events.UpdateAutoFishing or Events.update_auto_fishing or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.UpdateAutoFishing) or GetServerRemote("RF/UpdateAutoFishingState")
             if r then
                 if r:IsA("RemoteFunction") then
-                    task.spawn(function() pcall(r.InvokeServer, r, true) end)
+                    pcall(r.InvokeServer, r, false)
                 elseif r:IsA("RemoteEvent") then
-                    r:FireServer({ Active = true })
+                    r:FireServer({ Active = false })
                 end
             end
         end)
+
         pcall(function()
             local m = GetServerRemote("RF/MarkAutoFishingUsed") or GetServerRemote("RE/MarkAutoFishingUsed")
             if m then
@@ -1803,12 +1860,13 @@ local function onToggleLegitFishing(val)
                 end
             end
         end)
+
         if Tasks.legitFishingTask then
             pcall(task.cancel, Tasks.legitFishingTask)
             Tasks.legitFishingTask = nil
         end
         Tasks.legitFishingTask = task.spawn(legit_fishing_loop)
-        NotifySuccess("Legit Fishing", "Auto Fishing diaktifkan! Catch Delay: " .. tostring(Config.CatchDelay or 0.7) .. "s")
+        NotifySuccess("Legit Fishing", "Legit Fishing Aktif! Kecepatan Tarik: " .. tostring(Config.CatchDelay or 0.7) .. "s")
     else
         Config.AutoCatch = false
         Config.autoFishing = false
@@ -1816,6 +1874,7 @@ local function onToggleLegitFishing(val)
             pcall(task.cancel, Tasks.legitFishingTask)
             Tasks.legitFishingTask = nil
         end
+
         pcall(function()
             local r = Events.UpdateAutoFishing or Events.update_auto_fishing or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.UpdateAutoFishing) or GetServerRemote("RF/UpdateAutoFishingState")
             if r then
@@ -1826,11 +1885,12 @@ local function onToggleLegitFishing(val)
                 end
             end
         end)
+
         safeFire(function()
             local cancel = Events.cancel_fishing_input or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.CancelFishingInputs) or GetServerRemote("RF/CancelFishingInputs")
             if cancel then CallRemote(cancel) end
         end)
-        NotifyWarning("Legit Fishing", "Auto Fishing dimatikan.")
+        NotifyWarning("Legit Fishing", "Legit Fishing dimatikan.")
     end
 end
 
@@ -1908,7 +1968,7 @@ local function onToggleCloudy1N(value)
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
-        _currentNotifDelayDuration = 1
+        _currentNotifDelayDuration = NOTIF_DELAY_DURATION_1N
         enableNotifDelay()
         patchInstantBaitOverrideToCastPosition(false)
         _G.QHBetaAnimSpeed = false
@@ -1985,7 +2045,7 @@ local function onToggleYTTA(value)
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
-        _currentNotifDelayDuration = NOTIF_DELAY_DURATION
+        _currentNotifDelayDuration = NOTIF_DELAY_DURATION_YTTA
         enableNotifDelay()
         patchInstantBaitOverrideToCastPosition(true); equipRod(); task.wait(0.3)
         saveCount = 0; needCast = true
@@ -4775,17 +4835,6 @@ if KaitunTab then
             end
         end
     end)
-    pcall(function()
-        if Controllers.Fishing then
-            if Controllers.Fishing.ToggleAutoFishing then
-                Controllers.Fishing:ToggleAutoFishing(true)
-            elseif Controllers.Fishing.StartAutoFishing then
-                Controllers.Fishing:StartAutoFishing()
-            elseif Controllers.Fishing.SetAutoFishing then
-                Controllers.Fishing:SetAutoFishing(true)
-            end
-        end
-    end)
     if not Tasks.legitFishingTask then
         Tasks.legitFishingTask = task.spawn(legit_fishing_loop)
     end
@@ -4807,17 +4856,6 @@ local function Kaitun_StopLegitFishing()
                 task.spawn(function() pcall(r.InvokeServer, r, false) end)
             elseif r:IsA("RemoteEvent") then
                 r:FireServer({ Active = false })
-            end
-        end
-    end)
-    pcall(function()
-        if Controllers.Fishing then
-            if Controllers.Fishing.ToggleAutoFishing then
-                Controllers.Fishing:ToggleAutoFishing(false)
-            elseif Controllers.Fishing.StopAutoFishing then
-                Controllers.Fishing:StopAutoFishing()
-            elseif Controllers.Fishing.SetAutoFishing then
-                Controllers.Fishing:SetAutoFishing(false)
             end
         end
     end)
@@ -5412,6 +5450,7 @@ end
                 local num = tonumber(val:match("[%d%.]+"))
                 if num then
                     _G.Kaitun.CatchDelay = num
+                    Config.CatchDelay = num
                     NotifyInfo("Legit Fishing", "Catch Delay diatur ke: " .. tostring(num) .. " detik")
                 end
             end,
@@ -5425,8 +5464,10 @@ end
             Callback = function(text)
                 local num = tonumber(text)
                 if num and num > 0 then
-                    _G.Kaitun.CatchDelay = math.clamp(num, 0.05, 10)
-                    NotifyInfo("Legit Fishing", "Custom Catch Delay: " .. tostring(_G.Kaitun.CatchDelay) .. "s")
+                    local delayVal = math.clamp(num, 0.01, 10)
+                    _G.Kaitun.CatchDelay = delayVal
+                    Config.CatchDelay = delayVal
+                    NotifyInfo("Legit Fishing", "Custom Catch Delay: " .. tostring(delayVal) .. "s")
                 end
             end,
             Finished = true
@@ -7367,6 +7408,1089 @@ if MainTab then
             end
         })
 
+        local Section_MainTab_ElementalPuzzle = MainTab:AddSection("Auto Complete Puzzle (Elemental Island)")
+
+        Section_MainTab_ElementalPuzzle:AddParagraph({
+            Title = "Panduan Auto Complete Puzzle",
+            Content = "1. Pilih Phase puzzle pada dropdown di bawah.\n2. Aktifkan toggle Auto Solve Puzzle.\n3. Karakter otomatis teleport ke spot mancing phase tersebut dan equip rod.\n4. Aktifkan fitur mancing otomatis pilihan Anda di tab Fishing.\n5. Saat ikan tertangkap, script otomatis unequip rod, teleport ke Altar, memegang ikan, dan melakukan sacrifice.\n6. Script otomatis teleport dan memutar semua cermin sesuai urutan hingga gerbang terbuka."
+        })
+
+        local ELEMENTAL_PHASES = {
+            ["Phase 1 (Lava)"] = {
+                Name = "Phase 1 (Lava)",
+                FishName = "Magma Pufferfish",
+                FishId = 1187,
+                FishAliases = {"magma pufferfish", "magma puffer", "pufferfish magma"},
+                FishingSpot = CFrame.new(-756.100159, 7.19089746, 5196.68555, 0.944879889, -6.31763797e-08, 0.327417105, 8.49154063e-08, 1, -5.21001589e-08, -0.327417105, 7.7031153e-08, 0.944879889),
+                SacrificeAltar = CFrame.new(-721.80188, 7.28811407, 5195.4292, -0.994552195, 4.42164634e-08, -0.104239859, 7.03306497e-08, 1, -2.46844508e-07, 0.104239859, -2.52831001e-07, -0.994552195),
+                Mirrors = {
+                    { Name = "Cermin 1", Rotations = 1, CFrame = CFrame.new(-779.189819, 7.28811502, 5125.5708, -0.511352599, -3.8752006e-09, 0.859371006, -7.89878953e-08, 1, -4.2490921e-08, -0.859371006, -8.96077523e-08, -0.511352599) },
+                    { Name = "Cermin 2", Rotations = 2, CFrame = CFrame.new(-736.490173, 7.28811502, 5207.13818, -0.999990463, -4.2442001e-09, 0.00437263818, -4.20631352e-09, 1, 8.67364669e-09, -0.00437263818, 8.6551708e-09, -0.999990463) },
+                    { Name = "Cermin 3", Rotations = 3, CFrame = CFrame.new(-759.379578, 7.28811502, 5083.60693, 0.972271025, -7.37087049e-08, 0.233856902, 5.42628378e-08, 1, 8.95869121e-08, -0.233856902, -7.44130162e-08, 0.972271025) }
+                }
+            },
+            ["Phase 2 (Ice)"] = {
+                Name = "Phase 2 (Ice)",
+                FishName = "Tide Crest Dolphin",
+                FishId = 1189,
+                FishAliases = {"tide crest dolphin", "tidecrest dolphin", "crest dolphin", "tide dolphin"},
+                FishingSpot = CFrame.new(-820.321411, 16.9663963, 5086.92334, 0.787774205, -5.13356042e-08, 0.615964115, 9.39224662e-08, 1, -3.67782675e-08, -0.615964115, 8.68258425e-08, 0.787774205),
+                SacrificeAltar = CFrame.new(-809.819824, 18.5663929, 5079.64746, 0.786199272, -6.41513722e-08, -0.617973089, 7.11916215e-08, 1, -1.32377531e-08, 0.617973089, -3.35869927e-08, 0.786199272),
+                Mirrors = {
+                    { Name = "Cermin 1", Rotations = 2, CFrame = CFrame.new(-825.543213, 18.9663944, 5114.33154, -0.905835032, 4.24475033e-08, 0.423630595, -1.46211381e-08, 1, -1.3146321e-07, -0.423630595, -1.2527795e-07, -0.905835032) },
+                    { Name = "Cermin 2", Rotations = 3, CFrame = CFrame.new(-804.111267, 18.9663944, 5092.79736, 0.745718658, 5.36010063e-08, -0.666260958, -9.85756472e-08, 1, -2.98812211e-08, 0.666260958, 8.7960089e-08, 0.745718658) }
+                }
+            },
+            ["Phase 3 (Storm)"] = {
+                Name = "Phase 3 (Storm)",
+                FishName = "Thunderstorm Jelly",
+                FishId = 1201,
+                FishAliases = {"thunderstorm jelly", "thunderstorm jellyfish", "storm jelly", "thunder jelly"},
+                FishingSpot = CFrame.new(-913.693726, 30.0566025, 5119.1626, -0.650854886, 3.75727645e-08, 0.759202182, 1.15351133e-08, 1, -3.96008879e-08, -0.759202182, -1.70169496e-08, -0.650854886),
+                SacrificeAltar = CFrame.new(-898.454773, 30.0566025, 5096.11572, 0.855076611, 5.34130162e-09, -0.518501699, 4.79077364e-08, 1, 8.93074912e-08, 0.518501699, -1.01204989e-07, 0.855076611),
+                Mirrors = {
+                    { Name = "Cermin 1", Rotations = 1, CFrame = CFrame.new(-910.090271, 30.0566044, 5141.2749, -0.979036391, 7.86764858e-08, 0.203685403, 7.98179371e-08, 1, -2.61099387e-09, -0.203685403, 1.37014906e-08, -0.979036391) },
+                    { Name = "Cermin 2", Rotations = 2, CFrame = CFrame.new(-964.99054, 30.0566635, 5143.43604, 0.955473065, 9.48174375e-08, 0.295078307, -9.46234877e-08, 1, -1.49358588e-08, -0.295078307, -1.36505269e-08, 0.955473065) },
+                    { Name = "Cermin 3", Rotations = 3, CFrame = CFrame.new(-921.886108, 30.0566044, 5101.30762, 0.236201584, 6.64319799e-08, -0.971704066, -1.99023731e-09, 1, 6.78826879e-08, 0.971704066, -1.41000767e-08, 0.236201584) }
+                }
+            }
+        }
+
+        local selectedPuzzlePhase = "Phase 1 (Lava)"
+
+        local function checkItemMatchesPhaseFish(item, phaseConfig)
+            if not item or type(item) ~= "table" or not phaseConfig then return false end
+            local targetId = tonumber(phaseConfig.FishId)
+            local iId = tonumber(item.Id)
+
+            -- 1. Exact numeric item ID check
+            if targetId and iId and iId == targetId then
+                return true
+            end
+
+            -- 2. Verify that this item is NOT a Rod, Bait, Potion, Boat, etc.
+            local rawName = tostring(item.Identifier or item.Name or ""):lower()
+            if rawName:find("rod") or rawName:find("bait") or rawName:find("potion") or rawName:find("stone") or rawName:find("totem") or rawName:find("boat") then
+                return false
+            end
+
+            -- 3. Resolve item display name from ItemUtility / GetFishNameAndRarity
+            local resolvedName = nil
+            if typeof(GetFishNameAndRarity) == "function" then
+                pcall(function()
+                    local n = GetFishNameAndRarity(item)
+                    if n and n ~= "Unknown" then resolvedName = tostring(n):lower() end
+                end)
+            end
+            if not resolvedName and ItemUtility and item.Id then
+                pcall(function()
+                    local d = ItemUtility:GetItemData(item.Id)
+                    if d and d.Data and d.Data.Name then resolvedName = tostring(d.Data.Name):lower() end
+                end)
+            end
+
+            local testName = resolvedName or rawName
+            if testName == "" then return false end
+
+            if testName:find("rod") or testName:find("bait") or testName:find("potion") or testName:find("stone") or testName:find("totem") or testName:find("boat") then
+                return false
+            end
+
+            -- Check specific full aliases
+            if phaseConfig.FishAliases and type(phaseConfig.FishAliases) == "table" then
+                for _, alias in ipairs(phaseConfig.FishAliases) do
+                    if alias ~= "" and testName:find(alias:lower(), 1, true) then
+                        return true
+                    end
+                end
+            end
+
+            if phaseConfig.FishName and phaseConfig.FishName ~= "" then
+                local fn = tostring(phaseConfig.FishName):lower()
+                if testName:find(fn, 1, true) then
+                    return true
+                end
+            end
+
+            return false
+        end
+
+        local function checkToolMatchesPhaseFish(tool, phaseConfig)
+            if not tool or not tool:IsA("Tool") or not phaseConfig then return false end
+            local tName = tool.Name:lower()
+
+            if tName:find("rod") or tName:find("bait") or tName:find("potion") or tName:find("stone") or tName:find("totem") or tName:find("boat") then
+                return false
+            end
+            if typeof(isRodTool) == "function" and isRodTool(tool) then
+                return false
+            end
+
+            local targetId = tonumber(phaseConfig.FishId)
+            local tId = tonumber(tool:GetAttribute("ItemId")) or tonumber(tool:GetAttribute("Id"))
+
+            if targetId and tId and tId == targetId then
+                return true
+            end
+
+            if phaseConfig.FishAliases and type(phaseConfig.FishAliases) == "table" then
+                for _, alias in ipairs(phaseConfig.FishAliases) do
+                    if alias ~= "" and tName:find(alias:lower(), 1, true) then
+                        return true
+                    end
+                end
+            end
+
+            if phaseConfig.FishName and phaseConfig.FishName ~= "" then
+                local fn = tostring(phaseConfig.FishName):lower()
+                if tName:find(fn, 1, true) then
+                    return true
+                end
+            end
+
+            return false
+        end
+
+        local function getPhaseFishInfo(phaseConfig)
+            if not phaseConfig then return false, 0, nil, nil end
+            local count = 0
+            local targetUUID = nil
+            local targetTool = nil
+
+            -- 1. Scan player inventory items strictly in Replion Data -> Inventory.Items
+            pcall(function()
+                local replion = GetPlayerDataReplion and GetPlayerDataReplion()
+                if replion then
+                    local ok, inv = pcall(function()
+                        return (replion.GetExpect and replion:GetExpect("Inventory")) or (replion.Get and replion:Get("Inventory"))
+                    end)
+                    if ok and inv and inv.Items and type(inv.Items) == "table" then
+                        for _, item in ipairs(inv.Items) do
+                            if type(item) == "table" and item.UUID and checkItemMatchesPhaseFish(item, phaseConfig) then
+                                local q = tonumber(item.Count or item.Quantity or 1) or 1
+                                count = count + q
+                                if not targetUUID then
+                                    targetUUID = item.UUID
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+
+            -- 2. Scan physical Tool in Character / Backpack (to grab targetTool reference and fallback only if count == 0)
+            pcall(function()
+                local lp = Players.LocalPlayer
+                local containers = {
+                    lp and lp.Character,
+                    lp and lp:FindFirstChild("Backpack")
+                }
+
+                for _, container in ipairs(containers) do
+                    if container then
+                        for _, tool in ipairs(container:GetChildren()) do
+                            if checkToolMatchesPhaseFish(tool, phaseConfig) then
+                                if not targetTool then
+                                    targetTool = tool
+                                end
+                                if count == 0 then
+                                    count = count + 1
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+
+            return count > 0, count, targetUUID, targetTool
+        end
+
+        local function unequipAllToolsLocal()
+            pcall(function()
+                local char = LocalPlayer.Character
+                if char and char:FindFirstChildOfClass("Humanoid") then
+                    char.Humanoid:UnequipTools()
+                end
+                local RE_Unequip = GetServerRemote("RE/UnequipToolFromHotbar") or GetServerRemote("RF/UnequipToolFromHotbar")
+                if RE_Unequip then
+                    pcall(function()
+                        if RE_Unequip:IsA("RemoteEvent") then
+                            RE_Unequip:FireServer()
+                        elseif RE_Unequip:IsA("RemoteFunction") then
+                            RE_Unequip:InvokeServer()
+                        end
+                    end)
+                end
+                if Events.unequip then
+                    pcall(function() Events.unequip:FireServer() end)
+                end
+            end)
+        end
+
+        local function equipPhaseFish(phaseConfig)
+            local hasFish, count, uuid, tool = getPhaseFishInfo(phaseConfig)
+            if not hasFish then return false end
+
+            local lp = Players.LocalPlayer
+            local char = lp and lp.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+            if hum then
+                hum:UnequipTools()
+                task.wait(0.2)
+            end
+
+            if tool and tool.Parent and hum then
+                pcall(function() hum:EquipTool(tool) end)
+                task.wait(0.3)
+            end
+
+            if uuid then
+                local RE_Equip = GetServerRemote("RE/EquipItem") or (net and net:FindFirstChild("RE/EquipItem"))
+                if RE_Equip then
+                    pcall(function()
+                        if RE_Equip:IsA("RemoteEvent") then
+                            RE_Equip:FireServer(uuid)
+                        elseif RE_Equip:IsA("RemoteFunction") then
+                            RE_Equip:InvokeServer(uuid)
+                        end
+                    end)
+                    task.wait(0.3)
+                end
+            end
+
+            return true
+        end
+
+        local function triggerPuzzleProximityPrompt(maxDist, holdTimeOverride)
+            maxDist = maxDist or 35
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if not hrp then return false end
+
+            local targetPrompt = nil
+            local closestDist = maxDist
+
+            for _, desc in ipairs(Workspace:GetDescendants()) do
+                if desc:IsA("ProximityPrompt") and desc.Enabled then
+                    local pPos = nil
+                    if desc.Parent:IsA("BasePart") then
+                        pPos = desc.Parent.Position
+                    elseif desc.Parent:IsA("Model") and desc.Parent.PrimaryPart then
+                        pPos = desc.Parent.PrimaryPart.Position
+                    elseif desc.Parent:IsA("Attachment") then
+                        pPos = desc.Parent.WorldPosition
+                    end
+
+                    if pPos then
+                        local d = (hrp.Position - pPos).Magnitude
+                        if d < closestDist then
+                            closestDist = d
+                            targetPrompt = desc
+                        end
+                    end
+                end
+            end
+
+            if targetPrompt then
+                targetPrompt.RequiresLineOfSight = false
+                targetPrompt.MaxActivationDistance = math.max(targetPrompt.MaxActivationDistance or 10, 35)
+                local holdTime = holdTimeOverride or ((targetPrompt.HoldDuration and targetPrompt.HoldDuration > 0) and targetPrompt.HoldDuration or 0.3)
+
+                if typeof(fireproximityprompt) == "function" then
+                    pcall(function() fireproximityprompt(targetPrompt, 0) end)
+                    pcall(function() fireproximityprompt(targetPrompt, holdTime) end)
+                    pcall(function() fireproximityprompt(targetPrompt) end)
+                end
+
+                pcall(function() targetPrompt:InputHoldBegin() end)
+                task.wait(holdTime + 0.1)
+                pcall(function() targetPrompt:InputHoldEnd() end)
+
+                if typeof(fireproximityprompt) == "function" then
+                    pcall(function() fireproximityprompt(targetPrompt) end)
+                end
+                return true
+            end
+            return false
+        end
+
+        local function rotateMirrorAt(mirrorCFrame, rotations, mirrorName)
+            mirrorName = mirrorName or "Cermin"
+            local hrp = getHRP()
+            if not hrp then return false end
+
+            TeleportTo(mirrorCFrame)
+            task.wait(0.7)
+
+            for i = 1, rotations do
+                NotifyInfo("Elemental Puzzle", string.format("Memutar %s (%d/%d)...", mirrorName, i, rotations))
+                local ok = triggerPuzzleProximityPrompt(35, 0.2)
+                if not ok then
+                    task.wait(0.3)
+                    triggerPuzzleProximityPrompt(35, 0.2)
+                end
+                task.wait(0.6)
+            end
+
+            NotifySuccess("Elemental Puzzle", string.format("%s berhasil diputar %dx.", mirrorName, rotations))
+            return true
+        end
+
+        local function sacrificeFishAtAltar(phaseConfig)
+            if not phaseConfig or not phaseConfig.SacrificeAltar then
+                NotifyWarning("Elemental Puzzle", "Lokasi altar untuk phase ini belum tersedia.")
+                return false
+            end
+
+            local hasFish = getPhaseFishInfo(phaseConfig)
+            if not hasFish then
+                NotifyWarning("Elemental Puzzle", "Belum memiliki " .. (phaseConfig.FishName or "ikan yang dibutuhkan") .. ".")
+                return false
+            end
+
+            NotifyInfo("Elemental Puzzle", "Unequip rod & Teleport ke Altar...")
+            unequipAllToolsLocal()
+            task.wait(0.4)
+
+            TeleportTo(phaseConfig.SacrificeAltar)
+            task.wait(0.8)
+
+            NotifyInfo("Elemental Puzzle", "Memegang " .. (phaseConfig.FishName or "ikan") .. "...")
+            equipPhaseFish(phaseConfig)
+            task.wait(0.6)
+
+            NotifyInfo("Elemental Puzzle", "Berinteraksi dengan Altar...")
+            local interacted = triggerPuzzleProximityPrompt(35, 0.5)
+            if not interacted then
+                task.wait(0.5)
+                triggerPuzzleProximityPrompt(35, 0.5)
+            end
+
+            local _, _, uuid = getPhaseFishInfo(phaseConfig)
+            if uuid then
+                local placeRemote = GetServerRemote("RE/PlacedItem") or GetServerRemote("RE/PlacePressureItem")
+                if placeRemote then
+                    pcall(function() placeRemote:FireServer(uuid) end)
+                end
+            end
+
+            task.wait(1)
+            NotifySuccess("Elemental Puzzle", "Berhasil sacrifice di Altar.")
+            return true
+        end
+
+        local function rotateAllPhaseMirrors(phaseConfig)
+            if not phaseConfig or not phaseConfig.Mirrors or #phaseConfig.Mirrors == 0 then
+                NotifyWarning("Elemental Puzzle", "Data cermin untuk phase ini belum tersedia.")
+                return false
+            end
+
+            for idx, mirror in ipairs(phaseConfig.Mirrors) do
+                rotateMirrorAt(mirror.CFrame, mirror.Rotations, mirror.Name)
+                task.wait(0.5)
+            end
+            NotifySuccess("Elemental Puzzle", "Semua cermin berhasil diputar.")
+            return true
+        end
+
+        local function formatElementalPuzzleStatus(phaseConfig, statusStep)
+            local lines = {}
+            local pName = phaseConfig and phaseConfig.Name or selectedPuzzlePhase
+            local fName = phaseConfig and phaseConfig.FishName or "Ikan Khusus"
+            local hasFish, fCount = getPhaseFishInfo(phaseConfig)
+
+            table.insert(lines, "Phase: " .. pName)
+            table.insert(lines, string.format("Status Ikan (%s): %s", fName, hasFish and string.format("Ada (x%d)", fCount) or "Belum Ada"))
+            table.insert(lines, "Status Alur: " .. (statusStep or "Menunggu"))
+            return table.concat(lines, "\n")
+        end
+
+        local elementalPuzzleStatusParagraph = Section_MainTab_ElementalPuzzle:AddParagraph({
+            Title = "Status Puzzle",
+            Content = formatElementalPuzzleStatus(ELEMENTAL_PHASES[selectedPuzzlePhase], "Menunggu")
+        })
+
+        local autoElementalPuzzleState = false
+        local autoElementalPuzzleThread = nil
+        local puzzleSavedPos = nil
+
+        local function runAutoElementalPuzzleLoop()
+            local phaseConfig = ELEMENTAL_PHASES[selectedPuzzlePhase]
+            if not phaseConfig or not phaseConfig.FishingSpot or not phaseConfig.SacrificeAltar then
+                NotifyWarning("Elemental Puzzle", "Data untuk " .. selectedPuzzlePhase .. " belum tersedia.")
+                autoElementalPuzzleState = false
+                return
+            end
+
+            while autoElementalPuzzleState do
+                pcall(function()
+                    local hasFish, count = getPhaseFishInfo(phaseConfig)
+
+                    if not hasFish then
+                        SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(phaseConfig, "Teleport ke spot mancing & equip rod"))
+                        NotifyInfo("Elemental Puzzle", "Teleport ke spot mancing " .. phaseConfig.Name .. "...")
+                        TeleportTo(phaseConfig.FishingSpot)
+                        task.wait(0.6)
+                        ensureRodEquipped(true)
+                        NotifySuccess("Elemental Puzzle", "Tiba di spot mancing. Silakan aktifkan auto fishing.")
+
+                        while autoElementalPuzzleState do
+                            local gotFish, fishCount = getPhaseFishInfo(phaseConfig)
+                            if gotFish then
+                                hasFish = true
+                                count = fishCount
+                                break
+                            end
+                            SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(phaseConfig, "Menunggu ikan terpancing"))
+                            task.wait(1.5)
+                        end
+                    end
+
+                    if autoElementalPuzzleState and hasFish then
+                        SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(phaseConfig, "Teleport ke Altar & sacrifice ikan"))
+                        NotifySuccess("Elemental Puzzle", phaseConfig.FishName .. " ditemukan! Memulai sacrifice...")
+
+                        sacrificeFishAtAltar(phaseConfig)
+                        task.wait(1)
+
+                        SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(phaseConfig, "Memutar cermin"))
+                        NotifyInfo("Elemental Puzzle", "Memulai rotasi cermin...")
+
+                        rotateAllPhaseMirrors(phaseConfig)
+                        task.wait(1)
+
+                        SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(phaseConfig, "Selesai"))
+                        NotifySuccess("Elemental Puzzle", phaseConfig.Name .. " berhasil diselesaikan!")
+
+                        if puzzleSavedPos then
+                            task.wait(1.5)
+                            TeleportTo(puzzleSavedPos)
+                            puzzleSavedPos = nil
+                        end
+
+                        autoElementalPuzzleState = false
+                    end
+                end)
+                task.wait(2)
+            end
+        end
+
+        Section_MainTab_ElementalPuzzle:AddDropdown("Dropdown_SelectPuzzlePhase", {
+            Title = "Pilih Phase Puzzle",
+            Values = {"Phase 1 (Lava)", "Phase 2 (Ice)", "Phase 3 (Storm)"},
+            Default = "Phase 1 (Lava)",
+            Multi = false,
+            Callback = function(val)
+                if val then
+                    selectedPuzzlePhase = val
+                    local cfg = ELEMENTAL_PHASES[val]
+                    SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(cfg, "Menunggu"))
+                end
+            end
+        })
+
+        Section_MainTab_ElementalPuzzle:AddToggle("Toggle_AutoSolveElementalPuzzle", {
+            Title = "Auto Solve Puzzle",
+            Description = "Otomatis mancing, sacrifice di altar, dan putar semua cermin",
+            Default = false,
+            Callback = function(state)
+                autoElementalPuzzleState = state
+                if state then
+                    local hrp = getHRP()
+                    if hrp and not puzzleSavedPos then
+                        puzzleSavedPos = hrp.CFrame
+                    end
+                    if autoElementalPuzzleThread then
+                        pcall(function() task.cancel(autoElementalPuzzleThread) end)
+                    end
+                    autoElementalPuzzleThread = task.spawn(runAutoElementalPuzzleLoop)
+                    NotifySuccess("Elemental Puzzle", "Auto Solve Puzzle aktif.")
+                else
+                    if autoElementalPuzzleThread then
+                        pcall(function() task.cancel(autoElementalPuzzleThread) end)
+                        autoElementalPuzzleThread = nil
+                    end
+                    if puzzleSavedPos then
+                        TeleportTo(puzzleSavedPos)
+                        puzzleSavedPos = nil
+                    end
+                    local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
+                    SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(cfg, "Dimatikan"))
+                    NotifyInfo("Elemental Puzzle", "Auto Solve Puzzle dimatikan.")
+                end
+            end
+        })
+
+        Section_MainTab_ElementalPuzzle:AddButton({
+            Title = "Refresh Status Puzzle",
+            Description = "Pindai ulang ikan di tas dan perbarui status",
+            Callback = function()
+                local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
+                SafeUpdateParagraph(elementalPuzzleStatusParagraph, formatElementalPuzzleStatus(cfg, "Status Diperbarui"))
+                local hasFish, count = getPhaseFishInfo(cfg)
+                NotifyInfo("Elemental Puzzle", string.format("Status ikan (%s): %s", cfg.FishName or "Ikan", hasFish and ("Ada (x" .. count .. ")") or "Belum Ada"))
+            end
+        })
+
+        Section_MainTab_ElementalPuzzle:AddButton({
+            Title = "Sacrifice Fish Manual",
+            Description = "Unequip rod, TP ke Altar, pegang ikan & klik altar",
+            Callback = function()
+                task.spawn(function()
+                    local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
+                    sacrificeFishAtAltar(cfg)
+                end)
+            end
+        })
+
+        Section_MainTab_ElementalPuzzle:AddButton({
+            Title = "Rotate Mirrors Manual",
+            Description = "Teleport & putar semua cermin pada phase terpilih",
+            Callback = function()
+                task.spawn(function()
+                    local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
+                    rotateAllPhaseMirrors(cfg)
+                end)
+            end
+        })
+
+        local puzzleLocationsList = {
+            "Spot Mancing",
+            "Altar Sacrifice",
+            "Cermin 1",
+            "Cermin 2",
+            "Cermin 3"
+        }
+        local selectedPuzzleLocation = puzzleLocationsList[1]
+
+        Section_MainTab_ElementalPuzzle:AddDropdown("Dropdown_ElementalPuzzleLocations", {
+            Title = "Pilih Lokasi Teleport",
+            Values = puzzleLocationsList,
+            Default = puzzleLocationsList[1],
+            Multi = false,
+            Callback = function(val)
+                if val then selectedPuzzleLocation = val end
+            end
+        })
+
+        Section_MainTab_ElementalPuzzle:AddButton({
+            Title = "Teleport ke Lokasi",
+            Description = "Teleport ke lokasi yang dipilih pada dropdown di atas",
+            Callback = function()
+                local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
+                if not cfg then return end
+
+                if selectedPuzzleLocation == "Spot Mancing" then
+                    if cfg.FishingSpot then
+                        TeleportTo(cfg.FishingSpot)
+                        ensureRodEquipped(true)
+                        NotifySuccess("Teleport", "Tiba di spot mancing.")
+                    else
+                        NotifyWarning("Teleport", "Spot mancing belum tersedia.")
+                    end
+                elseif selectedPuzzleLocation == "Altar Sacrifice" then
+                    if cfg.SacrificeAltar then
+                        TeleportTo(cfg.SacrificeAltar)
+                        NotifySuccess("Teleport", "Tiba di altar sacrifice.")
+                    else
+                        NotifyWarning("Teleport", "Altar sacrifice belum tersedia.")
+                    end
+                elseif selectedPuzzleLocation == "Cermin 1" then
+                    if cfg.Mirrors and cfg.Mirrors[1] and cfg.Mirrors[1].CFrame then
+                        TeleportTo(cfg.Mirrors[1].CFrame)
+                        NotifySuccess("Teleport", "Tiba di Cermin 1.")
+                    else
+                        NotifyWarning("Teleport", "Cermin 1 belum tersedia.")
+                    end
+                elseif selectedPuzzleLocation == "Cermin 2" then
+                    if cfg.Mirrors and cfg.Mirrors[2] and cfg.Mirrors[2].CFrame then
+                        TeleportTo(cfg.Mirrors[2].CFrame)
+                        NotifySuccess("Teleport", "Tiba di Cermin 2.")
+                    else
+                        NotifyWarning("Teleport", "Cermin 2 belum tersedia.")
+                    end
+                elseif selectedPuzzleLocation == "Cermin 3" then
+                    if cfg.Mirrors and cfg.Mirrors[3] and cfg.Mirrors[3].CFrame then
+                        TeleportTo(cfg.Mirrors[3].CFrame)
+                        NotifySuccess("Teleport", "Tiba di Cermin 3.")
+                    else
+                        NotifyWarning("Teleport", "Cermin 3 belum tersedia.")
+                    end
+                end
+            end
+        })
+
+        local Section_MainTab_ThroneDoor = MainTab:AddSection("Auto Open Door")
+
+        local VirtualInputManager = nil
+        pcall(function()
+            VirtualInputManager = game:GetService("VirtualInputManager")
+        end)
+
+        local THRONE_CRYSTALS = {
+            {
+                Name = "Lava Crystal",
+                Id = 1174,
+                Aliases = {"lava crystal", "fire crystal", "red crystal", "fire elemental crystal"},
+                PodiumCF = CFrame.new(-836.2416, 115.3662, 5721.3950, 0.382179, 0.000000, -0.924088, -0.000000, 1.000000, 0.000000, 0.924088, 0.000000, 0.382179)
+            },
+            {
+                Name = "Ice Crystal",
+                Id = 1175,
+                Aliases = {"ice crystal", "ice elemental crystal"},
+                PodiumCF = CFrame.new(-834.9659, 115.3662, 5736.0283, 0.171499, -0.000000, -0.985184, -0.000000, 1.000000, -0.000000, 0.985184, 0.000000, 0.171499)
+            },
+            {
+                Name = "Storm Crystal",
+                Id = 1176,
+                Aliases = {"storm crystal", "storm elemental crystal"},
+                PodiumCF = CFrame.new(-832.5912, 115.3662, 5727.1133, 0.070932, 0.000000, -0.997481, -0.000000, 1.000000, -0.000000, 0.997481, 0.000000, 0.070932)
+            }
+        }
+
+        local THRONE_AREAS = {
+            ["Lava Area"]  = LOCATIONS["Hydra Throne - Lava Area"],
+            ["Ice Area"]   = LOCATIONS["Hydra Throne - Ice Area"],
+            ["Storm Area"] = LOCATIONS["Hydra Throne - Storm Area"]
+        }
+
+        local selectedThroneCrystals = {
+            ["Lava Crystal"] = true,
+            ["Ice Crystal"] = true,
+            ["Storm Crystal"] = true
+        }
+        local selectedThroneArea = "Lava Area"
+        local autoOpenDoorState = false
+        local autoOpenDoorThread = nil
+
+        local function matchesCrystalTool(tool, crystalCfg)
+            if not tool or not tool:IsA("Tool") or not crystalCfg then return false end
+            local tId = tonumber(tool:GetAttribute("ItemId")) or tonumber(tool:GetAttribute("Id"))
+            if tId and tId == crystalCfg.Id then
+                return true
+            end
+            local tName = tostring(tool.Name or ""):lower()
+            for _, alias in ipairs(crystalCfg.Aliases) do
+                if tName:find(alias, 1, true) then
+                    return true
+                end
+            end
+            return false
+        end
+
+        local function matchesCrystalInvItem(item, crystalCfg)
+            if type(item) ~= "table" or not crystalCfg then return false end
+            local iId = tonumber(item.Id)
+            if iId and iId == crystalCfg.Id then
+                return true
+            end
+            local rawName = tostring(item.Identifier or item.Name or ""):lower()
+            if rawName ~= "" then
+                for _, alias in ipairs(crystalCfg.Aliases) do
+                    if rawName:find(alias, 1, true) then
+                        return true
+                    end
+                end
+            end
+            return false
+        end
+
+        local function getCrystalInventoryInfo(crystalCfg)
+            local count = 0
+            local targetUUID = nil
+            local targetCategory = "Items"
+            local physicalTool = nil
+
+            pcall(function()
+                local replion = GetPlayerDataReplion and GetPlayerDataReplion()
+                if replion then
+                    local ok, inv = pcall(function()
+                        return (replion.GetExpect and replion:GetExpect("Inventory")) or (replion.Get and replion:Get("Inventory"))
+                    end)
+                    if ok and inv and type(inv) == "table" then
+                        for categoryName, catItems in pairs(inv) do
+                            if type(catItems) == "table" then
+                                for _, item in pairs(catItems) do
+                                    if matchesCrystalInvItem(item, crystalCfg) then
+                                        local q = tonumber(item.Quantity or item.Count or 1) or 1
+                                        count = count + q
+                                        if not targetUUID and item.UUID then
+                                            targetUUID = item.UUID
+                                            targetCategory = tostring(categoryName)
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+
+            pcall(function()
+                local lp = Players.LocalPlayer
+                local char = lp and lp.Character
+                local bp = lp and lp:FindFirstChild("Backpack")
+                for _, container in ipairs({char, bp}) do
+                    if container then
+                        for _, child in ipairs(container:GetChildren()) do
+                            if matchesCrystalTool(child, crystalCfg) then
+                                if not physicalTool then
+                                    physicalTool = child
+                                end
+                                if count == 0 then
+                                    count = count + 1
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+
+            return count > 0, count, targetUUID, targetCategory, physicalTool
+        end
+
+        local function formatThroneDoorStatus(stepText)
+            local lines = {}
+            local ownedCount = 0
+            for _, crystalCfg in ipairs(THRONE_CRYSTALS) do
+                local hasItem, count = getCrystalInventoryInfo(crystalCfg)
+                if hasItem then
+                    ownedCount = ownedCount + 1
+                end
+                table.insert(lines, string.format("%s: %s", crystalCfg.Name, hasItem and ("Ada (x" .. tostring(count) .. ")") or "Belum Ada"))
+            end
+            table.insert(lines, string.format("Total Crystal: %d/%d", ownedCount, #THRONE_CRYSTALS))
+            table.insert(lines, "Status: " .. (stepText or "Menunggu"))
+            return table.concat(lines, "\n")
+        end
+
+        local throneDoorStatusParagraph = Section_MainTab_ThroneDoor:AddParagraph({
+            Title = "Status Crystal & Door",
+            Content = formatThroneDoorStatus("Menunggu")
+        })
+
+        local function equipCrystalToHotbarAndHold(crystalCfg)
+            local lp = Players.LocalPlayer
+            local char = lp and lp.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if not char or not hum then return false end
+
+            local _, _, uuid, category, tool = getCrystalInventoryInfo(crystalCfg)
+
+            if tool and tool.Parent == char then
+                return true
+            end
+
+            unequipAllToolsLocal()
+            task.wait(0.25)
+
+            if uuid then
+                local RE_EquipItem = Events.equipItemRemote or Events.equip_item or GetServerRemote("RE/EquipItem") or (net and net:FindFirstChild("RE/EquipItem"))
+                if RE_EquipItem then
+                    pcall(function()
+                        if RE_EquipItem:IsA("RemoteEvent") then
+                            RE_EquipItem:FireServer(uuid, category)
+                        elseif RE_EquipItem:IsA("RemoteFunction") then
+                            RE_EquipItem:InvokeServer(uuid, category)
+                        end
+                    end)
+                    task.wait(0.35)
+                end
+            end
+
+            local deadline = tick() + 1.5
+            while tick() < deadline do
+                _, _, _, _, tool = getCrystalInventoryInfo(crystalCfg)
+                if tool then break end
+                task.wait(0.15)
+            end
+
+            if tool and tool.Parent then
+                if tool.Parent ~= char then
+                    pcall(function() hum:EquipTool(tool) end)
+                    task.wait(0.25)
+                end
+                if tool.Parent == char then
+                    return true
+                end
+            end
+
+            local RE_EquipTool = Events.equipToolRemote or Events.equip_tool_remote or Events.equip or GetServerRemote("RE/EquipToolFromHotbar") or (net and net:FindFirstChild("RE/EquipToolFromHotbar"))
+            if RE_EquipTool then
+                for slot = 2, 9 do
+                    pcall(function()
+                        if RE_EquipTool:IsA("RemoteEvent") then
+                            RE_EquipTool:FireServer(slot)
+                        elseif RE_EquipTool:IsA("RemoteFunction") then
+                            RE_EquipTool:InvokeServer(slot)
+                        end
+                    end)
+                    task.wait(0.15)
+                    local held = char:FindFirstChildOfClass("Tool")
+                    if held and matchesCrystalTool(held, crystalCfg) then
+                        return true
+                    end
+                end
+            end
+
+            local heldFinal = char:FindFirstChildOfClass("Tool")
+            return heldFinal ~= nil and matchesCrystalTool(heldFinal, crystalCfg)
+        end
+
+        local function pressEToPlaceCrystal(maxDist)
+            maxDist = maxDist or 25
+            local hrp = getHRP()
+            local nearestPrompt = nil
+            local closestDist = maxDist
+
+            if hrp then
+                for _, desc in ipairs(Workspace:GetDescendants()) do
+                    if desc:IsA("ProximityPrompt") and desc.Enabled then
+                        local pPos = nil
+                        if desc.Parent and desc.Parent:IsA("BasePart") then
+                            pPos = desc.Parent.Position
+                        elseif desc.Parent and desc.Parent:IsA("Model") and desc.Parent.PrimaryPart then
+                            pPos = desc.Parent.PrimaryPart.Position
+                        elseif desc.Parent and desc.Parent:IsA("Attachment") then
+                            pPos = desc.Parent.WorldPosition
+                        end
+                        if pPos then
+                            local d = (hrp.Position - pPos).Magnitude
+                            if d < closestDist then
+                                closestDist = d
+                                nearestPrompt = desc
+                            end
+                        end
+                    end
+                end
+            end
+
+            local holdDur = 0.65
+            if nearestPrompt and nearestPrompt.HoldDuration and nearestPrompt.HoldDuration > 0 then
+                holdDur = nearestPrompt.HoldDuration + 0.15
+            end
+
+            if VirtualInputManager then
+                pcall(function()
+                    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                end)
+                task.wait(holdDur)
+                pcall(function()
+                    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                end)
+            end
+
+            if nearestPrompt then
+                nearestPrompt.RequiresLineOfSight = false
+                nearestPrompt.MaxActivationDistance = math.max(nearestPrompt.MaxActivationDistance or 10, maxDist)
+                if typeof(fireproximityprompt) == "function" then
+                    pcall(function() fireproximityprompt(nearestPrompt) end)
+                end
+                pcall(function() nearestPrompt:InputHoldBegin() end)
+                task.wait(holdDur)
+                pcall(function() nearestPrompt:InputHoldEnd() end)
+            end
+
+            return true
+        end
+
+        local function getThroneRoomTeleportRemote()
+            local directNet = ReplicatedStorage:FindFirstChild("Packages")
+                and ReplicatedStorage.Packages:FindFirstChild("_Index")
+                and ReplicatedStorage.Packages._Index:FindFirstChild("sleitnick_net@0.2.0")
+                and ReplicatedStorage.Packages._Index["sleitnick_net@0.2.0"]:FindFirstChild("net")
+            if directNet then
+                local direct = directNet:FindFirstChild("RE/ThroneRoomTeleport")
+                if direct and (direct:IsA("RemoteEvent") or direct:IsA("RemoteFunction")) then
+                    return direct
+                end
+            end
+            local serverRemote = GetServerRemote("RE/ThroneRoomTeleport") or GetServerRemote("ThroneRoomTeleport")
+            if serverRemote and (serverRemote:IsA("RemoteEvent") or serverRemote:IsA("RemoteFunction")) then
+                return serverRemote
+            end
+            return nil
+        end
+
+        local function enterThroneRoom()
+            local remote = getThroneRoomTeleportRemote()
+            if not remote then
+                NotifyError("Auto Open Door", "Remote ThroneRoomTeleport tidak ditemukan!")
+                return false
+            end
+            local ok = pcall(function()
+                if remote:IsA("RemoteEvent") then
+                    remote:FireServer()
+                elseif remote:IsA("RemoteFunction") then
+                    remote:InvokeServer()
+                end
+            end)
+            if ok then
+                NotifySuccess("Auto Open Door", "Masuk ke Hydra's Throne Room!")
+                task.wait(1.5)
+                if selectedThroneArea ~= "Entrance (Tidak Teleport)" and THRONE_AREAS[selectedThroneArea] then
+                    TeleportTo(THRONE_AREAS[selectedThroneArea])
+                    NotifySuccess("Auto Open Door", "Teleport ke " .. selectedThroneArea .. "!")
+                end
+                return true
+            end
+            NotifyError("Auto Open Door", "Gagal memanggil remote masuk Throne Room.")
+            return false
+        end
+
+        local function runOpenThroneDoorSequence()
+            local placedAny = false
+            for _, crystalCfg in ipairs(THRONE_CRYSTALS) do
+                if selectedThroneCrystals[crystalCfg.Name] then
+                    local hasItem = getCrystalInventoryInfo(crystalCfg)
+                    if hasItem then
+                        SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Menuju podium " .. crystalCfg.Name))
+                        NotifyInfo("Auto Open Door", crystalCfg.Name .. " terdeteksi! Menuju podium...")
+                        TeleportTo(crystalCfg.PodiumCF)
+                        task.wait(0.7)
+
+                        SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Memegang " .. crystalCfg.Name))
+                        equipCrystalToHotbarAndHold(crystalCfg)
+                        task.wait(0.4)
+
+                        SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Memasang " .. crystalCfg.Name))
+                        pressEToPlaceCrystal(25)
+                        placedAny = true
+                        task.wait(0.8)
+                    else
+                        NotifyWarning("Auto Open Door", crystalCfg.Name .. " belum ada di inventory.")
+                    end
+                end
+            end
+
+            SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Masuk Throne Room..."))
+            enterThroneRoom()
+            SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus(placedAny and "Selesai pasang & masuk" or "Masuk Throne Room selesai"))
+        end
+
+        Section_MainTab_ThroneDoor:AddDropdown("MultiDropdown_SelectThroneCrystals", {
+            Title = "Pilih Crystal",
+            Values = {"Lava Crystal", "Ice Crystal", "Storm Crystal"},
+            Default = {"Lava Crystal", "Ice Crystal", "Storm Crystal"},
+            Multi = true,
+            Callback = function(val)
+                selectedThroneCrystals = {}
+                if typeof(val) == "table" then
+                    for k, v in pairs(val) do
+                        if v == true then
+                            selectedThroneCrystals[k] = true
+                        elseif typeof(v) == "string" then
+                            selectedThroneCrystals[v] = true
+                        end
+                    end
+                elseif typeof(val) == "string" then
+                    selectedThroneCrystals[val] = true
+                end
+            end
+        })
+
+        Section_MainTab_ThroneDoor:AddDropdown("Dropdown_ThroneTargetArea", {
+            Title = "Area Tujuan Throne Room",
+            Values = {"Lava Area", "Ice Area", "Storm Area", "Entrance (Tidak Teleport)"},
+            Default = "Lava Area",
+            Multi = false,
+            Callback = function(val)
+                if val then
+                    selectedThroneArea = val
+                end
+            end
+        })
+
+        local autoOpenDoorToggle = nil
+        autoOpenDoorToggle = Section_MainTab_ThroneDoor:AddToggle("Toggle_AutoOpenDoor", {
+            Title = "Auto Open Door",
+            Description = "Deteksi crystal di tas, taruh ke hotbar, pegang, tekan E di podium, lalu masuk Throne Room",
+            Default = false,
+            Callback = function(state)
+                autoOpenDoorState = state
+                if state then
+                    if autoOpenDoorThread then
+                        pcall(function() task.cancel(autoOpenDoorThread) end)
+                    end
+                    autoOpenDoorThread = task.spawn(function()
+                        while autoOpenDoorState do
+                            local anyAvailable = false
+                            for _, crystalCfg in ipairs(THRONE_CRYSTALS) do
+                                if selectedThroneCrystals[crystalCfg.Name] and getCrystalInventoryInfo(crystalCfg) then
+                                    anyAvailable = true
+                                    break
+                                end
+                            end
+
+                            if anyAvailable then
+                                pcall(runOpenThroneDoorSequence)
+                                autoOpenDoorState = false
+                                if autoOpenDoorToggle and autoOpenDoorToggle.SetValue then
+                                    pcall(function() autoOpenDoorToggle:SetValue(false) end)
+                                end
+                                break
+                            else
+                                SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Menunggu crystal di inventory..."))
+                            end
+                            task.wait(1.5)
+                        end
+                    end)
+                    NotifySuccess("Auto Open Door", "Auto Open Door aktif!")
+                else
+                    if autoOpenDoorThread then
+                        pcall(function() task.cancel(autoOpenDoorThread) end)
+                        autoOpenDoorThread = nil
+                    end
+                    SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Dimatikan"))
+                    NotifyInfo("Auto Open Door", "Auto Open Door dimatikan.")
+                end
+            end
+        })
+
+        Section_MainTab_ThroneDoor:AddButton({
+            Title = "Buka Door & Masuk Sekarang (1x Run)",
+            Description = "Pasang crystal yang ada di tas lalu langsung masuk Throne Room",
+            Callback = function()
+                task.spawn(function()
+                    pcall(runOpenThroneDoorSequence)
+                end)
+            end
+        })
+
+        Section_MainTab_ThroneDoor:AddButton({
+            Title = "Masuk Throne Room",
+            Description = "Teleport masuk ke dalam Hydra's Throne Room",
+            Callback = function()
+                task.spawn(function()
+                    pcall(enterThroneRoom)
+                end)
+            end
+        })
+
+        Section_MainTab_ThroneDoor:AddButton({
+            Title = "Teleport ke Area Terpilih",
+            Description = "Teleport ke Lava/Ice/Storm Area di dalam Throne Room",
+            Callback = function()
+                local targetCF = THRONE_AREAS[selectedThroneArea]
+                if targetCF then
+                    TeleportTo(targetCF)
+                    NotifySuccess("Throne Room", "Tiba di " .. selectedThroneArea .. "!")
+                else
+                    NotifyWarning("Throne Room", "Pilih Lava Area, Ice Area, atau Storm Area di dropdown.")
+                end
+            end
+        })
+
+        Section_MainTab_ThroneDoor:AddButton({
+            Title = "Refresh Status Crystal",
+            Description = "Scan ulang crystal di inventory",
+            Callback = function()
+                SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Status Diperbarui"))
+                NotifyInfo("Auto Open Door", "Status crystal diperbarui.")
+            end
+        })
+
         local Section_MainTab_Artifact = MainTab:AddSection("Auto Complete Artifact")
 
         local ARTIFACT_DATA = {
@@ -7647,51 +8771,161 @@ if MainTab then
             Content = "Status: Mencoba sinkronisasi event...\nStart In: N/A\nTimer: N/A | Caught: N/A | Chance: N/A\nAuto Join: OFF"
         })
 
-        -- Exact locator for the official Fish It Event Tracker board
+        -- Robust locator: coba berbagai path yang mungkin, deep scan, fallback TextLabel scan
         local function GetEventGUI()
-            local success, gui = pcall(function()
-                local menuRings = workspace:FindFirstChild("!!! MENU RINGS")
-                if not menuRings then
-                    menuRings = workspace:WaitForChild("!!! MENU RINGS", 3)
+            local result = nil
+            pcall(function()
+                -- Helper: cari child secara deep/recursive sampai kedalaman maxDepth
+                local function deepFind(parent, name, maxDepth)
+                    if not parent or maxDepth <= 0 then return nil end
+                    local found = parent:FindFirstChild(name)
+                    if found then return found end
+                    for _, child in ipairs(parent:GetChildren()) do
+                        local r = deepFind(child, name, maxDepth - 1)
+                        if r then return r end
+                    end
+                    return nil
                 end
-                if not menuRings then return nil end
 
-                local eventTracker = menuRings:FindFirstChild("Event Tracker")
-                if not eventTracker then return nil end
+                -- Helper: ambil semua TextLabel dari dalam instance (recursive)
+                local function getAllTextLabels(parent, results, depth)
+                    results = results or {}
+                    depth = depth or 0
+                    if not parent or depth > 6 then return results end
+                    if parent:IsA("TextLabel") or parent:IsA("TextBox") or parent:IsA("TextButton") then
+                        table.insert(results, parent)
+                    end
+                    for _, child in ipairs(parent:GetChildren()) do
+                        getAllTextLabels(child, results, depth + 1)
+                    end
+                    return results
+                end
 
-                local container = eventTracker:FindFirstChild("Main") or eventTracker:FindFirstChild("Board")
-                if not container then return nil end
+                -- 1. Cari Event Tracker di workspace (berbagai kemungkinan parent)
+                local eventTracker = nil
+                local searchRoots = {
+                    workspace:FindFirstChild("!!! MENU RINGS"),
+                    workspace:FindFirstChild("MENU RINGS"),
+                    workspace:FindFirstChild("Menu Rings"),
+                    workspace,
+                }
+                for _, root in ipairs(searchRoots) do
+                    if root then
+                        eventTracker = root:FindFirstChild("Event Tracker")
+                            or root:FindFirstChild("EventTracker")
+                            or root:FindFirstChild("event tracker")
+                        if eventTracker then break end
+                        -- Deep search sampai 3 level
+                        eventTracker = deepFind(root, "Event Tracker", 3)
+                            or deepFind(root, "EventTracker", 3)
+                        if eventTracker then break end
+                    end
+                end
+                if not eventTracker then return end
 
+                -- 2. Cari container dalam (coba berbagai nama)
+                local container = eventTracker:FindFirstChild("Main")
+                    or eventTracker:FindFirstChild("Board")
+                    or eventTracker:FindFirstChild("Frame")
+                    or eventTracker:FindFirstChild("Container")
+                    or eventTracker
+
+                -- 3. Cari Gui object
                 local guiObj = container:FindFirstChild("Gui")
-                if not guiObj then return nil end
+                    or container:FindFirstChild("GUI")
+                    or container:FindFirstChildOfClass("SurfaceGui")
+                    or container:FindFirstChildOfClass("BillboardGui")
+                    or deepFind(container, "Gui", 3)
+                if not guiObj then
+                    -- Fallback: mungkin container itu sendiri adalah Gui
+                    guiObj = container
+                end
 
+                -- 4. Cari Content
                 local content = guiObj:FindFirstChild("Content")
-                if not content then return nil end
+                    or guiObj:FindFirstChild("Frame")
+                    or guiObj
 
+                -- 5. Cari Items atau langsung di content
                 local contentItems = content:FindFirstChild("Items") or content
 
+                -- 6. Cari Countdown — coba berbagai nama
                 local countdownObj = contentItems:FindFirstChild("Countdown")
-                local countdown = countdownObj and (countdownObj:FindFirstChild("Label") or countdownObj)
+                    or contentItems:FindFirstChild("StartIn")
+                    or contentItems:FindFirstChild("CountDown")
+                    or contentItems:FindFirstChild("Start")
+                    or deepFind(contentItems, "Countdown", 3)
+                    or deepFind(guiObj, "Countdown", 4)
+                local countdown = nil
+                if countdownObj then
+                    countdown = countdownObj:FindFirstChild("Label")
+                        or countdownObj:FindFirstChildOfClass("TextLabel")
+                        or (countdownObj:IsA("TextLabel") and countdownObj)
+                        or countdownObj
+                end
 
+                -- 7. Cari Stats container
                 local statsContainer = contentItems:FindFirstChild("Stats")
-                local timer = statsContainer and (statsContainer:FindFirstChild("Timer") and (statsContainer.Timer:FindFirstChild("Label") or statsContainer.Timer))
-                local quantity = statsContainer and (statsContainer:FindFirstChild("Quantity") and (statsContainer.Quantity:FindFirstChild("Label") or statsContainer.Quantity))
-                local odds = statsContainer and (statsContainer:FindFirstChild("Odds") and (statsContainer.Odds:FindFirstChild("Label") or statsContainer.Odds))
+                    or contentItems:FindFirstChild("Info")
+                    or deepFind(contentItems, "Stats", 3)
+                    or deepFind(guiObj, "Stats", 4)
 
-                if not countdown or not statsContainer then return nil end
+                -- 8. Cari sub-elements Timer, Quantity, Odds
+                local function findStat(parent, ...)
+                    for _, name in ipairs({...}) do
+                        local obj = parent and (parent:FindFirstChild(name) or deepFind(parent, name, 3))
+                        if obj then
+                            local lbl = obj:FindFirstChild("Label")
+                                or obj:FindFirstChildOfClass("TextLabel")
+                                or (obj:IsA("TextLabel") and obj)
+                                or obj
+                            return lbl
+                        end
+                    end
+                    return nil
+                end
 
-                return {
+                local timer = statsContainer and findStat(statsContainer, "Timer", "EventTimer", "Remaining", "Time")
+                local quantity = statsContainer and findStat(statsContainer, "Quantity", "Count", "Caught", "Fish")
+                local odds = statsContainer and findStat(statsContainer, "Odds", "Chance", "Rate", "Luck")
+
+                -- 9. Fallback: kalau countdown masih nil, scan semua TextLabel di eventTracker
+                --    cari yang paling mirip "timer" (punya digit dan H/M/S atau :)
+                if not countdown then
+                    local allLabels = getAllTextLabels(eventTracker)
+                    for _, lbl in ipairs(allLabels) do
+                        local txt = ((lbl.ContentText ~= "" and lbl.ContentText) or lbl.Text or ""):upper()
+                        -- Pattern: ada digit + H/M/S atau format XX:XX atau XX:XX:XX
+                        if txt:match("%d+%s*H") or txt:match("%d+%s*M") or txt:match("%d+:%d+") then
+                            countdown = lbl
+                            break
+                        end
+                    end
+                end
+
+                -- 10. Fallback timer dari allLabels jika belum dapat
+                if not timer then
+                    local allLabels = getAllTextLabels(eventTracker)
+                    for _, lbl in ipairs(allLabels) do
+                        if lbl == countdown then continue end
+                        local txt = ((lbl.ContentText ~= "" and lbl.ContentText) or lbl.Text or ""):upper()
+                        if txt:match("%d+%s*M%s*%d+%s*S") or txt:match("%d+:%d+") then
+                            timer = lbl
+                            break
+                        end
+                    end
+                end
+
+                if not countdown and not timer then return end
+
+                result = {
                     Countdown = countdown,
                     Timer = timer,
                     Quantity = quantity,
                     Odds = odds,
                 }
             end)
-
-            if success and gui then
-                return gui
-            end
-            return nil
+            return result
         end
 
         local function ReadText(obj)
@@ -7753,7 +8987,8 @@ if MainTab then
             if not gui then
                 local content = string.format(
                     "Status: <font color='#FFA500'>Event Tracker Belum Terdeteksi ⏳</font>\n" ..
-                    "• Keterangan: Pastikan berada di server / area spawn (!!! MENU RINGS).\n" ..
+                    "• Keterangan: Script mencari GUI di workspace secara otomatis.\n" ..
+                    "• Pastikan berada di server yang sama dengan event board.\n" ..
                     "• Auto Join: %s",
                     autoJoinLochnessActive and "<font color='#39FF14'>AKTIF (Standby)</font>" or "<font color='#B4B4B4'>NONAKTIF</font>"
                 )
@@ -7762,27 +8997,66 @@ if MainTab then
             end
 
             local countdownText = ReadText(gui.Countdown)
-            local timerText = ReadText(gui.Timer)
-            local quantityText = ReadText(gui.Quantity)
-            local oddsText = ReadText(gui.Odds)
+            local timerText     = ReadText(gui.Timer)
+            local quantityText  = ReadText(gui.Quantity)
+            local oddsText      = ReadText(gui.Odds)
 
-            local countdownFormatted, cdSecs = FormatEventTime(countdownText)
+            -- Format countdown dan timer
+            local countdownFormatted, cdSecs, cdH, cdM, cdS = FormatEventTime(countdownText)
             local timerFormatted, timerSecs = FormatEventTime(timerText)
 
-            local isEventActive = timerText:find("M") and timerText:find("S") and not timerText:match("^0+M%s*0+S")
+            -- Deteksi apakah event sedang aktif:
+            -- Event aktif = Timer punya waktu yang berarti (bukan nol/kosong/N/A)
+            -- Gunakan cdSecs untuk countdown dan timerSecs untuk sisa event
+            local isEventActive = false
+            if timerText and timerText ~= "N/A" and timerText ~= "" then
+                -- Event aktif jika timer punya nilai > 0 dan bukan "0M 0S" atau sejenisnya
+                isEventActive = (timerSecs and timerSecs > 0)
+                    and not timerText:match("^%s*0+%s*[Mm]%s*0+%s*[Ss]%s*$")
+                    and not timerText:match("^%s*0+%s*:%s*0+%s*$")
+            end
+            -- Fallback: kalau countdown = 0 atau sangat kecil, mungkin event sedang aktif
+            if not isEventActive and cdSecs and cdSecs == 0 and countdownText ~= "N/A" then
+                isEventActive = true
+            end
 
-            local statusStr
-            local countdownDisplay
-            local timerDisplay
+            local statusStr, countdownDisplay, timerDisplay
 
             if isEventActive then
-                statusStr = "<font color='#39FF14'><b>EVENT SEDANG BERLANGSUNG 🔥</b></font>"
-                countdownDisplay = "<font color='#39FF14'><b>EVENT AKTIF</b></font>"
-                timerDisplay = string.format("<font color='#00FFFF'><b>%s</b></font>", timerFormatted)
+                statusStr       = "<font color='#39FF14'><b>EVENT SEDANG BERLANGSUNG 🔥</b></font>"
+                countdownDisplay = "<font color='#39FF14'><b>EVENT AKTIF SEKARANG</b></font>"
+                timerDisplay    = string.format("<font color='#00FFFF'><b>Sisa: %s</b></font>", timerFormatted)
             else
-                statusStr = "<font color='#00BFFF'><b>MENUNGGU EVENT (COUNTDOWN ⏳)</b></font>"
-                countdownDisplay = string.format("<font color='#FFD700'><b>%s</b></font>", countdownFormatted)
-                timerDisplay = string.format("<font color='#84B4B4'>Menunggu Event (%s)</font>", timerText)
+                statusStr       = "<font color='#00BFFF'><b>MENUNGGU EVENT ⏳</b></font>"
+
+                -- Tampilkan countdown dengan format jam yang jelas
+                if cdSecs and cdSecs > 0 then
+                    local displayH = math.floor(cdSecs / 3600)
+                    local displayM = math.floor((cdSecs % 3600) / 60)
+                    local displayS = cdSecs % 60
+                    if displayH > 0 then
+                        countdownDisplay = string.format(
+                            "<font color='#FFD700'><b>%d Jam %d Menit %d Detik lagi</b></font>",
+                            displayH, displayM, displayS
+                        )
+                    elseif displayM > 0 then
+                        countdownDisplay = string.format(
+                            "<font color='#FFD700'><b>%d Menit %d Detik lagi</b></font>",
+                            displayM, displayS
+                        )
+                    else
+                        countdownDisplay = string.format(
+                            "<font color='#FF6B6B'><b>%d Detik lagi!</b></font>",
+                            displayS
+                        )
+                    end
+                elseif countdownText ~= "N/A" and countdownText ~= "" then
+                    countdownDisplay = string.format("<font color='#FFD700'>%s</font>", countdownText)
+                else
+                    countdownDisplay = "<font color='#B4B4B4'>Tidak terdeteksi</font>"
+                end
+
+                timerDisplay = string.format("<font color='#84B4B4'>Menunggu Event (raw: %s)</font>", timerText)
             end
 
             local content = string.format(
@@ -7881,7 +9155,6 @@ if MainTab then
         local AUTO_UNLOCK_RUIN_STATE = false
         local AUTO_UNLOCK_RUIN_THREAD = nil
         local AUTO_UNLOCK_RUIN_ATTEMPT_THREAD = nil
-        local RUIN_FISHING_DELAY = 1.5
         local RUIN_ITEM_NAMES = {"Freshwater Piranha", "Goliath Tiger", "Sacred Guardian Squid", "Crocodile"}
         local SACRED_TEMPLE_POS = Vector3.new(1461.815, -22.125, -670.234)
         local SACRED_TEMPLE_LOOK = Vector3.new(-0.990, -0.000, 0.143)
@@ -7992,44 +9265,6 @@ if MainTab then
             end
         end)
 
-        local function RunRuinInstantFish()
-            local RE_Equip = GetServerRemote("RE/EquipToolFromHotbar") or GetServerRemote("RF/EquipToolFromHotbar") or (net and net:FindFirstChild("RE/EquipToolFromHotbar"))
-            local RF_Charge = GetServerRemote("RF/ChargeFishingRod") or (net and net:FindFirstChild("RF/ChargeFishingRod"))
-            local RF_ReqMinigame = GetServerRemote("RF/RequestFishingMinigameStarted") or (net and net:FindFirstChild("RF/RequestFishingMinigameStarted"))
-            local RE_FishComplete = GetServerRemote("RE/FishingCompleted") or GetServerRemote("RE/CatchFishCompleted") or GetServerRemote("RF/CatchFishCompleted")
-            local RF_Cancel = GetServerRemote("RF/CancelFishingInputs") or (net and net:FindFirstChild("RF/CancelFishingInputs"))
-
-            if not (RE_Equip and RF_Charge and RF_ReqMinigame and RE_FishComplete and RF_Cancel) then
-                return false
-            end
-
-            pcall(function()
-                if RE_Equip:IsA("RemoteFunction") then
-                    RE_Equip:InvokeServer(1)
-                else
-                    RE_Equip:FireServer(1)
-                end
-            end)
-
-            local timestamp = os.time() + os.clock()
-            pcall(function() RF_Charge:InvokeServer(timestamp) end)
-            pcall(function() RF_ReqMinigame:InvokeServer(-139.630452165, 0.99647927980797) end)
-
-            task.wait(RUIN_FISHING_DELAY)
-
-            pcall(function()
-                if RE_FishComplete:IsA("RemoteFunction") then
-                    RE_FishComplete:InvokeServer()
-                else
-                    RE_FishComplete:FireServer()
-                end
-            end)
-
-            task.wait(0.3)
-            pcall(function() RF_Cancel:InvokeServer() end)
-            return true
-        end
-
         local function RunRuinDoorUnlockAttemptLoop()
             if AUTO_UNLOCK_RUIN_ATTEMPT_THREAD then
                 pcall(function() task.cancel(AUTO_UNLOCK_RUIN_ATTEMPT_THREAD) end)
@@ -8070,14 +9305,9 @@ if MainTab then
             if AUTO_UNLOCK_RUIN_THREAD then pcall(function() task.cancel(AUTO_UNLOCK_RUIN_THREAD) end) end
             if AUTO_UNLOCK_RUIN_ATTEMPT_THREAD then pcall(function() task.cancel(AUTO_UNLOCK_RUIN_ATTEMPT_THREAD) end) end
 
-            local RF_UpdateAutoFishing = GetServerRemote("RF/UpdateAutoFishingState") or (net and net:FindFirstChild("RF/UpdateAutoFishingState"))
-            if RF_UpdateAutoFishing then pcall(function() RF_UpdateAutoFishing:InvokeServer(false) end) end
-
             AUTO_UNLOCK_RUIN_THREAD = task.spawn(function()
                 local isFarming = false
                 local lastPositionBeforeRuin = nil
-
-                RunRuinDoorUnlockAttemptLoop()
 
                 while AUTO_UNLOCK_RUIN_STATE do
                     local doorStatus, missingList = UpdateRuinDoorUI()
@@ -8086,6 +9316,7 @@ if MainTab then
                         local missingItem = missingList and missingList[1] or nil
 
                         if missingItem then
+                            -- Jika ada item yang kurang, teleport ke Sacred Temple & beri tahu player
                             if not isFarming then
                                 local hrp = getHRP()
                                 if hrp and lastPositionBeforeRuin == nil then
@@ -8094,18 +9325,24 @@ if MainTab then
                                 end
                                 local templeCF = CFrame.new(SACRED_TEMPLE_POS, SACRED_TEMPLE_POS + SACRED_TEMPLE_LOOK) * CFrame.new(0, 0.5, 0)
                                 TeleportTo(templeCF)
-                                task.wait(1.5)
+                                task.wait(1.2)
+                                ensureRodEquipped(true)
                                 isFarming = true
-                                NotifyInfo("Ruin Door", "Mencari " .. missingItem .. ". Fishing ON...")
+                                NotifySuccess("Ruin Door", "Teleport ke Sacred Temple!")
+                                NotifyInfo("Ruin Door", "Kurang " .. tostring(#missingList) .. " item. Silakan aktifkan Auto Fishing pilihan Anda!")
                             end
 
-                            UpdateRuinDoorUI("Mencari item: " .. missingItem .. ". Fishing...")
-                            RunRuinInstantFish()
-                            task.wait(RUIN_FISHING_DELAY + 0.5)
+                            UpdateRuinDoorUI("Mencari: " .. missingItem .. " di Sacred Temple (Gunakan Auto Fishing Anda)")
+                            task.wait(2)
                         else
-                            UpdateRuinDoorUI("Semua item ada! Loop Unlock Agresif berjalan...")
-                            isFarming = false
-                            task.wait(1)
+                            -- Semua 4 item sudah lengkap di tas!
+                            if isFarming then
+                                NotifySuccess("Ruin Door", "Semua 4 item ikan terkumpul! Menuju Ruin Door...")
+                                isFarming = false
+                            end
+                            UpdateRuinDoorUI("Semua item ada! Menuju Ruin Door & membuka pintu...")
+                            RunRuinDoorUnlockAttemptLoop()
+                            task.wait(3)
                         end
 
                     elseif doorStatus == "UNLOCKED ✅" then
@@ -8125,13 +9362,6 @@ if MainTab then
                     end
                 end
 
-                local RE_Equip = GetServerRemote("RE/EquipToolFromHotbar") or GetServerRemote("RF/EquipToolFromHotbar") or (net and net:FindFirstChild("RE/EquipToolFromHotbar"))
-                if RE_Equip then
-                    pcall(function()
-                        if RE_Equip:IsA("RemoteFunction") then RE_Equip:InvokeServer(0) else RE_Equip:FireServer(0) end
-                    end)
-                end
-
                 AUTO_UNLOCK_RUIN_STATE = false
                 if AUTO_UNLOCK_RUIN_ATTEMPT_THREAD then
                     pcall(function() task.cancel(AUTO_UNLOCK_RUIN_ATTEMPT_THREAD) end)
@@ -8147,7 +9377,7 @@ if MainTab then
 
         RuinAutoUnlockToggle = Section_MainTab_RuinDoor:AddToggle("Toggle_AutoUnlockRuinDoor", {
             Title = "Auto Unlock Ruin Door",
-            Description = "Otomatis mancing 4 jenis ikan yang kurang di Sacred Temple lalu unlock pintu Ruin",
+            Description = "Teleport ke Sacred Temple jika item kurang (bebas pilih mode auto fishing), lalu ke Ruin Door membuka pintu.",
             Default = false,
             Callback = function(state)
                 AUTO_UNLOCK_RUIN_STATE = state
@@ -8263,10 +9493,14 @@ if ExclusiveTab then
 
         local Section_ExclusiveTab_3 = ExclusiveTab:AddSection("Legit Fishing")
         Section_ExclusiveTab_3:AddInput("Input_CatchDelaydetik", {
-            Title = "Catch Delay (detik)", Placeholder = "0.7", Default = "0.7",
+            Title = "Kecepatan Tarik Ikan (detik)",
+            Description = "Seberapa cepat narik ikan setelah minigame hook (contoh: 0.2s - 1.5s)",
+            Placeholder = "0.7",
+            Default = tostring(Config.CatchDelay or 0.7),
             Callback = function(text)
                 local num = tonumber(text); if not num then return end
-                Config.CatchDelay = math.clamp(num, 0, 5)
+                Config.CatchDelay = math.clamp(num, 0.01, 10)
+                NotifyInfo("Legit Fishing", "Kecepatan Tarik diatur ke: " .. tostring(Config.CatchDelay) .. "s")
             end, Finished = true
         })
         Section_ExclusiveTab_3:AddToggle("Toggle_LegitFishingAutoCatch", {
@@ -8400,9 +9634,12 @@ if ExclusiveTab then
                     if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
                     _G.QHBetaAnimSpeed = false
                     patchInstantBaitOverrideToCastPosition(false)
-                    disableNotifDelay()
+                    _currentNotifDelayDuration = NOTIF_DELAY_DURATION_INST
+                    enableNotifDelay()
                     disableBlockNotif()
                     UB_init()
+                    equipRod()
+                    task.wait(0.3)
                     Config.InstantFishing.Active = true
                     needCast = true
                     isCaught = false
@@ -8435,6 +9672,7 @@ if ExclusiveTab then
                     Config.InstantFishing.Active = false
                     _G.NotifQueue = {}
                     _G.NotifActive = 0
+                    disableNotifDelay()
                     if Tasks.instantFishingTask then
                         pcall(function() task.cancel(Tasks.instantFishingTask) end)
                         Tasks.instantFishingTask = nil
@@ -8512,9 +9750,12 @@ end
 function startInstantV2()
     if Config.InstantV2.Active then return end
     -- Matikan mode lain ...
+    _currentNotifDelayDuration = NOTIF_DELAY_DURATION_INSTV2
     enableNotifDelay()
     enableBlockNotif()
     UB_init()
+    equipRod()
+    task.wait(0.3)
     Config.InstantV2.Active = true
     Tasks.instantV2Task = task.spawn(instantV2_loop)
     NotifySuccess("Instant V2", "Aktif! Mode: " .. Config.InstantV2.CastMode)
@@ -10914,6 +12155,42 @@ if MiscTab then
                 else
                     if noAnimConnection then pcall(function() noAnimConnection:Disconnect() end); noAnimConnection = nil end
                     if noAnimCharConnection then pcall(function() noAnimCharConnection:Disconnect() end); noAnimCharConnection = nil end
+                end
+            end
+        })
+
+local renderEnabled = true
+
+function setRender(state)  -- true = nyala, false = mati
+    renderEnabled = state
+    RunService:Set3dRenderingEnabled(state)
+    print(state and "[Render] 3D ENABLED" or "[Render] 3D DISABLED")
+end
+
+-- Safety loop
+task.spawn(function()
+    while true do
+        task.wait(3)
+        RunService:Set3dRenderingEnabled(renderEnabled)
+    end
+end)
+
+-- Reapply saat respawn
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(1)
+    RunService:Set3dRenderingEnabled(renderEnabled)
+end)
+
+        Section_MiscTab_1:AddToggle("Toggle_Disable3DRendering", {
+            Title = "Disable 3D Rendering",
+            Description = "Matikan semua tampilan 3D untuk performa ekstrem. UI tetap terlihat (tanpa layar hitam).",
+            Default = false,
+            Callback = function(state)
+                setRender(not state)   -- panggil fungsi global
+                if state then
+                    NotifySuccess("3D Rendering", "Dimatikan! (layar kosong/abu-abu)")
+                else
+                    NotifyInfo("3D Rendering", "Dinyalakan kembali.")
                 end
             end
         })
