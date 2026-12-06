@@ -8,20 +8,20 @@ local mapName = success and info.Name or "Unknown"
 local isSupported = supportedMaps[tostring(game.PlaceId)] ~= nil
 
 local Window = Fluent:CreateWindow({
-    Title = "Cloudy",
-    TitleIcon = "lucide/cloud",
+    Title = "Quantum | ID",
+    TitleIcon = "solar/atom-bold",
     SubTitle = "versi 1.0.4.0 Fish it",
     MinWindowSize = Vector2.new(440, 250),
     Size = UDim2.fromOffset(525, 290),
     Acrylic = false,
-    Theme = "Cloudy",
+    Theme = "Quantum",
     MinimizeKey = Enum.KeyCode.LeftControl,
-    MinimizeIcon = "rbxassetid://109388426525855"
+    MinimizeIcon = "rbxassetid://139950445307554"
 })
 
 pcall(function()
     if Window.SetMinimizeIcon then
-        Window:SetMinimizeIcon("rbxassetid://109388426525855")
+        Window:SetMinimizeIcon("rbxassetid://139950445307554")
     end
 end)
 
@@ -43,12 +43,12 @@ local ConfigTab    = Window:AddTab({ Title = "Configuration", Icon = "solar/sett
 pcall(function()
     if Fluent.SaveManager then
         Fluent.SaveManager:SetLibrary(Fluent)
-        Fluent.SaveManager:SetFolder("CloudyHUB/FishDawg")
+        Fluent.SaveManager:SetFolder("QuantumID/FishIt")
         Fluent.SaveManager:BuildConfigSection(ConfigTab)
     end
     if Fluent.InterfaceManager then
         Fluent.InterfaceManager:SetLibrary(Fluent)
-        Fluent.InterfaceManager:SetFolder("CloudyHUB/FishDawg")
+        Fluent.InterfaceManager:SetFolder("QuantumID/FishIt")
         Fluent.InterfaceManager:BuildInterfaceSection(ConfigTab)
     end
 end)
@@ -310,8 +310,8 @@ local loadedCount, failedCount = loadRemotes()
 local Config = {
     AutoCatch = false, CatchDelay = 0.7,
     UB = {Active = false, UseCastMode = true, CastMode = "Perfect", Settings = {CastDelay = 0.3, HookDelay = 0.3}, Remotes = {}, Stats = {castCount = 0, startTime = 0.0}},
-    CloudyV1 = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 2.8671},
-    Cloudy1N = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 2.8671},
+    QuantumV1 = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 2.8671},
+    Quantum1N = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 2.8671},
     InstantFishing = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 0.05},
     amblatant = false, antiOKOK = false, autoFishing = false, PerfectionEnchant = false,
     AutoSellState = false, AutoSellMethod = "Delay", AutoSellValue = 50,
@@ -1044,7 +1044,7 @@ end
 pcall(function()
     LocalPlayer.CharacterAdded:Connect(function(newChar)
         task.wait(0.5)
-        local isAnyFishingActive = Config.AutoCatch or (Config.UB and Config.UB.Active) or (Config.CloudyV1 and Config.CloudyV1.Active) or (Config.Cloudy1N and Config.Cloudy1N.Active) or (Config.InstantFishing and Config.InstantFishing.Active) or (Config.InstantV2 and Config.InstantV2.Active) or (_G.Kaitun and _G.Kaitun.Active)
+        local isAnyFishingActive = Config.AutoCatch or (Config.UB and Config.UB.Active) or (Config.QuantumV1 and Config.QuantumV1.Active) or (Config.Quantum1N and Config.Quantum1N.Active) or (Config.InstantFishing and Config.InstantFishing.Active) or (Config.InstantV2 and Config.InstantV2.Active) or (_G.Kaitun and _G.Kaitun.Active)
         if isAnyFishingActive then
             equipRod()
         end
@@ -1503,12 +1503,12 @@ local function UB_init()
     return true
 end
 
-local NOTIF_DELAY_DURATION        = 8   -- Cloudy Fishing (UB) & Cloudy V1
-local NOTIF_DELAY_DURATION_V1     = 8   -- Cloudy V1
-local NOTIF_DELAY_DURATION_YTTA   = 18  -- Ultra Blatant (Cloudy Max)
+local NOTIF_DELAY_DURATION        = 8   -- Quantum Fishing (UB) & Quantum V1
+local NOTIF_DELAY_DURATION_V1     = 8   -- Quantum V1
+local NOTIF_DELAY_DURATION_YTTA   = 18  -- Ultra Blatant (Quantum Max)
 local NOTIF_DELAY_DURATION_INST   = 6   -- Instant Fishing normal
 local NOTIF_DELAY_DURATION_INSTV2 = 8   -- Super Instant (Instant V2)
-local NOTIF_DELAY_DURATION_1N     = 1   -- Cloudy 1N (cepat)
+local NOTIF_DELAY_DURATION_1N     = 1   -- Quantum 1N (cepat)
 local _currentNotifDelayDuration  = 8
 local _notifDelayActive = false
 local _notifHooksApplied = false
@@ -1691,13 +1691,13 @@ end
 
 local function replayAmblatantNotif()
     if _G.QH_EnableFishNotif == false then return end
-    local isCloudy1N = (Config.Cloudy1N and Config.Cloudy1N.Active == true)
+    local isQuantum1N = (Config.Quantum1N and Config.Quantum1N.Active == true)
     local isYTTA = (Config.amblatant == true)
-    if not isCloudy1N and not isYTTA then return end
+    if not isQuantum1N and not isYTTA then return end
 
     task.spawn(function()
         if _G.QH_EnableFishNotif == false then return end
-        if not isCloudy1N and not isYTTA then return end
+        if not isQuantum1N and not isYTTA then return end
 
         local xr_visual = GetServerRemote("RE/CaughtFishVisual")
 
@@ -1723,7 +1723,7 @@ local function replayAmblatantNotif()
             local repeatDelay = 0.05
             local notifDur = 1
 
-            if isCloudy1N then
+            if isQuantum1N then
                 repeatCount = 3
                 repeatDelay = 0.05
                 notifDur = 1
@@ -1734,7 +1734,7 @@ local function replayAmblatantNotif()
             end
 
             for i = 1, repeatCount do
-                if not isCloudy1N and not isYTTA then break end
+                if not isQuantum1N and not isYTTA then break end
                 local nd = notifData
                 if #_fishNotifHistory > 0 then
                     nd = _fishNotifHistory[((i - 1) % #_fishNotifHistory) + 1]
@@ -1830,8 +1830,8 @@ local function onToggleLegitFishing(val)
         -- Pastikan mode mancing lain mati
         if Config.UB.Active then onToggleUB(false) end
         if Config.amblatant then onToggleYTTA(false) end
-        if Config.CloudyV1.Active then onToggleCloudyV1(false) end
-        if Config.Cloudy1N.Active then onToggleCloudy1N(false) end
+        if Config.QuantumV1.Active then onToggleQuantumV1(false) end
+        if Config.Quantum1N.Active then onToggleQuantum1N(false) end
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
@@ -1919,52 +1919,52 @@ local function ub_loop()
     end
 end
 
-local function cloudy_v1_loop()
-    while Config.CloudyV1.Active do
+local function quantum_v1_loop()
+    while Config.QuantumV1.Active do
         local ok, err = pcall(function()
             ensureRodEquipped()
             local currentTime = tick()
-            task.wait(GetCastingWait(Config.CloudyV1.CastDelay))
+            task.wait(GetCastingWait(Config.QuantumV1.CastDelay))
             needCast = false
             pcall(function() if Config.UB.Remotes.ChargeFishingRod and Config.UB.Remotes.ChargeFishingRod.Parent then Config.UB.Remotes.ChargeFishingRod:InvokeServer({[1] = currentTime}) end end)
-            local qualityParam = GetCastingQualityParam(Config.CloudyV1.UseCastMode, Config.CloudyV1.CastMode)
+            local qualityParam = GetCastingQualityParam(Config.QuantumV1.UseCastMode, Config.QuantumV1.CastMode)
             pcall(function() if Config.UB.Remotes.RequestMinigame and Config.UB.Remotes.RequestMinigame.Parent then Config.UB.Remotes.RequestMinigame:InvokeServer(1, qualityParam, currentTime) end end)
-            task.wait(math.max(Config.CloudyV1.HookDelay, 0.001))
-            Config.CatchQuality = GetCatchQuality(Config.CloudyV1.CastMode or Config.CastMode)
+            task.wait(math.max(Config.QuantumV1.HookDelay, 0.001))
+            Config.CatchQuality = GetCatchQuality(Config.QuantumV1.CastMode or Config.CastMode)
             CompleteFishing(Config.CatchQuality)
             blatantFishCycleCount = blatantFishCycleCount + 1
             task.wait(0.2)
         end)
-        if not ok then warn("[QH] Cloudy V1 error: " .. tostring(err)); task.wait(0.05) end
+        if not ok then warn("[QH] Quantum V1 error: " .. tostring(err)); task.wait(0.05) end
     end
 end
 
-local function cloudy_1n_loop()
-    while Config.Cloudy1N.Active do
+local function quantum_1n_loop()
+    while Config.Quantum1N.Active do
         local ok, err = pcall(function()
             ensureRodEquipped()
             local currentTime = tick()
-            task.wait(GetCastingWait(Config.Cloudy1N.CastDelay))
+            task.wait(GetCastingWait(Config.Quantum1N.CastDelay))
             needCast = false
             pcall(function() if Config.UB.Remotes.ChargeFishingRod and Config.UB.Remotes.ChargeFishingRod.Parent then Config.UB.Remotes.ChargeFishingRod:InvokeServer({[1] = currentTime}) end end)
-            local qualityParam = GetCastingQualityParam(Config.Cloudy1N.UseCastMode, Config.Cloudy1N.CastMode)
+            local qualityParam = GetCastingQualityParam(Config.Quantum1N.UseCastMode, Config.Quantum1N.CastMode)
             pcall(function() if Config.UB.Remotes.RequestMinigame and Config.UB.Remotes.RequestMinigame.Parent then Config.UB.Remotes.RequestMinigame:InvokeServer(1, qualityParam, currentTime) end end)
-            task.wait(math.max(Config.Cloudy1N.HookDelay, 0.001))
-            Config.CatchQuality = GetCatchQuality(Config.Cloudy1N.CastMode or Config.CastMode)
+            task.wait(math.max(Config.Quantum1N.HookDelay, 0.001))
+            Config.CatchQuality = GetCatchQuality(Config.Quantum1N.CastMode or Config.CastMode)
             CompleteFishing(Config.CatchQuality)
             replayAmblatantNotif()
             task.wait(0.2)
         end)
-        if not ok then warn("[QH] Cloudy 1N error: " .. tostring(err)); task.wait(0.05) end
+        if not ok then warn("[QH] Quantum 1N error: " .. tostring(err)); task.wait(0.05) end
     end
 end
 
-local function onToggleCloudy1N(value)
+local function onToggleQuantum1N(value)
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
         if Config.UB.Active then onToggleUB(false) end
         if Config.amblatant then onToggleYTTA(false) end
-        if Config.CloudyV1.Active then onToggleCloudyV1(false) end
+        if Config.QuantumV1.Active then onToggleQuantumV1(false) end
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
@@ -1975,24 +1975,24 @@ local function onToggleCloudy1N(value)
         equipRod()
         task.wait(0.5)
         UB_init()
-        Config.Cloudy1N.Active = true
+        Config.Quantum1N.Active = true
         needCast = true
         _G.NotifQueue = {}
         _G.NotifActive = 0
         isCaught = false
         Config.UB.Stats.startTime = tick()
-        Tasks.cloudy1ntask = task.spawn(cloudy_1n_loop)
-        NotifySuccess("Cloudy 1N", "Aktif!")
+        Tasks.quantum1ntask = task.spawn(quantum_1n_loop)
+        NotifySuccess("Quantum 1N", "Aktif!")
     else
-        Config.Cloudy1N.Active = false
+        Config.Quantum1N.Active = false
         _G.NotifQueue = {}
         _G.NotifActive = 0
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION
         disableNotifDelay()
         safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
         task.wait(0.3)
-        if Tasks.cloudy1ntask then pcall(function() task.cancel(Tasks.cloudy1ntask) end); Tasks.cloudy1ntask = nil end
-        NotifyWarning("Cloudy 1N", "Dimatikan.")
+        if Tasks.quantum1ntask then pcall(function() task.cancel(Tasks.quantum1ntask) end); Tasks.quantum1ntask = nil end
+        NotifyWarning("Quantum 1N", "Dimatikan.")
     end
 end
 
@@ -2004,7 +2004,7 @@ local function UB_start()
     _G.NotifQueue = {}; _G.NotifActive = 0; isCaught = false
     Config.UB.Stats.startTime = tick()
     Tasks.ubtask = task.spawn(ub_loop)
-    NotifySuccess("Cloudy Fishing", "Aktif!")
+    NotifySuccess("Quantum Fishing", "Aktif!")
 end
 
 local function UB_stop()
@@ -2016,15 +2016,15 @@ local function UB_stop()
     safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
     task.wait(0.3)
     if Tasks.ubtask then pcall(function() task.cancel(Tasks.ubtask) end); Tasks.ubtask = nil end
-    NotifyWarning("Cloudy Fishing", "Dimatikan.")
+    NotifyWarning("Quantum Fishing", "Dimatikan.")
 end
 
 local function onToggleUB(value)
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
-        if Config.Cloudy1N and Config.Cloudy1N.Active then onToggleCloudy1N(false) end
+        if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
         if Config.amblatant then onToggleYTTA(false) end
-        if Config.CloudyV1 and Config.CloudyV1.Active then onToggleCloudyV1(false) end
+        if Config.QuantumV1 and Config.QuantumV1.Active then onToggleQuantumV1(false) end
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
@@ -2040,8 +2040,8 @@ local function onToggleYTTA(value)
     Config.amblatant = value
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
-        if Config.Cloudy1N and Config.Cloudy1N.Active then onToggleCloudy1N(false) end
-        if Config.CloudyV1 and Config.CloudyV1.Active then onToggleCloudyV1(false) end
+        if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
+        if Config.QuantumV1 and Config.QuantumV1.Active then onToggleQuantumV1(false) end
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
@@ -2053,7 +2053,7 @@ local function onToggleYTTA(value)
         _G.NotifQueue = {}; _G.NotifActive = 0; isCaught = false
         Config.UB.Stats.startTime = tick()
         Tasks.ubtask = task.spawn(ub_loop)
-        NotifySuccess("Cloudy Max", "Aktif!")
+        NotifySuccess("Quantum Max", "Aktif!")
     else
         Config.amblatant = false
         Config.UB.Active = false; _G.NotifQueue = {}; _G.NotifActive = 0
@@ -2061,16 +2061,16 @@ local function onToggleYTTA(value)
         safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
         task.wait(0.3)
         if Tasks.ubtask then pcall(function() task.cancel(Tasks.ubtask) end); Tasks.ubtask = nil end
-        NotifyWarning("Cloudy Max", "Dimatikan.")
+        NotifyWarning("Quantum Max", "Dimatikan.")
     end
 end
 
-local function onToggleCloudyV1(value)
+local function onToggleQuantumV1(value)
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
         if Config.UB.Active then onToggleUB(false) end
         if Config.amblatant then onToggleYTTA(false) end
-        if Config.Cloudy1N and Config.Cloudy1N.Active then onToggleCloudy1N(false) end
+        if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
@@ -2079,24 +2079,24 @@ local function onToggleCloudyV1(value)
         equipRod()
         task.wait(0.5)
         UB_init()
-        Config.CloudyV1.Active = true
+        Config.QuantumV1.Active = true
         needCast = true
         _G.NotifQueue = {}
         _G.NotifActive = 0
         isCaught = false
         Config.UB.Stats.startTime = tick()
-        Tasks.cloudyv1task = task.spawn(cloudy_v1_loop)
-        NotifySuccess("Cloudy V1", "Aktif!")
+        Tasks.quantumv1task = task.spawn(quantum_v1_loop)
+        NotifySuccess("Quantum V1", "Aktif!")
     else
-        Config.CloudyV1.Active = false
+        Config.QuantumV1.Active = false
         _G.NotifQueue = {}
         _G.NotifActive = 0
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION
         disableNotifDelay()
         safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
         task.wait(0.3)
-        if Tasks.cloudyv1task then pcall(function() task.cancel(Tasks.cloudyv1task) end); Tasks.cloudyv1task = nil end
-        NotifyWarning("Cloudy V1", "Dimatikan.")
+        if Tasks.quantumv1task then pcall(function() task.cancel(Tasks.quantumv1task) end); Tasks.quantumv1task = nil end
+        NotifyWarning("Quantum V1", "Dimatikan.")
     end
 end
 
@@ -2105,7 +2105,7 @@ UB_init()
 task.spawn(function()
     while true do
         task.wait(5)
-        local anyActive = Config.UB.Active or Config.CloudyV1.Active
+        local anyActive = Config.UB.Active or Config.QuantumV1.Active
         if anyActive and lastTimeFishCaught ~= nil and os.clock() - lastTimeFishCaught >= 20 and blatantFishCycleCount > 1 then
             needCast = true; saveCount = 0; blatantFishCycleCount = 1; lastTimeFishCaught = os.clock()
             safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
@@ -2476,14 +2476,14 @@ local function runMultiEventTP()
     destroyEventPlatform()
 end
 
-local function CreateCloudyPanel()
+local function CreateQuantumPanel()
     pcall(function()
-        local old = (gethui and gethui():FindFirstChild("CloudyPanelV4")) or CoreGui:FindFirstChild("CloudyPanelV4") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("CloudyPanelV4"))
+        local old = (gethui and gethui():FindFirstChild("QuantumPanelV4")) or CoreGui:FindFirstChild("QuantumPanelV4") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("QuantumPanelV4"))
         if old then old:Destroy() end
     end)
 
     local gui = Instance.new("ScreenGui")
-    gui.Name = "CloudyPanelV4"
+    gui.Name = "QuantumPanelV4"
     gui.IgnoreGuiInset = true
     gui.ResetOnSpawn = false
     gui.Enabled = true
@@ -2541,7 +2541,7 @@ local function CreateCloudyPanel()
     logo.Name = "Logo"
     logo.Size = UDim2.new(0, 16, 0, 16)
     logo.BackgroundTransparency = 1
-    logo.Image = "rbxassetid://134255722754338"
+    logo.Image = "rbxassetid://139950445307554"
     logo.ScaleType = Enum.ScaleType.Fit
     logo.Parent = topHeader
 
@@ -2552,7 +2552,7 @@ local function CreateCloudyPanel()
     titleLabel.BackgroundTransparency = 1
     titleLabel.Font = Enum.Font.GothamBold
     titleLabel.TextSize = 11
-    titleLabel.Text = "Cloudy Project Panel"
+    titleLabel.Text = "Quantum Project Panel"
     titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
     titleLabel.Parent = topHeader
 
@@ -2720,7 +2720,7 @@ local function CreateCloudyPanel()
 
     return gui
 end
-local statsPanelGui = CreateCloudyPanel()
+local statsPanelGui = CreateQuantumPanel()
 
 pcall(function()
     for _, v in pairs(getconnections(LocalPlayer.Idled)) do
@@ -3518,14 +3518,14 @@ end
 
             -- BodyVelocity for anti-gravity momentum
             flyBodyVelocity = Instance.new("BodyVelocity")
-            flyBodyVelocity.Name = "CloudyFlyVelocity"
+            flyBodyVelocity.Name = "QuantumFlyVelocity"
             flyBodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
             flyBodyVelocity.Velocity = Vector3.zero
             flyBodyVelocity.Parent = hrp
 
             -- BodyGyro for smooth orientation
             flyBodyGyro = Instance.new("BodyGyro")
-            flyBodyGyro.Name = "CloudyFlyGyro"
+            flyBodyGyro.Name = "QuantumFlyGyro"
             flyBodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
             flyBodyGyro.P = 9e4
             flyBodyGyro.CFrame = hrp.CFrame
@@ -3684,9 +3684,9 @@ end
         local Section_PlayersTab_3 = PlayersTab:AddSection("Custom Name")
 
 -- Konfigurasi default (gunakan LocalPlayer yang sudah ada)
-local FakeName = "discord.gg/cloudy"
+local FakeName = "discord.gg/quantum"
 local FakeLevel = "MAX"
-local ScriptName = "Cloudy one top"
+local ScriptName = "Quantum | ID"
 local HideStatsEnabled = false
 
 -- Storage untuk teks asli dan thread gradien
@@ -4538,7 +4538,7 @@ if KaitunTab then
             local title = Instance.new("TextLabel")
             title.Size = UDim2.new(0.55, 0, 1, 0)
             title.BackgroundTransparency = 1
-            title.Text = "⚡ CLOUDY KAITUN"
+            title.Text = "⚡ QUANTUM KAITUN"
             title.TextColor3 = Color3.fromRGB(255, 255, 255)
             title.Font = Enum.Font.GothamBold
             title.TextSize = 13
@@ -9426,7 +9426,7 @@ end
 
 if ExclusiveTab then
     pcall(function()
-        local Section_ExclusiveTab_1 = ExclusiveTab:AddSection("Cloudy Fishing (Ultra Blatant)")
+        local Section_ExclusiveTab_1 = ExclusiveTab:AddSection("Quantum Fishing (Ultra Blatant)")
         Section_ExclusiveTab_1:AddToggle("Toggle_UseCastMode", {
             Title = "Use Cast Mode",
             Description = "Enable Perfect/Normal catch quality mode",
@@ -9453,9 +9453,9 @@ if ExclusiveTab then
                 Config.UB.Settings.HookDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_1:AddToggle("Toggle_CloudyFishingBeta", { Title = "Cloudy Fishing [Beta]", Default = false, Callback = function(val) needCast = true; onToggleUB(val) end })
+        Section_ExclusiveTab_1:AddToggle("Toggle_QuantumFishingBeta", { Title = "Quantum Fishing [Beta]", Default = false, Callback = function(val) needCast = true; onToggleUB(val) end })
 
-        local Section_ExclusiveTab_2 = ExclusiveTab:AddSection("Cloudy Max")
+        local Section_ExclusiveTab_2 = ExclusiveTab:AddSection("Quantum Max")
         Section_ExclusiveTab_2:AddDropdown("Dropdown_CastMode_2", {
             Title = "Cast Mode",
             Values = {"Perfect", "Normal"},
@@ -9469,9 +9469,9 @@ if ExclusiveTab then
                 Config.UB.Settings.CastDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_2:AddToggle("Toggle_CloudyYTTA", { Title = "Cloudy YTTA", Default = false, Callback = function(val) onToggleYTTA(val) end })
-        Section_ExclusiveTab_2:AddSlider("Slider_JumlahNotifCloudyYTTA", {
-            Title = "Jumlah Notif Cloudy YTTA",
+        Section_ExclusiveTab_2:AddToggle("Toggle_QuantumYTTA", { Title = "Quantum YTTA", Default = false, Callback = function(val) onToggleYTTA(val) end })
+        Section_ExclusiveTab_2:AddSlider("Slider_JumlahNotifQuantumYTTA", {
+            Title = "Jumlah Notif Quantum YTTA",
             Min = 1,
             Max = 30,
             Default = 3,
@@ -9525,68 +9525,68 @@ if ExclusiveTab then
             end
         })
 
-        local Section_ExclusiveTab_4 = ExclusiveTab:AddSection("Cloudy V1 [NEW]")
+        local Section_ExclusiveTab_4 = ExclusiveTab:AddSection("Quantum V1 [NEW]")
         Section_ExclusiveTab_4:AddToggle("Toggle_UseCastMode_2", {
             Title = "Use Cast Mode",
             Description = "Enable Perfect/Normal catch quality",
             Default = true,
-            Callback = function(val) Config.CloudyV1.UseCastMode = val end
+            Callback = function(val) Config.QuantumV1.UseCastMode = val end
         })
         Section_ExclusiveTab_4:AddDropdown("Dropdown_CastMode_3", {
             Title = "Cast Mode",
             Values = {"Perfect", "Normal"},
             Default = "Perfect",
-            Callback = function(val) Config.CloudyV1.CastMode = val end, Multi = false
+            Callback = function(val) Config.QuantumV1.CastMode = val end, Multi = false
         })
         Section_ExclusiveTab_4:AddInput("Input_HookDelaydetik_2", {
             Title = "Hook Delay (detik)", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
-                Config.CloudyV1.HookDelay = num
+                Config.QuantumV1.HookDelay = num
             end, Finished = true
         })
         Section_ExclusiveTab_4:AddInput("Input_CastDelaydetik_3", {
             Title = "Cast Delay (detik)", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
-                Config.CloudyV1.CastDelay = num
+                Config.QuantumV1.CastDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_4:AddToggle("Toggle_CloudyV1NEW", { Title = "Cloudy V1 [NEW]", Default = false, Callback = function(val) needCast = true; onToggleCloudyV1(val) end })
+        Section_ExclusiveTab_4:AddToggle("Toggle_QuantumV1NEW", { Title = "Quantum V1 [NEW]", Default = false, Callback = function(val) needCast = true; onToggleQuantumV1(val) end })
 
-        local Section_ExclusiveTab_5 = ExclusiveTab:AddSection("Cloudy 1N [NEW]")
+        local Section_ExclusiveTab_5 = ExclusiveTab:AddSection("Quantum 1N [NEW]")
         Section_ExclusiveTab_5:AddToggle("Toggle_UseCastMode_3", {
             Title = "Use Cast Mode",
             Description = "Enable Perfect/Normal catch quality",
             Default = true,
-            Callback = function(val) Config.Cloudy1N.UseCastMode = val end
+            Callback = function(val) Config.Quantum1N.UseCastMode = val end
         })
         Section_ExclusiveTab_5:AddDropdown("Dropdown_CastMode_4", {
             Title = "Cast Mode",
             Values = {"Perfect", "Normal"},
             Default = "Perfect",
-            Callback = function(val) Config.Cloudy1N.CastMode = val end, Multi = false
+            Callback = function(val) Config.Quantum1N.CastMode = val end, Multi = false
         })
         Section_ExclusiveTab_5:AddInput("Input_HookDelaydetik_3", {
             Title = "Hook Delay (detik)", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
-                Config.Cloudy1N.HookDelay = num
+                Config.Quantum1N.HookDelay = num
             end, Finished = true
         })
         Section_ExclusiveTab_5:AddInput("Input_CastDelaydetik_4", {
             Title = "Cast Delay (detik)", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
-                Config.Cloudy1N.CastDelay = num
+                Config.Quantum1N.CastDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_5:AddToggle("Toggle_Cloudy1NNEW", {
-            Title = "Cloudy 1N [NEW]",
+        Section_ExclusiveTab_5:AddToggle("Toggle_Quantum1NNEW", {
+            Title = "Quantum 1N [NEW]",
             Default = false,
             Callback = function(val)
                 needCast = true
-                onToggleCloudy1N(val)
+                onToggleQuantum1N(val)
             end
         })
 
@@ -9629,8 +9629,8 @@ if ExclusiveTab then
                     if Config.AutoCatch then onToggleLegitFishing(false) end
                     if Config.UB.Active then onToggleUB(false) end
                     if Config.amblatant then onToggleYTTA(false) end
-                    if Config.CloudyV1.Active then onToggleCloudyV1(false) end
-                    if Config.Cloudy1N.Active then onToggleCloudy1N(false) end
+                    if Config.QuantumV1.Active then onToggleQuantumV1(false) end
+                    if Config.Quantum1N.Active then onToggleQuantum1N(false) end
                     if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
                     _G.QHBetaAnimSpeed = false
                     patchInstantBaitOverrideToCastPosition(false)
@@ -12127,20 +12127,20 @@ if MiscTab then
     pcall(function()
         local Section_MiscTab_1 = MiscTab:AddSection("Visual & Performance")
 
-        Section_MiscTab_1:AddToggle("Toggle_DisableCloudyPanel", {
-            Title = "Disable Cloudy Panel",
-            Description = "Sembunyikan / matikan tampilan panel Ping, Notif & FPS Cloudy",
+        Section_MiscTab_1:AddToggle("Toggle_DisableQuantumPanel", {
+            Title = "Disable Quantum Panel",
+            Description = "Sembunyikan / matikan tampilan panel Ping, Notif & FPS Quantum",
             Default = false,
             Callback = function(val)
-                _G.DisableCloudyPanel = val
-                local targetGui = statsPanelGui or _G.CloudyStatsPanelGui or (gethui and gethui():FindFirstChild("CloudyPanelV4")) or CoreGui:FindFirstChild("CloudyPanelV4") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("CloudyPanelV4"))
+                _G.DisableQuantumPanel = val
+                local targetGui = statsPanelGui or _G.QuantumStatsPanelGui or (gethui and gethui():FindFirstChild("QuantumPanelV4")) or CoreGui:FindFirstChild("QuantumPanelV4") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("QuantumPanelV4"))
                 if targetGui then
                     targetGui.Enabled = not val
                 end
                 if val then
-                    NotifyInfo("Cloudy Panel", "Panel Ping & FPS disembunyikan.")
+                    NotifyInfo("Quantum Panel", "Panel Ping & FPS disembunyikan.")
                 else
-                    NotifySuccess("Cloudy Panel", "Panel Ping & FPS ditampilkan.")
+                    NotifySuccess("Quantum Panel", "Panel Ping & FPS ditampilkan.")
                 end
             end
         })
@@ -12216,7 +12216,7 @@ end)
             if not gui or not gui.Name then return false end
             local name = gui.Name:lower()
             if name:find("windui") then return true end
-            if name:find("cloudy") then return true end
+            if name:find("quantum") then return true end
             if name:find("qh") then return true end
             if name:find("assets_hub") then return true end
             if name:find("buttonrezise") then return true end
@@ -13053,7 +13053,7 @@ if QuestTab then
             GhostfinQuest.Phase = "Sisyphus"
             UpdateGhostfinStatus()
             NotifyInfo("Ghostfin Quest", "Phase 1: Sisyphus Statue. TP + Tracking ON.")
-            NotifyInfo("Ghostfin Quest", "Turn on Cloudy Fishing Beta MANUALLY!")
+            NotifyInfo("Ghostfin Quest", "Turn on Quantum Fishing Beta MANUALLY!")
             teleportTo("Sisyphus Statue")
 
             while GhostfinQuest.Active and not HasRod(169) do
@@ -13196,7 +13196,7 @@ if QuestTab then
             ElementQuest.Phase = "AncientJungle"
             UpdateElementStatus()
             NotifyInfo("Element Quest", "Phase 1: Ancient Jungle. Catch 1 SECRET.")
-            NotifyInfo("Element Quest", "Turn on Cloudy Fishing Beta MANUALLY!")
+            NotifyInfo("Element Quest", "Turn on Quantum Fishing Beta MANUALLY!")
             teleportTo("Ancient Jungle")
 
             while ElementQuest.Active and not HasRod(257) do
@@ -13267,7 +13267,7 @@ if QuestTab then
         local Section_QuestTab_1 = QuestTab:AddSection("Ghostfin Quest")
         Section_QuestTab_1:AddParagraph({
             Title = "Deep Sea Quest Info",
-            Content = "Requirements for Ghostfin Rod (ID 169):\n1. Catch 1 SECRET at Sisyphus Statue\n2. Catch 3 MYTHIC at Sisyphus Statue\n3. Catch 300 RARE/EPIC in Treasure Room\n4. Earn 1M Coins (manual)\n\nEnable toggle -> Auto TP + Tracking. Turn on Cloudy Fishing Beta MANUALLY."
+            Content = "Requirements for Ghostfin Rod (ID 169):\n1. Catch 1 SECRET at Sisyphus Statue\n2. Catch 3 MYTHIC at Sisyphus Statue\n3. Catch 300 RARE/EPIC in Treasure Room\n4. Earn 1M Coins (manual)\n\nEnable toggle -> Auto TP + Tracking. Turn on Quantum Fishing Beta MANUALLY."
         })
 
         GhostfinQuest.StatusLabel = Section_QuestTab_1:AddParagraph({
@@ -13288,7 +13288,7 @@ if QuestTab then
 
         Section_QuestTab_1:AddToggle("Toggle_AutoGhostfinQuestBETA", {
             Title = "Auto Ghostfin Quest [BETA]",
-            Description = "Auto TP + Tracking. You MUST turn on Cloudy Fishing Beta manually!",
+            Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
             Default = false,
             Callback = function(val)
                 pcall(function()
@@ -13297,7 +13297,7 @@ if QuestTab then
                         GhostfinQuest.MythicCaught = 0
                         GhostfinQuest.RareEpicCaught = 0
                         GhostfinQuest.Thread = task.spawn(function() pcall(RunGhostfinQuest) end)
-                        NotifySuccess("Ghostfin Quest", "Auto Quest ACTIVE! Now turn on Cloudy Fishing Beta!")
+                        NotifySuccess("Ghostfin Quest", "Auto Quest ACTIVE! Now turn on Quantum Fishing Beta!")
                     else
                         GhostfinQuest.Active = false
                         if GhostfinQuest.Thread then pcall(function() task.cancel(GhostfinQuest.Thread) end); GhostfinQuest.Thread = nil end
@@ -13326,7 +13326,7 @@ if QuestTab then
         local Section_QuestTab_2 = QuestTab:AddSection("Element Quest")
         Section_QuestTab_2:AddParagraph({
             Title = "Element Rod Info",
-            Content = "Best rod in Fish It! (1111% Luck, 130% Speed, 900k kg)\n\n1. Own Ghostfinn Rod\n2. Catch 1 Secret at Ancient Jungle\n3. Catch 1 Secret at Sacred Temple\n4. Create 3 Transcended Stones\n5. Claim at Underground Cellar (NIGHT)\n\nEnable toggle -> Auto TP + Tracking. Turn on Cloudy Fishing Beta MANUALLY."
+            Content = "Best rod in Fish It! (1111% Luck, 130% Speed, 900k kg)\n\n1. Own Ghostfinn Rod\n2. Catch 1 Secret at Ancient Jungle\n3. Catch 1 Secret at Sacred Temple\n4. Create 3 Transcended Stones\n5. Claim at Underground Cellar (NIGHT)\n\nEnable toggle -> Auto TP + Tracking. Turn on Quantum Fishing Beta MANUALLY."
         })
 
         ElementQuest.StatusLabel = Section_QuestTab_2:AddParagraph({
@@ -13348,7 +13348,7 @@ if QuestTab then
 
         Section_QuestTab_2:AddToggle("Toggle_AutoElementQuestBETA", {
             Title = "Auto Element Quest [BETA]",
-            Description = "Auto TP + Tracking. You MUST turn on Cloudy Fishing Beta manually!",
+            Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
             Default = false,
             Callback = function(val)
                 pcall(function()
@@ -13356,7 +13356,7 @@ if QuestTab then
                         ElementQuest.AncientJungleSecret = 0
                         ElementQuest.SacredTempleSecret = 0
                         ElementQuest.Thread = task.spawn(function() pcall(RunElementQuest) end)
-                        NotifySuccess("Element Quest", "Auto Quest ACTIVE! Now turn on Cloudy Fishing Beta!")
+                        NotifySuccess("Element Quest", "Auto Quest ACTIVE! Now turn on Quantum Fishing Beta!")
                     else
                         ElementQuest.Active = false
                         if ElementQuest.Thread then pcall(function() task.cancel(ElementQuest.Thread) end); ElementQuest.Thread = nil end
@@ -13448,11 +13448,11 @@ if QuestTab then
         local function CreateESPItem(inst, targetPart, displayName, categoryLabel, color)
             if not targetPart or not targetPart.Parent then return nil end
 
-            local existing = targetPart:FindFirstChild("CloudyESP")
+            local existing = targetPart:FindFirstChild("QuantumESP")
             if existing then pcall(function() existing:Destroy() end) end
 
             local bb = Instance.new("BillboardGui")
-            bb.Name = "CloudyESP"
+            bb.Name = "QuantumESP"
             bb.Adornee = targetPart
             bb.Size = UDim2.new(0, 190, 0, 28)
             bb.StudsOffset = Vector3.new(0, 2.5, 0)
@@ -13993,7 +13993,7 @@ if QuestTab then
 end
 pcall(function()
     Fluent:Notify({
-        Title = "Cloudy HUB V 1.0.4",
+        Title = "Quantum | ID",
         Content = "Loaded! Remotes: " .. loadedCount .. " | Failed: " .. failedCount .. " | Map: " .. (isSupported and supportedMaps["121864768012064"] or mapName),
         Duration = 5,
         Icon = "solar/atom-bold"
