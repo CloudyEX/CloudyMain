@@ -383,36 +383,107 @@ local aa = {
             return math.round(z * mult) / mult
         end
         local IconCache = {}
+        local ResolvedIconCache = {}
         local IconURLs = {
-            lucide    = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/lucide/dist/Icons.lua",
-            gravity   = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/gravity/dist/Icons.lua",
-            solar     = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/solar/dist/Icons.lua",
-            sfsymbols = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/sfsymbols/dist/Icons.lua",
-            craft     = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/craft/dist/Icons.lua",
-            geist     = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/geist/dist/Icons.lua",
-            hero      = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/hero/dist/Icons.lua",
-            gmi       = "https://raw.githubusercontent.com/StyearX/Icons/refs/heads/main/GoogleMaterialIcons/dist/Icons.lua",
+            lucide    = "https://raw.githubusercontent.com/Footagesus/Icons/main/lucide/dist/Icons.lua",
+            solar     = "https://raw.githubusercontent.com/Footagesus/Icons/main/solar/dist/Icons.lua",
+            gravity   = "https://raw.githubusercontent.com/Footagesus/Icons/main/gravity/dist/Icons.lua",
+            sfsymbols = "https://raw.githubusercontent.com/Footagesus/Icons/main/sfsymbols/dist/Icons.lua",
+            craft     = "https://raw.githubusercontent.com/Footagesus/Icons/main/craft/dist/Icons.lua",
+            geist     = "https://raw.githubusercontent.com/Footagesus/Icons/main/geist/dist/Icons.lua",
+        }
+        local IconAliases = {
+            ["info-circle-bold"] = "info",
+            ["info-circle"] = "info",
+            ["user-bold"] = "user",
+            ["crown-star-bold"] = "crown",
+            ["fire-bold"] = "flame",
+            ["water-bold"] = "waves",
+            ["map-point-bold"] = "map-pin",
+            ["shop-bold"] = "shopping-bag",
+            ["settings-minimalistic-bold"] = "sliders",
+            ["settings-bold"] = "settings",
+            ["notes-bold"] = "file-text",
+            ["eye-bold"] = "eye",
+            ["eye-closed-bold"] = "eye-off",
+            ["check-circle-bold"] = "check-circle",
+            ["danger-triangle-bold"] = "alert-triangle",
+            ["close-circle-bold"] = "x-circle",
+            ["atom-bold"] = "compass",
+            ["chat-round-bold"] = "message-circle",
+            ["copy-bold"] = "copy",
+            ["diskette-bold"] = "save",
+            ["export-bold"] = "upload",
+            ["import-bold"] = "download",
+            ["keyboard-bold"] = "keyboard",
+            ["layers-bold"] = "layers",
+            ["list-bold"] = "list",
+            ["palette-bold"] = "palette",
+            ["pause-bold"] = "pause",
+            ["pen-new-round-bold"] = "edit",
+            ["play-bold"] = "play",
+            ["refresh-bold"] = "refresh-cw",
+            ["restart-bold"] = "refresh-cw",
+            ["star-bold"] = "star",
+            ["stars-bold"] = "star",
+            ["stop-bold"] = "square",
+            ["text-bold"] = "type",
+            ["upload-minimalistic-bold"] = "upload",
+            ["videocamera-record-bold"] = "video",
+            ["volume-loud-bold"] = "volume-2",
+            ["widget-bold"] = "layout-grid",
+            ["tv-minimal"] = "tv",
+            ["file-type-corner"] = "file",
+            ["bookmark-check"] = "bookmark",
         }
         local function LoadIconSource(prefix)
             if not prefix or prefix == "" then return nil end
             prefix = prefix:lower()
-            if IconCache[prefix] then return IconCache[prefix] end
+            if IconCache[prefix] ~= nil then
+                return IconCache[prefix] ~= false and IconCache[prefix] or nil
+            end
             local url = IconURLs[prefix]
-            if not url then return nil end
-            local ok, result = pcall(function()
-                return loadstring(game:HttpGet(url, true))()
-            end)
-            if not ok or not result then
-                warn("[Fluent Icons] Failed to load icon library '" .. prefix .. "': " .. tostring(result))
+            if not url then
+                IconCache[prefix] = false
                 return nil
             end
-            if type(result) == "table" then
-                local sprites = result.Spritesheets or result.Sprites or result.spritesheets or result.sprites or {}
-                local icons = result.Icons or result.icons or result
-                IconCache[prefix] = { _sprites = sprites, _icons = icons, _raw = result }
-            else
-                IconCache[prefix] = result
+            local cacheFile = "fluent_icons_" .. prefix .. ".lua"
+            local rawSrc = nil
+            pcall(function()
+                if isfile and readfile and isfile(cacheFile) then
+                    local cached = readfile(cacheFile)
+                    if type(cached) == "string" and #cached > 128 then
+                        rawSrc = cached
+                    end
+                end
+            end)
+            if not rawSrc then
+                local okHttp, body = pcall(function()
+                    return game:HttpGet(url, true)
+                end)
+                if okHttp and type(body) == "string" and #body > 128 then
+                    rawSrc = body
+                    pcall(function()
+                        if writefile then
+                            writefile(cacheFile, body)
+                        end
+                    end)
+                end
             end
+            if not rawSrc then
+                IconCache[prefix] = false
+                return nil
+            end
+            local okParse, result = pcall(function()
+                return loadstring(rawSrc)()
+            end)
+            if not okParse or type(result) ~= "table" then
+                IconCache[prefix] = false
+                return nil
+            end
+            local sprites = result.Spritesheets or result.Sprites or result.spritesheets or result.sprites or {}
+            local icons = result.Icons or result.icons or result
+            IconCache[prefix] = { _sprites = sprites, _icons = icons, _raw = result }
             return IconCache[prefix]
         end
 
@@ -429,6 +500,10 @@ local aa = {
             end
 
             local rawStr = tostring(A)
+            if ResolvedIconCache[rawStr] ~= nil then
+                return ResolvedIconCache[rawStr]
+            end
+
             local prefix, name = rawStr:match("^([^/:]+)[/:](.+)$")
             if not prefix then
                 prefix = "lucide"
@@ -437,7 +512,6 @@ local aa = {
             prefix = prefix:lower()
             local lowerName = name:lower()
 
-            -- 1. Try resolving directly from requested Icon Library (solar, lucide, gravity, sfsymbols, craft, geist, hero, gmi)
             local src = LoadIconSource(prefix)
             if src and type(src) == "table" then
                 local icons = src._icons or src
@@ -451,50 +525,44 @@ local aa = {
                 if entry then
                     if type(entry) == "table" and (entry.Image or entry.ImageRectPosition or entry.ImageRectOffset) then
                         local sheet = sprites[tostring(entry.Image)] or entry.Image
-                        local offset = entry.ImageRectPosition or entry.ImageRectOffset or Vector2.new()
-                        local size = entry.ImageRectSize or Vector2.new()
-                        return {
-                            Image = sheet,
-                            ImageRectOffset = offset,
-                            ImageRectSize = size
-                        }
-                    elseif type(entry) == "string" or type(entry) == "number" then
-                        local s = tostring(entry)
-                        return s:match("^%d+$") and ("rbxassetid://" .. s) or s
-                    end
-                end
-            end
-
-            -- 2. Fallback to built-in Fluent Lucide library (Module 28)
-            local legacy = e(o.Icons) and e(o.Icons).assets
-            if legacy then
-                local cleanName = lowerName:gsub("%-bold$", ""):gsub("_", "-")
-                if legacy["lucide-" .. lowerName] then return legacy["lucide-" .. lowerName] end
-                if legacy[lowerName] then return legacy[lowerName] end
-                if legacy["lucide-" .. cleanName] then return legacy["lucide-" .. cleanName] end
-                if legacy[cleanName] then return legacy[cleanName] end
-            end
-
-            -- 3. If requested from another library and not found, try resolving via Lucide library
-            if prefix ~= "lucide" then
-                local lucideSrc = LoadIconSource("lucide")
-                if lucideSrc and type(lucideSrc) == "table" then
-                    local icons = lucideSrc._icons or lucideSrc
-                    local sprites = lucideSrc._sprites or {}
-                    local cleanName = lowerName:gsub("%-bold$", ""):gsub("_", "-")
-                    local entry = icons[cleanName] or icons[lowerName]
-                    if entry and type(entry) == "table" then
-                        local sheet = sprites[tostring(entry.Image)] or entry.Image
-                        return {
+                        local resolvedTbl = {
                             Image = sheet,
                             ImageRectOffset = entry.ImageRectPosition or entry.ImageRectOffset or Vector2.new(),
                             ImageRectSize = entry.ImageRectSize or Vector2.new()
                         }
+                        ResolvedIconCache[rawStr] = resolvedTbl
+                        return resolvedTbl
+                    elseif type(entry) == "string" or type(entry) == "number" then
+                        local s = tostring(entry)
+                        local resolvedAsset = s:match("^%d+$") and ("rbxassetid://" .. s) or s
+                        ResolvedIconCache[rawStr] = resolvedAsset
+                        return resolvedAsset
                     end
                 end
             end
 
-            return "rbxassetid://10709752996"
+            local mappedName = IconAliases[lowerName] or lowerName
+            local legacy = e(o.Icons) and e(o.Icons).assets
+            if legacy then
+                local cleanName = mappedName:gsub("%-bold$", ""):gsub("_", "-")
+                local rawClean = lowerName:gsub("%-bold$", ""):gsub("_", "-")
+                local resolved = legacy["lucide-" .. mappedName]
+                    or legacy[mappedName]
+                    or legacy["lucide-" .. cleanName]
+                    or legacy[cleanName]
+                    or legacy["lucide-" .. lowerName]
+                    or legacy[lowerName]
+                    or legacy["lucide-" .. rawClean]
+                    or legacy[rawClean]
+                if resolved then
+                    ResolvedIconCache[rawStr] = resolved
+                    return resolved
+                end
+            end
+
+            local fallback = "rbxassetid://10709752996"
+            ResolvedIconCache[rawStr] = fallback
+            return fallback
         end
         local z = {}
         z.__index = z
@@ -567,7 +635,9 @@ local aa = {
                         else
                             local Creator = x.Creator or e(x.CreatorRef or p)
                             pcall(function()
-                                Creator.AddTag(ico, {ImageColor3 = "Text"})
+                                if Creator.AddThemeObject then
+                                    Creator.AddThemeObject(ico, {ImageColor3 = "Text"})
+                                end
                             end)
                         end
                         if result.LabelHolder then
@@ -1071,7 +1141,7 @@ local aa = {
             local thms = e(o.Themes)
             if not thms[thmKey] then
                 local lower = tostring(D):lower():gsub("[%s_%-]+", "")
-                if lower:find("quantum") or lower:find("cloudy") then
+                if lower:find("quantum") then
                     thmKey = "Quantum"
                 elseif lower:find("hut") or lower:find("81") or lower:find("ri") then
                     thmKey = "HUT RI 81"
@@ -1093,25 +1163,15 @@ local aa = {
                 x.Theme = thmKey
                 p.UpdateTheme()
                 local thm = thms[thmKey]
-                if thm then
-                    if thm.IconColor then
-                        pcall(function()
-                            for _, img in pairs(x.GUI:GetDescendants()) do
-                                if img:IsA("ImageLabel") and img:GetAttribute("IsThemeIcon") then
-                                    img.ImageColor3 = thm.IconColor
-                                end
+                if thm and (thm.IconColor or thm.IconSize) then
+                    pcall(function()
+                        for _, img in pairs(x.GUI:GetDescendants()) do
+                            if img:IsA("ImageLabel") and img:GetAttribute("IsThemeIcon") then
+                                if thm.IconColor then img.ImageColor3 = thm.IconColor end
+                                if thm.IconSize then img.Size = UDim2.fromOffset(thm.IconSize, thm.IconSize) end
                             end
-                        end)
-                    end
-                    if thm.IconSize then
-                        pcall(function()
-                            for _, img in pairs(x.GUI:GetDescendants()) do
-                                if img:IsA("ImageLabel") and img:GetAttribute("IsThemeIcon") then
-                                    img.Size = UDim2.fromOffset(thm.IconSize, thm.IconSize)
-                                end
-                            end
-                        end)
-                    end
+                        end
+                    end)
                 end
             end
         end
@@ -1851,7 +1911,7 @@ local aa = {
             getgenv().Fluent = x
             getgenv().Quantum = x
             getgenv().QuantumLib = x
-            getgenv().CloudyLib = x
+            getgenv().QuantumUI = x
             pcall(function()
                 getgenv().SaveManager           = x.SaveManager
                 getgenv().InterfaceManager      = x.InterfaceManager
@@ -2749,7 +2809,8 @@ local aa = {
                             Size = UDim2.fromOffset(16, 16),
                             Position = UDim2.new(0, 8, 0.5, 0),
                             BackgroundTransparency = 1,
-                            Image = r and (type(r) == "table" and r.Image or r) or nil,
+                            Visible = r ~= nil,
+                            Image = r and (type(r) == "table" and r.Image or r) or "",
                             ImageRectOffset = (r and type(r) == "table") and r.ImageRectOffset or Vector2.new(0,0),
                             ImageRectSize = (r and type(r) == "table") and r.ImageRectSize or Vector2.new(0,0),
                             ThemeTag = {ImageColor3 = "Text"}
@@ -2912,10 +2973,11 @@ local aa = {
                     table.insert(lib._SBOverlayTeardowns, _teardown)
                 end)
             end
+            x._listLayout = y
             j.AddSignal(
                 y:GetPropertyChangedSignal "AbsoluteContentSize",
                 function()
-                    x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 2)
+                    x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 8)
                 end
             )
             x.Motor, x.SetTransparency = j.SpringMotor(1, x.Frame, "BackgroundTransparency")
@@ -3113,6 +3175,7 @@ local aa = {
                 end
 
                 local contentBg2 = k("Frame", {
+                    Name = "Container",
                     Size = UDim2.new(1, 0, 0, 0),
                     Position = UDim2.fromOffset(0, 26),
                     BackgroundTransparency = 1,
@@ -3139,6 +3202,7 @@ local aa = {
                 local ti2 = TweenInfo.new(dur2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 local _animating = false
                 local _curTween1, _curTween2 = nil, nil
+                local _openGen = 0
 
                 local function calcContentH()
                     local h = innerLayout2.AbsoluteContentSize.Y
@@ -3146,9 +3210,9 @@ local aa = {
                     local total = 0
                     for _, child in ipairs(contentBg2:GetChildren()) do
                         if child:IsA("GuiObject") and child.Name ~= "_ElemIcon" and not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
-                            local chH = child.Size.Y.Offset
-                            if chH <= 0 then chH = child.AbsoluteSize.Y end
-                            if chH <= 0 then chH = 38 end
+                            local chH = child.AbsoluteSize.Y
+                            if chH <= 0 then chH = child.Size.Y.Offset end
+                            if chH <= 0 then chH = 42 end
                             total = total + chH + pad2
                         end
                     end
@@ -3164,8 +3228,16 @@ local aa = {
                     end
                 end
 
+                local function syncTabCanvas()
+                    if x._listLayout and x.ContainerFrame then
+                        x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, x._listLayout.AbsoluteContentSize.Y + 8)
+                    end
+                end
+
                 local function setOpen2(open, anim)
                     isOpen2 = open
+                    _openGen = _openGen + 1
+                    local myGen = _openGen
                     applyArrow2(open, anim)
                     if _curTween1 then pcall(function() _curTween1:Cancel() end) end
                     if _curTween2 then pcall(function() _curTween2:Cancel() end) end
@@ -3185,10 +3257,13 @@ local aa = {
                         _curTween2 = ts2:Create(outerWrap2, ti2, {Size = UDim2.new(1, 0, 0, oh)})
                         _curTween1:Play()
                         _curTween2:Play()
-                        task.delay(dur2 + 0.02, function()
+                        task.delay(dur2 + 0.03, function()
+                            if myGen ~= _openGen then return end
                             _animating = false
                             if not isOpen2 then
                                 contentBg2.Visible = false
+                                contentBg2.Size = UDim2.new(1, 0, 0, 0)
+                                outerWrap2.Size = UDim2.new(1, 0, 0, 26 + sectionMargin)
                             else
                                 local finalH = calcContentH()
                                 if finalH > 0 then
@@ -3198,13 +3273,29 @@ local aa = {
                                     outerWrap2.Size = UDim2.new(1, 0, 0, 26 + realCh + sectionMargin)
                                 end
                             end
+                            syncTabCanvas()
                         end)
                     else
+                        _animating = false
                         contentBg2.Size = UDim2.new(1, 0, 0, ch)
                         outerWrap2.Size = UDim2.new(1, 0, 0, oh)
                         contentBg2.Visible = open
+                        syncTabCanvas()
                     end
                 end
+
+                x._sectionSyncs = x._sectionSyncs or {}
+                table.insert(x._sectionSyncs, function()
+                    if isOpen2 and not _animating then
+                        local newH = calcContentH()
+                        if newH > 0 then
+                            innerH2 = newH
+                            local ch = newH + pad2 * 2
+                            contentBg2.Size = UDim2.new(1, 0, 0, ch)
+                            outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
+                        end
+                    end
+                end)
 
                 innerLayout2:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
                     local newH = innerLayout2.AbsoluteContentSize.Y
@@ -3213,6 +3304,7 @@ local aa = {
                         local ch = (newH > 0 and newH or calcContentH()) + pad2 * 2
                         contentBg2.Size = UDim2.new(1, 0, 0, ch)
                         outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
+                        syncTabCanvas()
                     end
                 end)
 
@@ -3242,11 +3334,14 @@ local aa = {
             setmetatable(x, v)
             return x
         end
+        local _selectToken = 0
         function o.SelectTab(p, q)
             local r = o.Window
             if not r then return end
             local tabObj, tabIdx = o:GetTab(q)
             if not tabObj then return end
+            _selectToken = _selectToken + 1
+            local myToken = _selectToken
             o.SelectedTab = tabIdx
             for s, t in next, o.Tabs do
                 t.SetTransparency(1)
@@ -3267,26 +3362,48 @@ local aa = {
                 r.UpdateSelector(false)
             end
             local curCont = o.Containers[tabIdx]
-            local twSvc = game:GetService("TweenService")
-            task.spawn(function()
-                for u, v in next, o.Containers do
-                    v.Visible = false
+            for u, v in next, o.Containers do
+                v.Visible = (v == curCont)
+            end
+            if curCont then
+                curCont.Visible = true
+                curCont.CanvasPosition = Vector2.new(0, 0)
+                if tabObj._sectionSyncs then
+                    for _, syncFn in ipairs(tabObj._sectionSyncs) do
+                        pcall(syncFn)
+                    end
                 end
-                if curCont then
-                    curCont.Visible = true
-                    curCont.CanvasPosition = Vector2.new(0, 0)
+                if tabObj._listLayout then
+                    curCont.CanvasSize = UDim2.new(0, 0, 0, tabObj._listLayout.AbsoluteContentSize.Y + 8)
                 end
-                if tabObj._updateScrollbar then
-                    tabObj._updateScrollbar()
-                end
-                if r.ContainerHolder then
-                    local tabW = r.SidebarWidth or r.TabWidth or 150
-                    local topH = r.TopbarHeight or 40
-                    r.ContainerHolder.Position = UDim2.fromOffset(tabW + 16, topH + 30)
-                    local tw = twSvc:Create(r.ContainerHolder, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        Position = UDim2.fromOffset(tabW + 16, topH + 26)
-                    })
-                    tw:Play()
+            end
+            if tabObj._updateScrollbar then
+                tabObj._updateScrollbar()
+            end
+            if r.ContainerHolder then
+                local twSvc = game:GetService("TweenService")
+                local tabW = r.SidebarWidth or r.TabWidth or 150
+                local topH = r.TopbarHeight or 40
+                r.ContainerHolder.Position = UDim2.fromOffset(tabW + 16, topH + 30)
+                local tw = twSvc:Create(r.ContainerHolder, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                    Position = UDim2.fromOffset(tabW + 16, topH + 26)
+                })
+                tw:Play()
+            end
+            task.defer(function()
+                if myToken ~= _selectToken then return end
+                if curCont and curCont.Visible then
+                    if tabObj._sectionSyncs then
+                        for _, syncFn in ipairs(tabObj._sectionSyncs) do
+                            pcall(syncFn)
+                        end
+                    end
+                    if tabObj._listLayout then
+                        curCont.CanvasSize = UDim2.new(0, 0, 0, tabObj._listLayout.AbsoluteContentSize.Y + 8)
+                    end
+                    if tabObj._updateScrollbar then
+                        tabObj._updateScrollbar()
+                    end
                 end
             end)
         end
@@ -4223,7 +4340,8 @@ local aa = {
 
                 local function scrollToFirstVisible()
                     task.wait(0.05)
-                    for _, cf in pairs(v.ContainerHolder and v.ContainerHolder:GetChildren() or {}) do
+                    local chRoot = v.ContainerClip or v.ContainerHolder
+                    for _, cf in pairs(chRoot and chRoot:GetChildren() or {}) do
                         if cf:IsA("ScrollingFrame") then
                             for _, sec in pairs(cf:GetChildren()) do
                                 if sec:IsA("Frame") and sec.Visible then
@@ -4265,7 +4383,8 @@ local aa = {
                     end
 
                     task.delay(0.03, function()
-                        for _, cf in pairs(v.ContainerHolder and v.ContainerHolder:GetChildren() or {}) do
+                        local chRoot = v.ContainerClip or v.ContainerHolder
+                        for _, cf in pairs(chRoot and chRoot:GetChildren() or {}) do
                             if cf:IsA("ScrollingFrame") then
                                 for _, sec in pairs(cf:GetChildren()) do
                                     if sec:IsA("Frame") then
@@ -4381,7 +4500,7 @@ local aa = {
                     v.Root.Size = newSize
                 end
             end
-            local initMinIcon = tostring(t.MinimizeIcon or t.FloatingIcon or "109388426525855")
+            local initMinIcon = tostring(t.MinimizeIcon or t.FloatingIcon or "139950445307554")
             if not initMinIcon:find("rbxassetid://") and tonumber(initMinIcon) then
                 initMinIcon = "rbxassetid://" .. initMinIcon
             end
@@ -4514,7 +4633,7 @@ local aa = {
             end)
 
             function v.SetMinimizeIcon(self, iconId)
-                local idStr = tostring(iconId or "109388426525855")
+                local idStr = tostring(iconId or "139950445307554")
                 if not idStr:find("rbxassetid://") and tonumber(idStr) then
                     idStr = "rbxassetid://" .. idStr
                 end
@@ -4916,8 +5035,10 @@ local aa = {
                 N:ReapplyFavoriteOrder()
                 if N.TabCount == 1 then
                     task.defer(function()
-                        N:SelectTab(1)
-                        if v.UpdateSelector then v.UpdateSelector(true) end
+                        if N.SelectedTab == 0 then
+                            N:SelectTab(1)
+                            if v.UpdateSelector then v.UpdateSelector(true) end
+                        end
                     end)
                 end
                 return _tab
@@ -5050,7 +5171,7 @@ local aa = {
             local t = i[currentThemeName]
             if not t then
                 local lower = tostring(currentThemeName):lower():gsub("[%s_%-]+", "")
-                if lower:find("quantum") or lower:find("cloudy") then
+                if lower:find("quantum") then
                     t = i["Quantum"]
                 elseif lower:find("hut") or lower:find("81") or lower:find("ri") then
                     t = i["HUT RI 81"]
@@ -5263,17 +5384,27 @@ local aa = {
                 end
             local o = e(k.Element)(n.Title, n.Description, m.Container, true)
             local btnIcon = "rbxassetid://10709791437"
+            local btnRectOffset = Vector2.new(0, 0)
+            local btnRectSize = Vector2.new(0, 0)
             if n.Icon and g and g.GetIcon then
                 local ri = g:GetIcon(n.Icon)
-                if ri then btnIcon = (type(ri) == "table" and ri.Image or ri) end
+                if ri then
+                    if type(ri) == "table" then
+                        btnIcon = ri.Image or btnIcon
+                        btnRectOffset = ri.ImageRectOffset or btnRectOffset
+                        btnRectSize = ri.ImageRectSize or btnRectSize
+                    else
+                        btnIcon = tostring(ri)
+                    end
+                end
             end
             local p =
                 j(
                 "ImageLabel",
                 {
                     Image = btnIcon,
-                    ImageRectOffset = (n.Icon and g and g.GetIcon and type(g:GetIcon(n.Icon)) == "table") and g:GetIcon(n.Icon).ImageRectOffset or Vector2.new(0,0),
-                    ImageRectSize  = (n.Icon and g and g.GetIcon and type(g:GetIcon(n.Icon)) == "table") and g:GetIcon(n.Icon).ImageRectSize  or Vector2.new(0,0),
+                    ImageRectOffset = btnRectOffset,
+                    ImageRectSize = btnRectSize,
                     Size = UDim2.fromOffset(16, 16),
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -10, 0.5, 0),
@@ -9759,8 +9890,6 @@ local aa = {
         }
 
         af["quantum"] = af["Quantum"]
-        af["Cloudy"] = af["Quantum"]
-        af["cloudy"] = af["Quantum"]
         af["BloodRed"] = af["Blood Red"]
         af["blood red"] = af["Blood Red"]
         af["bloodred"] = af["Blood Red"]
