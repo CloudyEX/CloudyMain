@@ -203,36 +203,22 @@ local aa = {
         local containerType = "Unknown"
 
         pcall(function()
-            local core = game:GetService("CoreGui")
-            local robloxGui = core:FindFirstChild("RobloxGui")
-            if robloxGui then
-                local t = Instance.new("Folder")
-                t.Parent = robloxGui
-                t:Destroy()
-                targetContainer = robloxGui
-                containerType = "CoreGui.RobloxGui"
+            if typeof(gethui) == "function" then
+                local h = gethui()
+                if typeof(h) == "Instance" then
+                    targetContainer = h
+                    containerType = "gethui"
+                end
             end
         end)
 
         if not targetContainer then
             pcall(function()
-                local core = (cloneref and cloneref(game:GetService("CoreGui"))) or game:GetService("CoreGui")
-                local t = Instance.new("Folder")
-                t.Parent = core
-                t:Destroy()
-                targetContainer = core
-                containerType = "CoreGui.Root"
-            end)
-        end
-
-        if not targetContainer then
-            pcall(function()
-                if gethui then
-                    local h = gethui()
-                    if h then
-                        targetContainer = h
-                        containerType = "gethui"
-                    end
+                local rawCore = game:GetService("CoreGui")
+                local core = (cloneref and cloneref(rawCore)) or rawCore
+                if typeof(core) == "Instance" then
+                    targetContainer = core
+                    containerType = "CoreGui"
                 end
             end)
         end
@@ -241,25 +227,16 @@ local aa = {
             pcall(function()
                 local lp = j or game:GetService("Players").LocalPlayer
                 local pg = (lp and lp:FindFirstChildOfClass("PlayerGui")) or (lp and lp:WaitForChild("PlayerGui", 3))
-                if pg then
-                    for _, child in ipairs(pg:GetChildren()) do
-                        if child:IsA("ScreenGui") and child.Enabled then
-                            targetContainer = child
-                            containerType = "ExistingScreenGui (" .. child.Name .. ")"
-                            break
-                        end
-                    end
+                if typeof(pg) == "Instance" then
+                    targetContainer = pg
+                    containerType = "PlayerGui"
                 end
             end)
         end
 
         local function createProtectedGui(props, defaultName)
-            if targetContainer and targetContainer:IsA("ScreenGui") then
-                return targetContainer
-            end
-
             local gui = Instance.new("ScreenGui")
-            gui.Name = defaultName or "ChatSettingsHub"
+            gui.Name = defaultName or "QuantumUI"
             gui.ResetOnSpawn = false
             gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
             gui.IgnoreGuiInset = true
@@ -277,19 +254,34 @@ local aa = {
                     syn.protect_gui(gui)
                 elseif protectgui then
                     protectgui(gui)
+                elseif protect_gui then
+                    protect_gui(gui)
                 end
             end)
 
             if targetContainer then
-                gui.Parent = targetContainer
+                local ok = pcall(function()
+                    gui.Parent = targetContainer
+                end)
+                if not ok then
+                    pcall(function()
+                        local lp = j or game:GetService("Players").LocalPlayer
+                        local pg = (lp and lp:FindFirstChildOfClass("PlayerGui")) or (lp and lp:WaitForChild("PlayerGui", 3))
+                        if pg then
+                            targetContainer = pg
+                            containerType = "PlayerGui"
+                            gui.Parent = pg
+                        end
+                    end)
+                end
             end
 
             return gui
         end
 
-        local w = createProtectedGui({IgnoreGuiInset = true}, "ChatSettingsHub")
-        local sw = createProtectedGui({DisplayOrder = 50, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "VoiceOverlayGui")
-        local nw = createProtectedGui({DisplayOrder = 999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "PromptOverlayGui")
+        local w = createProtectedGui({IgnoreGuiInset = true}, "QuantumUI")
+        local sw = createProtectedGui({DisplayOrder = 50, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumOverlay")
+        local nw = createProtectedGui({DisplayOrder = 999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumNotify")
         t:Init(nw)
         local x = {
             Version = "1.4.0 Overhaul",
@@ -301,7 +293,6 @@ local aa = {
             WindowFrame = nil,
             Unloaded = false,
             Theme = "Quantum",
-            FischBypass = (game and game.GameId == 5750914919) or false,
             DialogOpen = false,
             UseAcrylic = false,
             Acrylic = false,
