@@ -237,6 +237,7 @@ local aa = {
         local function createProtectedGui(props, defaultName)
             local gui = Instance.new("ScreenGui")
             gui.Name = defaultName or "QuantumUI"
+            gui.Enabled = true
             gui.ResetOnSpawn = false
             gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
             gui.IgnoreGuiInset = true
@@ -376,7 +377,6 @@ local aa = {
         local IconCache = {}
         local ResolvedIconCache = {}
         local IconURLs = {
-            lucide    = "https://raw.githubusercontent.com/Footagesus/Icons/main/lucide/dist/Icons.lua",
             solar     = "https://raw.githubusercontent.com/Footagesus/Icons/main/solar/dist/Icons.lua",
             gravity   = "https://raw.githubusercontent.com/Footagesus/Icons/main/gravity/dist/Icons.lua",
             sfsymbols = "https://raw.githubusercontent.com/Footagesus/Icons/main/sfsymbols/dist/Icons.lua",
@@ -478,14 +478,31 @@ local aa = {
             return IconCache[prefix]
         end
 
+        local DecalThumbAssets = {
+            ["126397329085771"] = true,
+            ["139950445307554"] = true,
+        }
         function x.GetIcon(z, A)
             if A == nil or A == "" then return nil end
             if type(A) == "table" then return A end
             if type(A) == "string" then
-                if A:match("^rbxassetid://") or A:match("^rbxasset://") or A:match("^https?://") then
+                if A:match("^rbxthumb://") or A:match("^rbxasset://") or A:match("^https?://") then
+                    return A
+                end
+                local rbxId = A:match("^rbxassetid://(%d+)$")
+                if rbxId then
+                    if DecalThumbAssets[rbxId] then
+                        return "rbxthumb://type=Asset&id=" .. rbxId .. "&w=420&h=420"
+                    end
+                    return A
+                end
+                if A:match("^rbxassetid://") then
                     return A
                 end
                 if A:match("^%d+$") then
+                    if DecalThumbAssets[A] then
+                        return "rbxthumb://type=Asset&id=" .. A .. "&w=420&h=420"
+                    end
                     return "rbxassetid://" .. A
                 end
             end
@@ -497,37 +514,39 @@ local aa = {
 
             local prefix, name = rawStr:match("^([^/:]+)[/:](.+)$")
             if not prefix then
-                prefix = "lucide"
+                prefix = ""
                 name = rawStr
             end
             prefix = prefix:lower()
             local lowerName = name:lower()
 
-            local src = LoadIconSource(prefix)
-            if src and type(src) == "table" then
-                local icons = src._icons or src
-                local sprites = src._sprites or {}
-                local entry = icons[lowerName]
-                    or icons[name]
-                    or icons[lowerName .. "-bold"]
-                    or icons[lowerName:gsub("%-bold$", "")]
-                    or icons[lowerName:gsub("%-", "")]
-                    or icons[lowerName:gsub("_", "-")]
-                if entry then
-                    if type(entry) == "table" and (entry.Image or entry.ImageRectPosition or entry.ImageRectOffset) then
-                        local sheet = sprites[tostring(entry.Image)] or entry.Image
-                        local resolvedTbl = {
-                            Image = sheet,
-                            ImageRectOffset = entry.ImageRectPosition or entry.ImageRectOffset or Vector2.new(),
-                            ImageRectSize = entry.ImageRectSize or Vector2.new()
-                        }
-                        ResolvedIconCache[rawStr] = resolvedTbl
-                        return resolvedTbl
-                    elseif type(entry) == "string" or type(entry) == "number" then
-                        local s = tostring(entry)
-                        local resolvedAsset = s:match("^%d+$") and ("rbxassetid://" .. s) or s
-                        ResolvedIconCache[rawStr] = resolvedAsset
-                        return resolvedAsset
+            if prefix ~= "" and prefix ~= "lucide" and IconURLs[prefix] then
+                local src = LoadIconSource(prefix)
+                if src and type(src) == "table" then
+                    local icons = src._icons or src
+                    local sprites = src._sprites or {}
+                    local entry = icons[lowerName]
+                        or icons[name]
+                        or icons[lowerName .. "-bold"]
+                        or icons[lowerName:gsub("%-bold$", "")]
+                        or icons[lowerName:gsub("%-", "")]
+                        or icons[lowerName:gsub("_", "-")]
+                    if entry then
+                        if type(entry) == "table" and (entry.Image or entry.ImageRectPosition or entry.ImageRectOffset) then
+                            local sheet = sprites[tostring(entry.Image)] or entry.Image
+                            local resolvedTbl = {
+                                Image = sheet,
+                                ImageRectOffset = entry.ImageRectPosition or entry.ImageRectOffset or Vector2.new(),
+                                ImageRectSize = entry.ImageRectSize or Vector2.new()
+                            }
+                            ResolvedIconCache[rawStr] = resolvedTbl
+                            return resolvedTbl
+                        elseif type(entry) == "string" or type(entry) == "number" then
+                            local s = tostring(entry)
+                            local resolvedAsset = s:match("^%d+$") and ("rbxassetid://" .. s) or s
+                            ResolvedIconCache[rawStr] = resolvedAsset
+                            return resolvedAsset
+                        end
                     end
                 end
             end
@@ -1341,7 +1360,7 @@ local aa = {
         end
         function SaveManager:BuildConfigSection(tab)
             assert(self.Library,"Must set SaveManager.Library")
-            local sec=tab:AddSection("Configuration","lucide/file-text")
+            local sec=tab:AddSection("Configuration","rbxassetid://10723367380")
             sec:AddInput("SaveManager_ConfigName",{Title="Config name", Icon="solar/pen-new-round-bold"})
             sec:AddDropdown("SaveManager_ConfigList",{Title="Config list",Values=self:RefreshConfigList(),AllowNull=true,NoSearch=true,Icon="solar/list-bold",DropdownOutsideWindow=true,IsManagerDropdown=true})
             sec:AddButton({Title="Create config", Icon="solar/diskette-bold", Callback=function()
@@ -1541,7 +1560,7 @@ local aa = {
             local Library=self.Library
             local Settings=InterfaceManager.Settings
             InterfaceManager:LoadSettings()
-            local section=tab:AddSection("Interface","lucide/tv-minimal")
+            local section=tab:AddSection("Interface","rbxassetid://10747364593")
             section:AddSpace({Height=6})
             local InterfaceTheme=section:AddDropdown("InterfaceTheme",{
                 Title="Theme", Description="Changes the interface theme.",
@@ -1687,7 +1706,7 @@ local aa = {
         end
         function FloatingButtonManager:BuildConfigSection(tab)
             assert(self.Library,"Must set FloatingButtonManager.Library")
-            local section=tab:AddSection("Floating Buttons Config","lucide/file-type-corner")
+            local section=tab:AddSection("Floating Buttons Config","rbxassetid://10723367606")
             section:AddInput("FB_ConfigName",{Title="Layout name",Icon="solar/widget-bold",Placeholder="Enter name..."})
             section:AddDropdown("FB_ConfigList",{Title="Layouts list",Values=self:RefreshConfigList(),AllowNull=true,NoSearch=true,Icon="solar/list-bold",DropdownOutsideWindow=true,IsManagerDropdown=true})
             section:AddButton({Title="Create layout",Icon="solar/diskette-bold",Callback=function()
@@ -3019,18 +3038,9 @@ local aa = {
                 Parent = _favStar,
             })
             local function _setFavImage(active)
-                local iconName = active and "lucide/bookmark-check" or "lucide/bookmark"
-                local lib2 = _lib
-                local ic = lib2 and lib2.GetIcon and lib2:GetIcon(iconName)
-                if ic and type(ic) == "table" then
-                    _favIco.Image = ic.Image or ""
-                    _favIco.ImageRectOffset = ic.ImageRectOffset or Vector2.new()
-                    _favIco.ImageRectSize = ic.ImageRectSize or Vector2.new()
-                elseif ic then
-                    _favIco.Image = tostring(ic)
-                else
-                    _favIco.Image = active and "rbxassetid://10747363809" or "rbxassetid://10747364139"
-                end
+                _favIco.Image = active and "rbxassetid://10709782044" or "rbxassetid://10709782154"
+                _favIco.ImageRectOffset = Vector2.new()
+                _favIco.ImageRectSize = Vector2.new()
                 if active then
                     _favIco.ImageColor3 = Color3.fromRGB(255, 210, 0)
                     _favIco.ImageTransparency = 0
@@ -3155,14 +3165,9 @@ local aa = {
                     Parent = header2,
                 })
                 do
-                    local arIc = tabLib.GetIcon and tabLib:GetIcon("lucide/chevron-down")
-                    if arIc and type(arIc) == "table" then
-                        arrowIco2.Image = arIc.Image or "rbxassetid://10709790948"
-                        arrowIco2.ImageRectOffset = arIc.ImageRectOffset or Vector2.new()
-                        arrowIco2.ImageRectSize = arIc.ImageRectSize or Vector2.new()
-                    else
-                        arrowIco2.Image = "rbxassetid://10709790948"
-                    end
+                    arrowIco2.Image = "rbxassetid://10709790948"
+                    arrowIco2.ImageRectOffset = Vector2.new()
+                    arrowIco2.ImageRectSize = Vector2.new()
                 end
 
                 local contentBg2 = k("Frame", {
@@ -3778,32 +3783,32 @@ local aa = {
                 local function _detectDevice()
                     local platform = UIS:GetPlatform()
                     if table.find({Enum.Platform.IOS, Enum.Platform.Android}, platform) then
-                        return "smartphone", "lucide/smartphone"
+                        return "smartphone", "rbxassetid://10734963940"
                     end
                     if table.find({Enum.Platform.XBoxOne, Enum.Platform.PS4,
                                    Enum.Platform.XBox360, Enum.Platform.WiiU,
                                    Enum.Platform.NX}, platform) then
-                        return "console", "lucide/gamepad-2"
+                        return "console", "rbxassetid://10723395215"
                     end
                     if not RS:IsStudio() then
                         local kbd = UIS.KeyboardEnabled
                         local touch = UIS.TouchEnabled
                         local gamepad = UIS.GamepadEnabled
                         if touch and not kbd and not gamepad then
-                            return "tablet", "lucide/tablet"
+                            return "tablet", "rbxassetid://10734976394"
                         end
                         if gamepad and not kbd then
-                            return "console", "lucide/gamepad-2"
+                            return "console", "rbxassetid://10723395215"
                         end
                         if kbd then
                             local vp = game:GetService("Workspace").CurrentCamera.ViewportSize
                             if vp.X > 0 and vp.X <= 1366 then
-                                return "laptop", "lucide/laptop"
+                                return "laptop", "rbxassetid://10723423881"
                             end
-                            return "pc", "lucide/monitor"
+                            return "pc", "rbxassetid://10734896881"
                         end
                     end
-                    return "pc", "lucide/monitor"
+                    return "pc", "rbxassetid://10734896881"
                 end
                 local _devType, _devIcon = _detectDevice()
                 local _tooltipNames = {
@@ -4491,27 +4496,61 @@ local aa = {
                     v.Root.Size = newSize
                 end
             end
-            local initMinIcon = tostring(t.MinimizeIcon or t.FloatingIcon or "139950445307554")
-            if not initMinIcon:find("rbxassetid://") and tonumber(initMinIcon) then
-                initMinIcon = "rbxassetid://" .. initMinIcon
+            local function getSafeViewportSize()
+                local cam = workspace.CurrentCamera or j
+                local vp = cam and cam.ViewportSize
+                local vx = (vp and vp.X and vp.X > 50) and vp.X or 1280
+                local vy = (vp and vp.Y and vp.Y > 50) and vp.Y or 720
+                return vx, vy
             end
-            v.MinimizeIcon = initMinIcon
 
-            local floatGui = (u and (u.GUI or u.PopupGUI)) or t.Parent
+            local function resolveFloatIconUrl(rawIcon)
+                local str = tostring(rawIcon or "126397329085771")
+                if str:match("^rbxthumb://") or str:match("^rbxasset://") or str:match("^https?://") then
+                    return str
+                end
+                local numId = str:match("^rbxassetid://(%d+)$") or str:match("^(%d+)$")
+                if numId then
+                    if numId == "126397329085771" or numId == "139950445307554" then
+                        return "rbxthumb://type=Asset&id=" .. numId .. "&w=420&h=420"
+                    end
+                    return "rbxassetid://" .. numId
+                end
+                return "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
+            end
+
+            v.MinimizeIcon = resolveFloatIconUrl(t.MinimizeIcon or t.FloatingIcon or "126397329085771")
+
+            local initVpX, initVpY = getSafeViewportSize()
+            local initFloatX = math.clamp(math.floor(initVpX * 0.88), 32, math.max(32, initVpX - 32))
+            local initFloatY = math.clamp(math.floor(initVpY * 0.22), 54, math.max(54, initVpY - 32))
+
+            local floatGui = (u and (u.PopupGUI or u.GUI)) or t.Parent
             local floatBtn = s("TextButton", {
-                Size = UDim2.fromOffset(50, 50),
+                Name = "QuantumFloatingButton",
+                Size = UDim2.fromOffset(48, 48),
                 AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(0.9, -30, 0.15, 25),
-                BackgroundTransparency = 1,
+                Position = UDim2.fromOffset(initFloatX, initFloatY),
+                BackgroundColor3 = Color3.fromRGB(14, 18, 26),
+                BackgroundTransparency = 0.15,
                 AutoButtonColor = false,
+                Active = true,
                 Text = "",
                 ZIndex = 1000,
                 Visible = true,
                 Parent = floatGui,
+            }, {
+                s("UICorner", {CornerRadius = UDim.new(0, 12)}),
+                s("UIStroke", {
+                    Color = Color3.fromRGB(0, 210, 255),
+                    Transparency = 0.45,
+                    Thickness = 1.2,
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                }),
             })
 
             local floatIconImg = s("ImageLabel", {
-                Size = UDim2.fromScale(1, 1),
+                Size = UDim2.new(1, -6, 1, -6),
                 Position = UDim2.fromScale(0.5, 0.5),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 BackgroundTransparency = 1,
@@ -4520,14 +4559,9 @@ local aa = {
                 ScaleType = Enum.ScaleType.Fit,
                 ZIndex = 1001,
                 Parent = floatBtn
+            }, {
+                s("UICorner", {CornerRadius = UDim.new(0, 9)}),
             })
-
-            local function getSafeViewportSize()
-                local vp = j and j.ViewportSize
-                local vx = (vp and vp.X and vp.X > 50) and vp.X or 1920
-                local vy = (vp and vp.Y and vp.Y > 50) and vp.Y or 1080
-                return vx, vy
-            end
 
             local rs = game:GetService("RunService")
 
@@ -4624,12 +4658,9 @@ local aa = {
             end)
 
             function v.SetMinimizeIcon(self, iconId)
-                local idStr = tostring(iconId or "139950445307554")
-                if not idStr:find("rbxassetid://") and tonumber(idStr) then
-                    idStr = "rbxassetid://" .. idStr
-                end
-                v.MinimizeIcon = idStr
-                floatIconImg.Image = idStr
+                local resolved = resolveFloatIconUrl(iconId)
+                v.MinimizeIcon = resolved
+                floatIconImg.Image = resolved
             end
             v.SetFloatingIcon = v.SetMinimizeIcon
             if e(k).UseAcrylic then
