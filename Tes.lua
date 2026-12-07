@@ -2190,6 +2190,7 @@ local function ytta_loop()
             if Config.antiOKOK then completeDelay = completeDelay + math.random(-10, 10) / 100 end
             task.wait(math.max(completeDelay, 1))
             if not skip then
+                isCaught = false
                 pcall(function()
                     if Config.UB.Remotes.FishingCompleted and Config.UB.Remotes.FishingCompleted.Parent then
                         Config.UB.Remotes.FishingCompleted:InvokeServer()
@@ -2200,9 +2201,8 @@ local function ytta_loop()
                         Config.UB.Remotes.FishingCompletedRE:FireServer()
                     end
                 end)
-                isCaught = false
                 local waited = 0
-                while not isCaught and waited < 0.25 do
+                while not isCaught and waited < 0.35 do
                     task.wait(0.01)
                     waited = waited + 0.01
                 end
@@ -2211,39 +2211,79 @@ local function ytta_loop()
                     if #(_G.SavedData.FishCaught or {}) > 0 then lastValidFishCaught = deepCopyArr(_G.SavedData.FishCaught) end
                     if #(_G.SavedData.CaughtVisual or {}) > 0 then lastValidCaughtVisual = deepCopyArr(_G.SavedData.CaughtVisual) end
                     if #(_G.SavedData.FishNotif or {}) > 0 then lastValidFishNotif = deepCopyArr(_G.SavedData.FishNotif) end
-                    if #lastValidFishNotif > 0 then
-                        task.spawn(function()
-                            local xr_caught = GetServerRemote("RE/FishCaught")
-                            local xr_visual = GetServerRemote("RE/CaughtFishVisual")
-                            local xr_notif = Events.fishNotif
+
+                    local baseNotifData = #lastValidFishNotif > 0 and lastValidFishNotif or nil
+                    if not baseNotifData and #lastValidFishCaught > 0 then
+                        baseNotifData = ExtractFishNotifArgs(lastValidFishCaught)
+                    end
+
+                    local repeatCount = math.clamp(tonumber(Config.YTTA.NotifCount) or 3, 1, 100)
+                    local repeatDelay = math.clamp(tonumber(Config.YTTA.NotifDelay) or 0.1, 0, 10)
+                    local notifDur = _currentNotifDelayDuration or 18
+
+                    task.spawn(function()
+                        local xr_caught = GetServerRemote("RE/FishCaught")
+                        local xr_visual = GetServerRemote("RE/CaughtFishVisual")
+                        local xr_notif = Events.fishNotif or GetServerRemote("RE/ObtainedNewFishNotification")
+                        local hasNotifConns = false
+                        if xr_notif and typeof(getconnections) == "function" then
+                            pcall(function()
+                                local conns = getconnections(xr_notif.OnClientEvent)
+                                hasNotifConns = (conns and #conns > 0)
+                            end)
+                        end
+
+                        for i = 1, repeatCount do
+                            if not Config.YTTA.Active then break end
+
+                            local notifData = baseNotifData
+                            if #_fishNotifHistory > 0 then
+                                local historyIdx = ((i - 1) % #_fishNotifHistory) + 1
+                                notifData = _fishNotifHistory[historyIdx]
+                            end
+
+                            PlayCatchMotion()
+                            PlayCatchSound()
+
+                            if notifData and _G.QH_EnableFishNotif ~= false then
+                                if xr_notif and hasNotifConns then
+                                    pcall(function() FireLocalEvent(xr_notif, unpack(notifData)) end)
+                                else
+                                    pcall(function()
+                                        if TextNotificationController and TextNotificationController.DeliverNotification then
+                                            local id = notifData[1]
+                                            local meta = type(notifData[2]) == "table" and notifData[2] or {}
+                                            TextNotificationController:DeliverNotification({
+                                                Type = "Item",
+                                                ItemType = "Fish",
+                                                ItemId = id,
+                                                Metadata = meta,
+                                                Duration = notifDur,
+                                                CustomDuration = notifDur
+                                            })
+                                        end
+                                    end)
+                                end
+                                updateReplionInventory(notifData)
+                            end
+
+                            if xr_visual and #lastValidCaughtVisual > 0 then
+                                pcall(function() FireLocalEvent(xr_visual, unpack(lastValidCaughtVisual)) end)
+                                if notifData then
+                                    pcall(function() triggerRainbowGoldenUpdate(notifData) end)
+                                end
+                            end
+
+                            task.wait(0.005)
                             if xr_caught and #lastValidFishCaught > 0 then
                                 pcall(function() FireLocalEvent(xr_caught, unpack(lastValidFishCaught)) end)
                             end
-                            task.wait(0.01)
-                            if xr_notif and #lastValidFishNotif > 0 then
-                                local repeatCount = math.clamp(tonumber(Config.YTTA.NotifCount) or 3, 1, 100)
-                                local repeatDelay = math.clamp(tonumber(Config.YTTA.NotifDelay) or 0.1, 0, 10)
-                                for i = 1, repeatCount do
-                                    local notifData = lastValidFishNotif
-                                    if #_fishNotifHistory > 0 then
-                                        local historyIdx = ((i - 1) % #_fishNotifHistory) + 1
-                                        notifData = _fishNotifHistory[historyIdx]
-                                    end
-                                    pcall(function() FireLocalEvent(xr_notif, unpack(notifData)) end)
-                                    updateReplionInventory(notifData)
-                                    if xr_visual and #lastValidCaughtVisual > 0 then
-                                        pcall(function() FireLocalEvent(xr_visual, unpack(lastValidCaughtVisual)) end)
-                                        pcall(function() triggerRainbowGoldenUpdate(notifData) end)
-                                    end
-                                    task.wait(0.005)
-                                    if xr_caught and #lastValidFishCaught > 0 then
-                                        pcall(function() FireLocalEvent(xr_caught, unpack(lastValidFishCaught)) end)
-                                    end
-                                    if i < repeatCount and repeatDelay > 0 then task.wait(repeatDelay) end
-                                end
+
+                            if i < repeatCount and repeatDelay > 0 then
+                                task.wait(repeatDelay)
                             end
-                        end)
-                    end
+                        end
+                    end)
                 end
             end
             blatantFishCycleCount = blatantFishCycleCount + 1
