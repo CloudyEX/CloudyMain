@@ -342,7 +342,7 @@ local Config = {
     autoForgotten = false,
     autoSecret = false,
 
-    YTTA = {Active = false, Settings = {QHDelay = 0.3}, NotifCount = 3, NotifDelay = 0.1},
+    YTTA = {Active = false, Settings = {QHDelay = 2.8671, CancelDelay = 0.3}, NotifCount = 3, NotifDelay = 0.1},
 }
 
 _G.QHBetaAnimSpeed = false
@@ -436,7 +436,7 @@ local function EnsureAnimSpeedHook()
         local oldPlay = AnimationController.PlayAnimation
         AnimationController.PlayAnimation = function(self, animName, ...)
             local track, info = oldPlay(self, animName, ...)
-            local speedUp = _G.QHBetaAnimSpeed or Config.InstantFishing.Active or Config.InstantV2.Active or Config.amblatant
+            local speedUp = _G.QHBetaAnimSpeed or Config.InstantFishing.Active or Config.InstantV2.Active
             if speedUp and animName == "FishCaught" and track then
                 pcall(function() track:AdjustSpeed(7) end)
             end
@@ -1056,6 +1056,7 @@ local function IsAnyFishingModeActive()
         or (Config.Quantum1N and Config.Quantum1N.Active)
         or (Config.InstantFishing and Config.InstantFishing.Active)
         or (Config.InstantV2 and Config.InstantV2.Active)
+        or (Config.YTTA and Config.YTTA.Active)
         or (_G.Kaitun and _G.Kaitun.Active)
 end
 
@@ -2160,36 +2161,160 @@ local function onToggleUB(value)
     end
 end
 
+local _yttaNotifConn = nil
+local _yttaWatchdogThread = nil
+
+local function ytta_loop()
+    while Config.YTTA.Active do
+        local ok, err = pcall(function()
+            local currentTime = tick()
+            if Config.autoFishing then
+                pcall(function() if Events.UpdateAutoFishing then CallRemote(Events.UpdateAutoFishing, true) end end)
+            end
+            local baseWait = needCast and 0.7 or (Config.YTTA.Settings.CancelDelay or 0.3)
+            if Config.antiOKOK then baseWait = baseWait + math.random(3, 12) / 100 end
+            task.wait(baseWait)
+            needCast = false
+            safeFire(function()
+                if Config.UB.Remotes.ChargeFishingRod and Config.UB.Remotes.ChargeFishingRod.Parent then
+                    pcall(function() Config.UB.Remotes.ChargeFishingRod:InvokeServer({[1] = currentTime}) end)
+                end
+            end)
+            if Config.antiOKOK then task.wait(math.random(5, 12) / 100) else task.wait(0.05) end
+            safeFire(function()
+                if Config.UB.Remotes.RequestMinigame and Config.UB.Remotes.RequestMinigame.Parent then
+                    pcall(function() Config.UB.Remotes.RequestMinigame:InvokeServer(1, 0, currentTime) end)
+                end
+            end)
+            local completeDelay = Config.YTTA.Settings.QHDelay or 2.8671
+            if Config.antiOKOK then completeDelay = completeDelay + math.random(-10, 10) / 100 end
+            task.wait(math.max(completeDelay, 1))
+            if not skip then
+                pcall(function()
+                    if Config.UB.Remotes.FishingCompleted and Config.UB.Remotes.FishingCompleted.Parent then
+                        Config.UB.Remotes.FishingCompleted:InvokeServer()
+                    end
+                end)
+                pcall(function()
+                    if Config.UB.Remotes.FishingCompletedRE and Config.UB.Remotes.FishingCompletedRE.Parent then
+                        Config.UB.Remotes.FishingCompletedRE:FireServer()
+                    end
+                end)
+                isCaught = false
+                local waited = 0
+                while not isCaught and waited < 0.25 do
+                    task.wait(0.01)
+                    waited = waited + 0.01
+                end
+                if isCaught then
+                    isCaught = false
+                    if #(_G.SavedData.FishCaught or {}) > 0 then lastValidFishCaught = deepCopyArr(_G.SavedData.FishCaught) end
+                    if #(_G.SavedData.CaughtVisual or {}) > 0 then lastValidCaughtVisual = deepCopyArr(_G.SavedData.CaughtVisual) end
+                    if #(_G.SavedData.FishNotif or {}) > 0 then lastValidFishNotif = deepCopyArr(_G.SavedData.FishNotif) end
+                    if #lastValidFishNotif > 0 then
+                        task.spawn(function()
+                            local xr_caught = GetServerRemote("RE/FishCaught")
+                            local xr_visual = GetServerRemote("RE/CaughtFishVisual")
+                            local xr_notif = Events.fishNotif
+                            if xr_caught and #lastValidFishCaught > 0 then
+                                pcall(function() FireLocalEvent(xr_caught, unpack(lastValidFishCaught)) end)
+                            end
+                            task.wait(0.01)
+                            if xr_notif and #lastValidFishNotif > 0 then
+                                local repeatCount = math.clamp(tonumber(Config.YTTA.NotifCount) or 3, 1, 100)
+                                local repeatDelay = math.clamp(tonumber(Config.YTTA.NotifDelay) or 0.1, 0, 10)
+                                for i = 1, repeatCount do
+                                    local notifData = lastValidFishNotif
+                                    if #_fishNotifHistory > 0 then
+                                        local historyIdx = ((i - 1) % #_fishNotifHistory) + 1
+                                        notifData = _fishNotifHistory[historyIdx]
+                                    end
+                                    pcall(function() FireLocalEvent(xr_notif, unpack(notifData)) end)
+                                    updateReplionInventory(notifData)
+                                    if xr_visual and #lastValidCaughtVisual > 0 then
+                                        pcall(function() FireLocalEvent(xr_visual, unpack(lastValidCaughtVisual)) end)
+                                        pcall(function() triggerRainbowGoldenUpdate(notifData) end)
+                                    end
+                                    task.wait(0.005)
+                                    if xr_caught and #lastValidFishCaught > 0 then
+                                        pcall(function() FireLocalEvent(xr_caught, unpack(lastValidFishCaught)) end)
+                                    end
+                                    if i < repeatCount and repeatDelay > 0 then task.wait(repeatDelay) end
+                                end
+                            end
+                        end)
+                    end
+                end
+            end
+            blatantFishCycleCount = blatantFishCycleCount + 1
+        end)
+        if not ok then warn("[QH] YTTA error: " .. tostring(err)); task.wait(0.02) end
+    end
+end
+
 local function onToggleYTTA(value)
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
+        if Config.UB.Active then onToggleUB(false) end
         if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
         if Config.QuantumV1 and Config.QuantumV1.Active then onToggleQuantumV1(false) end
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
         Config.amblatant = true
-        EnsureAnimSpeedHook()
+        Config.YTTA.Active = true
         EnsureCatchTrackingHooks()
         EnsureFishingCharHook()
         EnsureFishCaughtNotifHook()
+
+        if not _yttaNotifConn then
+            local notifRemote = Events.fishNotif or GetServerRemote("RE/ObtainedNewFishNotification")
+            if notifRemote and notifRemote:IsA("RemoteEvent") then
+                pcall(function()
+                    _yttaNotifConn = notifRemote.OnClientEvent:Connect(function(...)
+                        local args = {...}
+                        _G.SavedData.FishNotif = args
+                        lastValidFishNotif = deepCopyArr(args)
+                        table.insert(_fishNotifHistory, deepCopyArr(args))
+                        if #_fishNotifHistory > _maxFishHistory then table.remove(_fishNotifHistory, 1) end
+                        lastTimeFishCaught = os.clock()
+                        isCaught = true
+                    end)
+                end)
+            end
+        end
+
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION_YTTA
         enableNotifDelay()
-        patchInstantBaitOverrideToCastPosition(true); equipRod(); task.wait(0.3)
+        pcall(function() if isMobile and Controllers.Notification and origPlaySmallItemObtained then Controllers.Notification.PlaySmallItemObtained = function() return end end end)
+        patchInstantBaitOverrideToCastPosition(true); equipRod(); task.wait(0.5)
         saveCount = 0; needCast = true
-        UB_init(); Config.UB.Active = true; needCast = true
+        UB_init()
         _G.NotifQueue = {}; _G.NotifActive = 0; isCaught = false
         Config.UB.Stats.startTime = tick()
-        Tasks.ubtask = task.spawn(ub_loop)
-        StartUBWatchdog()
+        Tasks.yttatask = task.spawn(ytta_loop)
+        if _yttaWatchdogThread then pcall(function() task.cancel(_yttaWatchdogThread) end); _yttaWatchdogThread = nil end
+        _yttaWatchdogThread = task.spawn(function()
+            while Config.YTTA.Active do
+                task.wait(5)
+                if Config.YTTA.Active and lastTimeFishCaught ~= nil and os.clock() - lastTimeFishCaught >= 20 and blatantFishCycleCount > 1 then
+                    needCast = true; saveCount = 0; blatantFishCycleCount = 1; lastTimeFishCaught = os.clock()
+                    safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
+                end
+            end
+            _yttaWatchdogThread = nil
+        end)
         NotifySuccess("Quantum Max", "Aktif!")
     else
-        local wasActive = Config.amblatant or Config.UB.Active or Tasks.ubtask ~= nil
+        local wasActive = Config.amblatant or Config.YTTA.Active or Tasks.yttatask ~= nil
         Config.amblatant = false
-        Config.UB.Active = false; _G.NotifQueue = {}; _G.NotifActive = 0
+        Config.YTTA.Active = false
+        _G.NotifQueue = {}; _G.NotifActive = 0
         patchInstantBaitOverrideToCastPosition(false); disableNotifDelay()
-        if Tasks.ubtask then pcall(function() task.cancel(Tasks.ubtask) end); Tasks.ubtask = nil end
-        StopUBWatchdogIfIdle()
+        pcall(function() if isMobile and Controllers.Notification and origPlaySmallItemObtained then Controllers.Notification.PlaySmallItemObtained = origPlaySmallItemObtained end end)
+        if _yttaNotifConn then pcall(function() _yttaNotifConn:Disconnect() end); _yttaNotifConn = nil end
+        if _yttaWatchdogThread then pcall(function() task.cancel(_yttaWatchdogThread) end); _yttaWatchdogThread = nil end
+        if Tasks.yttatask then pcall(function() task.cancel(Tasks.yttatask) end); Tasks.yttatask = nil end
         if not wasActive then return end
         safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
         CleanupFishingSystemsIfIdle()
@@ -3303,7 +3428,7 @@ end
 
 if InfoTab then
     pcall(function()
-        local Section_InfoTab_1 = InfoTab:AddSection("Informasi Script", "rbxassetid://10723415903")
+        local Section_InfoTab_1 = InfoTab:AddSection("Script Info", "rbxassetid://10723415903")
         Section_InfoTab_1:AddButton({
             Title = "Discord Server", Description = "Klik untuk copy link",
             Callback = function()
@@ -3313,8 +3438,8 @@ if InfoTab then
 
         local Section_InfoTab_2 = InfoTab:AddSection("Map Info", "rbxassetid://10723415903")
         Section_InfoTab_2:AddParagraph({ Title = "Map: " .. (isSupported and supportedMaps["121864768012064"] or mapName) , Content = "" })
-        Section_InfoTab_2:AddParagraph({ Title = "Toggle RightShift untuk Show/Hide UI" , Content = "" })
-        Section_InfoTab_2:AddParagraph({ Title = "Script FREE - Jangan diperjualbelikan!" , Content = "" })
+        Section_InfoTab_2:AddParagraph({ Title = "Press RightShift to Toggle UI" , Content = "" })
+        Section_InfoTab_2:AddParagraph({ Title = "Free Script - Not For Sale" , Content = "" })
     end)
 end
 
@@ -3586,7 +3711,7 @@ end
         })
         Section_PlayersTab_2:AddToggle("Toggle_WalkonWater", { Title = "Walk on Water", Default = false, Callback = function(val) if not _uiReady then return end; SetWalkOnWater(val) end })
 
-        local Section_PlayersTab_Fly = PlayersTab:AddSection("Fly Controls (Mobile & PC)", "rbxassetid://10747373176")
+        local Section_PlayersTab_Fly = PlayersTab:AddSection("Fly Controls", "rbxassetid://10747373176")
 
         local FlyConfig = {
             Enabled = false,
@@ -3756,7 +3881,7 @@ end
         end
 
         Section_PlayersTab_Fly:AddToggle("Toggle_EnableFly", {
-            Title = "Fly (Mobile & PC)",
+            Title = "Fly",
             Description = "Terbang bebas dengan kontrol native Roblox (Joystick HP / WASD PC + Arah Kamera). Tanpa tombol tambahan!",
             Default = false,
             Callback = function(val)
@@ -4227,7 +4352,7 @@ local avatarIds = {
 }
 
 Section_FakeAvatar:AddDropdown("FakeAvatar_Dropdown", {
-    Title = "Pilih Avatar",
+    Title = "Select Avatar",
     Values = avatarOptions,
     Default = "Self Avatar",
     Callback = function(option)
@@ -4241,7 +4366,7 @@ Section_FakeAvatar:AddDropdown("FakeAvatar_Dropdown", {
 })
 
 Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
-    Title = "Aktifkan Fake Avatar",
+    Title = "Fake Avatar",
     Default = false,
     Callback = function(state)
         if not _uiReady then return end
@@ -4260,13 +4385,13 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
     end
 })
 
-        local Section_PlayersTab_6 = PlayersTab:AddSection("Custom Skin Animation", "rbxassetid://10747373176")
+        local Section_PlayersTab_6 = PlayersTab:AddSection("Skin Animation", "rbxassetid://10747373176")
         local customSkinNames = {"Eclipse","HolyTrident","SoulScythe","OceanicHarpoon","BinaryEdge","Vanquisher","KrampusScythe","BanHammer","CorruptionEdge","PrincessParasol"}
         local skinDropdownValues = customSkinNames
-        Section_PlayersTab_6:AddDropdown("Dropdown_PilihCustomSkin", { Title = "Pilih Custom Skin", Values = skinDropdownValues, Default = skinDropdownValues[1],  Callback = function(val) SkinAnimation.SwitchSkin(val) end, Multi = false })
-        Section_PlayersTab_6:AddToggle("Toggle_EnableCustomSkinAnimation", { Title = "Enable Custom Skin Animation", Default = false, Callback = function(val) if not _uiReady then return end; if val then SkinAnimation.Enable() else SkinAnimation.Disable() end end })
+        Section_PlayersTab_6:AddDropdown("Dropdown_PilihCustomSkin", { Title = "Select Skin", Values = skinDropdownValues, Default = skinDropdownValues[1],  Callback = function(val) SkinAnimation.SwitchSkin(val) end, Multi = false })
+        Section_PlayersTab_6:AddToggle("Toggle_EnableCustomSkinAnimation", { Title = "Custom Skin", Default = false, Callback = function(val) if not _uiReady then return end; if val then SkinAnimation.Enable() else SkinAnimation.Disable() end end })
 
-        local Section_PlayersTab_7 = PlayersTab:AddSection("Local Aura Visual", "rbxassetid://10747373176")
+        local Section_PlayersTab_7 = PlayersTab:AddSection("Aura Visual", "rbxassetid://10747373176")
 
         local localAura = nil
         local localAuraName = nil
@@ -4375,7 +4500,7 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
 
         local auraDropdownValues = {"-- Refresh dulu --"}
         auraDropdownRef = Section_PlayersTab_7:AddDropdown("Dropdown_PilihAura", {
-            Title = "Pilih Aura",
+            Title = "Select Aura",
             Description = "Klik Refresh untuk scan aura dari game",
             Values = auraDropdownValues,
             Default = auraDropdownValues[1],
@@ -4389,7 +4514,7 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
         })
 
         Section_PlayersTab_7:AddButton({
-            Title = "Refresh Aura List",
+            Title = "Refresh Auras",
             Description = "Scan semua aura di ReplicatedStorage.Assets.Auras",
             Callback = function()
                 local auras = scanAuras()
@@ -4430,7 +4555,7 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
             end
         })
 
-        local Section_PlayersTab_8 = PlayersTab:AddSection("Teleport to Player", "rbxassetid://10747373176")
+        local Section_PlayersTab_8 = PlayersTab:AddSection("Player Teleport", "rbxassetid://10747373176")
         local selectedPlayerInPlayersTab = nil
         local playersTabDropdownRef = nil
         local pMapPlayersTab = {}
@@ -4474,7 +4599,7 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
         end
 
         playersTabDropdownRef = Section_PlayersTab_8:AddDropdown("Dropdown_PilihPlayer_PlayersTab", {
-            Title = "Pilih Player",
+            Title = "Select Player",
             Values = pListPlayersTab,
             Default = pListPlayersTab[1],
             Callback = function(val)
@@ -4540,7 +4665,7 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
         })
 
         Section_PlayersTab_8:AddButton({
-            Title = "Refresh Player List",
+            Title = "Refresh Players",
             Description = "Update daftar player di dalam server",
             Callback = function()
                 refreshPlayersTabDropdown()
@@ -5270,10 +5395,10 @@ end
             end
         end
 
-        local Section_KaitunTab_1 = KaitunTab:AddSection("Auto Kaitun (1-Click Progression)", "rbxassetid://10709818626")
+        local Section_KaitunTab_1 = KaitunTab:AddSection("Auto Kaitun", "rbxassetid://10709818626")
 
         local KaitunParagraph = Section_KaitunTab_1:AddParagraph({
-            Title = "Auto Kaitun Live Monitor",
+            Title = "Kaitun Status",
             Content = "Status: <font color='#84B4B4'>IDLE / READY</font>\nStage: <font color='#00BFFF'>Stage 1: Starter Farming</font>\nTarget: <font color='#FFD700'>Element Rod (Endgame)</font>\nCoins: <font color='#39FF14'>0</font>\nRuntime: <font color='#B4B4B4'>00:00:00</font>"
         })
 
@@ -5327,7 +5452,7 @@ end
         end
 
         Section_KaitunTab_1:AddToggle("Toggle_EnableAutoKaitun", {
-            Title = "Enable Auto Kaitun",
+            Title = "Auto Kaitun",
             Description = "Jalankan otomatisasi akun dari pemula sampai endgame",
             Default = false,
             Callback = function(val)
@@ -5358,7 +5483,7 @@ end
         })
 
         Section_KaitunTab_1:AddDropdown("Dropdown_KaitunTargetRod", {
-            Title = "Target Final Rod",
+            Title = "Target Rod",
             Description = "Pilih target rod tertinggi yang ingin dicapai",
             Values = {"Element Rod (Endgame)", "Ghostfin Rod (Mythic)", "Demascus Rod (Mid)", "Carbon Rod (Early)"},
             Default = "Element Rod (Endgame)",
@@ -5369,7 +5494,7 @@ end
         })
 
         Section_KaitunTab_1:AddToggle("Toggle_KaitunDarkOverlay", {
-            Title = "Dark AFK Screen Saver",
+            Title = "Dark AFK Overlay",
             Description = "Tampilkan layar gelap penghemat daya saat Kaitun aktif",
             Default = true,
             Callback = function(val)
@@ -5381,7 +5506,7 @@ end
         })
 
         Section_KaitunTab_1:AddButton({
-            Title = "Open / Close Dark AFK Overlay",
+            Title = "Toggle Dark Overlay",
             Callback = function()
                 InitKaitunOverlay()
                 if KaitunOverlay.Gui then
@@ -5390,10 +5515,10 @@ end
             end
         })
 
-        local Section_KaitunTab_2 = KaitunTab:AddSection("Stage Controls & Manual Override", "rbxassetid://10709818626")
+        local Section_KaitunTab_2 = KaitunTab:AddSection("Stage Controls", "rbxassetid://10709818626")
 
         Section_KaitunTab_2:AddButton({
-            Title = "Force Re-Check Inventory & Stage",
+            Title = "Recheck Stage",
             Callback = function()
                 NotifyInfo("Auto Kaitun", "Memindai inventory...")
                 local coins = Kaitun_GetCoins()
@@ -5407,7 +5532,7 @@ end
         })
 
         Section_KaitunTab_2:AddButton({
-            Title = "Skip to Stage 1 (Starter Farming)",
+            Title = "Stage 1: Starter",
             Callback = function()
                 _G.Kaitun.Stage = 1
                 NotifyInfo("Auto Kaitun", "Stage disetel ke Stage 1")
@@ -5415,7 +5540,7 @@ end
         })
 
         Section_KaitunTab_2:AddButton({
-            Title = "Skip to Stage 2 (Mid-Game Economy)",
+            Title = "Stage 2: Mid-Game",
             Callback = function()
                 _G.Kaitun.Stage = 2
                 NotifyInfo("Auto Kaitun", "Stage disetel ke Stage 2")
@@ -5423,7 +5548,7 @@ end
         })
 
         Section_KaitunTab_2:AddButton({
-            Title = "Skip to Stage 3 (Ghostfin Quest)",
+            Title = "Stage 3: Ghostfin",
             Callback = function()
                 _G.Kaitun.Stage = 3
                 NotifyInfo("Auto Kaitun", "Stage disetel ke Stage 3")
@@ -5431,7 +5556,7 @@ end
         })
 
         Section_KaitunTab_2:AddButton({
-            Title = "Skip to Stage 4 (Element Quest)",
+            Title = "Stage 4: Element",
             Callback = function()
                 _G.Kaitun.Stage = 4
                 NotifyInfo("Auto Kaitun", "Stage disetel ke Stage 4")
@@ -5439,17 +5564,17 @@ end
         })
 
         Section_KaitunTab_2:AddButton({
-            Title = "Skip to Stage 5 (Dual Enchant)",
+            Title = "Stage 5: Dual Enchant",
             Callback = function()
                 _G.Kaitun.Stage = 5
                 NotifyInfo("Auto Kaitun", "Stage disetel ke Stage 5")
             end
         })
 
-        local Section_KaitunTab_3 = KaitunTab:AddSection("Kaitun Settings & Config", "rbxassetid://10709818626")
+        local Section_KaitunTab_3 = KaitunTab:AddSection("Kaitun Settings", "rbxassetid://10709818626")
 
         Section_KaitunTab_3:AddDropdown("Dropdown_StarterRodChoice", {
-            Title = "Pilihan Rod Awal (Stage 1)",
+            Title = "Starter Rod",
             Values = {"Carbon Rod (Recommended)", "Luck Rod"},
             Default = "Carbon Rod (Recommended)",
             Callback = function(val)
@@ -5459,7 +5584,7 @@ end
         })
 
         Section_KaitunTab_3:AddDropdown("MultiDropdown_TargetEnchantsKaitun", {
-            Title = "Target Enchant Slot 1 & 2",
+            Title = "Target Enchants",
             Values = {"Leprechaun II", "Mutation Hunter II", "Perfection", "Cursed I", "Prismatic I", "Empowered I"},
             Default = {"Leprechaun II", "Mutation Hunter II", "Perfection"},
             Callback = function(vals)
@@ -5469,7 +5594,7 @@ end
         })
 
         Section_KaitunTab_3:AddDropdown("Dropdown_Stage1Location", {
-            Title = "Lokasi Farming Stage 1",
+            Title = "Stage 1 Spot",
             Values = {"Fisherman", "Tropical Grove", "Kohana", "Pirate Cove"},
             Default = "Fisherman",
             Callback = function(val) _G.Kaitun.Stage1Loc = val end,
@@ -5477,7 +5602,7 @@ end
         })
 
         Section_KaitunTab_3:AddDropdown("Dropdown_Stage2Location", {
-            Title = "Lokasi Farming Stage 2",
+            Title = "Stage 2 Spot",
             Values = {"Coral Reefs", "Crater Island 1", "Kohana Volcano", "Weather Machine"},
             Default = "Coral Reefs",
             Callback = function(val) _G.Kaitun.Stage2Loc = val end,
@@ -5485,7 +5610,7 @@ end
         })
 
         Section_KaitunTab_3:AddDropdown("Dropdown_Stage3Location", {
-            Title = "Lokasi Quest Stage 3",
+            Title = "Stage 3 Spot",
             Values = {"Sisyphus Statue", "Treasure Room"},
             Default = "Sisyphus Statue",
             Callback = function(val) _G.Kaitun.Stage3Loc = val end,
@@ -5493,17 +5618,17 @@ end
         })
 
         Section_KaitunTab_3:AddDropdown("Dropdown_Stage4Location", {
-            Title = "Lokasi Quest Stage 4",
+            Title = "Stage 4 Spot",
             Values = {"Ancient Jungle", "Sacred Temple", "Underground Cellar", "Ancient Ruins"},
             Default = "Ancient Jungle",
             Callback = function(val) _G.Kaitun.Stage4Loc = val end,
             Multi = false
         })
 
-        local Section_KaitunTab_AutoSell = KaitunTab:AddSection("Auto Sell Settings (Kaitun)", "rbxassetid://10709818626")
+        local Section_KaitunTab_AutoSell = KaitunTab:AddSection("Kaitun Auto Sell", "rbxassetid://10709818626")
 
         Section_KaitunTab_AutoSell:AddToggle("Toggle_KaitunAutoSell", {
-            Title = "Enable Auto Sell (Kaitun)",
+            Title = "Auto Sell",
             Description = "Otomatis menjual ikan ke Merchant saat syarat terpenuhi",
             Default = true,
             Callback = function(val)
@@ -5513,7 +5638,7 @@ end
         })
 
         Section_KaitunTab_AutoSell:AddDropdown("Dropdown_KaitunSellMethod", {
-            Title = "Metode Auto Sell",
+            Title = "Sell Method",
             Description = "Pilih acuan pemicu penjualan otomatis",
             Values = {"Berdasarkan Jumlah Ikan di Tas", "Berdasarkan Timer Interval (detik)"},
             Default = "Berdasarkan Jumlah Ikan di Tas",
@@ -5524,7 +5649,7 @@ end
         })
 
         Section_KaitunTab_AutoSell:AddDropdown("Dropdown_KaitunSellThresholdPreset", {
-            Title = "Preset Batas Jumlah Ikan (Template)",
+            Title = "Fish Limit Preset",
             Description = "Kapasitas tas siap pakai untuk memicu sell",
             Values = {"5 Ikan (Fast Cash)", "10 Ikan", "15 Ikan (Recommended)", "20 Ikan", "25 Ikan", "30 Ikan", "50 Ikan (Big Bag)"},
             Default = "15 Ikan (Recommended)",
@@ -5539,7 +5664,7 @@ end
         })
 
         Section_KaitunTab_AutoSell:AddInput("Input_KaitunCustomSellThreshold", {
-            Title = "Custom Batas Jumlah Ikan",
+            Title = "Custom Fish Limit",
             Placeholder = "15",
             Default = "15",
             Callback = function(text)
@@ -5553,7 +5678,7 @@ end
         })
 
         Section_KaitunTab_AutoSell:AddDropdown("Dropdown_KaitunSellTimerPreset", {
-            Title = "Preset Timer Interval (Template)",
+            Title = "Timer Preset",
             Description = "Waktu tunggu berkala sebelum menjual ikan",
             Values = {"30 detik", "60 detik (1 Menit)", "120 detik (2 Menit)", "300 detik (5 Menit)"},
             Default = "60 detik (1 Menit)",
@@ -5568,7 +5693,7 @@ end
         })
 
         Section_KaitunTab_AutoSell:AddInput("Input_KaitunCustomSellTimer", {
-            Title = "Custom Timer Interval (detik)",
+            Title = "Custom Timer",
             Placeholder = "60",
             Default = "60",
             Callback = function(text)
@@ -5582,7 +5707,7 @@ end
         })
 
         Section_KaitunTab_AutoSell:AddButton({
-            Title = "Sell All Fish Now (Manual Instant)",
+            Title = "Sell All Now",
             Description = "Jual semua isi tas ikan ke Merchant sekarang juga",
             Callback = function()
                 task.spawn(function()
@@ -5596,10 +5721,10 @@ end
             end
         })
 
-        local Section_KaitunTab_Legit = KaitunTab:AddSection("Legit Fishing Settings (Kaitun)", "rbxassetid://10709818626")
+        local Section_KaitunTab_Legit = KaitunTab:AddSection("Kaitun Fishing", "rbxassetid://10709818626")
 
         Section_KaitunTab_Legit:AddDropdown("Dropdown_KaitunCatchDelayPreset", {
-            Title = "Preset Template Catch Delay (detik)",
+            Title = "Catch Delay Preset",
             Description = "Pilih kecepatan delay mancing legit siap pakai",
             Values = {"2.0 detik", "1.5 detik", "1.0 detik", "0.8 detik", "0.7 detik (Default)", "0.5 detik"},
             Default = "0.7 detik (Default)",
@@ -5615,7 +5740,7 @@ end
         })
 
         Section_KaitunTab_Legit:AddInput("Input_KaitunCustomCatchDelay", {
-            Title = "Custom Catch Delay (detik)",
+            Title = "Custom Catch Delay",
             Placeholder = "0.7",
             Default = "0.7",
             Callback = function(text)
@@ -5631,7 +5756,7 @@ end
         })
 
         Section_KaitunTab_Legit:AddDropdown("Dropdown_KaitunCatchQuality", {
-            Title = "Catch Quality Rating",
+            Title = "Catch Quality",
             Description = "Kualitas hasil tangkapan minigame",
             Values = {"Perfect", "Good", "Normal"},
             Default = "Perfect",
@@ -5748,9 +5873,9 @@ if MainTab then
             end
         })
 
-        Section_MainTab_2:AddButton({ Title = "Teleport to Altar (Main)", Callback = function() teleportTo("Enchanting Altar"); NotifySuccess("Teleport", "Teleported to Enchanting Altar!") end })
+        Section_MainTab_2:AddButton({ Title = "Teleport to Altar", Callback = function() teleportTo("Enchanting Altar"); NotifySuccess("Teleport", "Teleported to Enchanting Altar!") end })
 
-        local Section_MainTab_3 = MainTab:AddSection("Second Enchant (Transcended)", "rbxassetid://10723376114")
+        local Section_MainTab_3 = MainTab:AddSection("Second Enchant", "rbxassetid://10723376114")
 
         local TRANSCENDED_STONE_ID = 246
         local SECOND_ALTAR_POS = Vector3.new(1479.587, 128.295, -604.224)
@@ -6001,7 +6126,7 @@ if MainTab then
         local secretFishDropdown = nil
         pcall(function()
             secretFishDropdown = Section_MainTab_3:AddDropdown("MultiDropdown_SelectSecretFishSacrifice", {
-                Title = "Select Secret Fish (Sacrifice)",
+                Title = "Select Secret Fish",
                 Description = "Pilih ikan SECRET untuk dijadikan Transcended Stone",
                 Values = secretFishOptions,
                 Default = {},
@@ -6019,7 +6144,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddButton({
-                Title = "Refresh Secret Fish List",
+                Title = "Refresh Secret Fish",
                 Icon = "rbxassetid://10734933222",
                 Callback = function()
                     local newOptions, newMap = GetSecretFishOptions()
@@ -6038,7 +6163,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddInput("Input_AmounttoMake", {
-                Title = "Amount to Make",
+                Title = "Stone Amount",
                 Description = "Berapa banyak Transcended Stone yang ingin dibuat?",
                 Default = "1",
                 Placeholder = "1",
@@ -6053,7 +6178,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddToggle("Toggle_AutoMakeTranscendedStones", {
-                Title = "Auto Make Transcended Stones",
+                Title = "Auto Craft Stones",
                 Description = "Otomatis ubah ikan SECRET terpilih jadi Transcended Stone",
                 Default = false,
                 Callback = function(state)
@@ -6082,7 +6207,7 @@ if MainTab then
         local rodDropdown = nil
         pcall(function()
             rodDropdown = Section_MainTab_3:AddDropdown("Dropdown_SelectRodfor2ndEnchant", {
-                Title = "Select Rod for 2nd Enchant",
+                Title = "Select Rod",
                 Description = "Pilih rod target (pastikan ada di inventory)",
                 Values = rodNameList,
                 Default = rodNameList[1],
@@ -6106,7 +6231,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddButton({
-                Title = "Re-Check Selected Rod",
+                Title = "Check Rod",
                 Icon = "rbxassetid://10734933222",
                 Callback = function()
                     NotifyInfo("Rod", "Verifikasi ulang...")
@@ -6121,7 +6246,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddDropdown("MultiDropdown_Target2ndEnchant", {
-                Title = "Target 2nd Enchant",
+                Title = "Target Enchant",
                 Description = "Pilih enchant yang diinginkan di slot ke-2",
                 Values = ENCHANT2_NAMES,
                 Default = {},
@@ -6139,7 +6264,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddInput("Input_SecondEnchantDelay", {
-                Title = "Roll Delay (detik)",
+                Title = "Roll Delay",
                 Description = "Jeda waktu per roll enchant ke-2",
                 Default = "1.0",
                 Placeholder = "1.0",
@@ -6154,7 +6279,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddToggle("Toggle_AutoSecondEnchant", {
-                Title = "Auto Second Enchant",
+                Title = "Auto 2nd Enchant",
                 Description = "Auto roll slot ke-2 pakai Transcended Stone",
                 Default = false,
                 Callback = function(state)
@@ -6182,7 +6307,7 @@ if MainTab then
 
         pcall(function()
             Section_MainTab_3:AddButton({
-                Title = "Teleport to Second Altar",
+                Title = "Teleport 2nd Altar",
                 Description = "TP ke Temple Guardian (Ancient Jungle)",
                 Callback = function()
                     local hrp = getHRP()
@@ -6194,9 +6319,9 @@ if MainTab then
             })
         end)
 
-        local Section_MainTab_4 = MainTab:AddSection("Cave & Pirate Events", "rbxassetid://10723376114")
+        local Section_MainTab_4 = MainTab:AddSection("Cave & Pirates", "rbxassetid://10723376114")
         Section_MainTab_4:AddButton({
-            Title = "Open Mysterious Cave Wall",
+            Title = "Open Cave Wall",
             Callback = function()
                 task.spawn(function()
                     if not Events.searchItemPickedUp then Events.searchItemPickedUp = GetServerRemote("RF/SearchItemPickedUp") end
@@ -6263,7 +6388,7 @@ if MainTab then
         end
 
         Section_MainTab_4:AddButton({
-            Title = "Open All Pirate Chests (1x Run)",
+            Title = "Open Pirate Chests",
             Description = "Teleport ke semua pirate chest yang ada, claim, lalu kembali ke posisi semula",
             Callback = function()
                 task.spawn(openAllPirateChestsOnce)
@@ -6271,7 +6396,7 @@ if MainTab then
         })
 
         Section_MainTab_4:AddToggle("Toggle_AutoOpenPirateChest", {
-            Title = "Auto Open Pirate Chest",
+            Title = "Auto Pirate Chest",
             Description = "Auto scan berkala, teleport ke chest, claim, dan kembali ke posisi semula",
             Default = false,
             Callback = function(val)
@@ -6552,7 +6677,7 @@ if MainTab then
         })
 
         Section_MainTab_Potion:AddToggle("Toggle_AutoConsumePotion", {
-            Title = "Auto Consume Potion (Every 30 Mins)",
+            Title = "Auto Potion",
             Description = "Otomatis consume potion pilihan setiap 30 menit",
             Default = false,
             Callback = function(val)
@@ -6698,7 +6823,7 @@ if MainTab then
 
         local Section_MainTab_6 = MainTab:AddSection("Fishing Radar", "rbxassetid://10723376114")
         Section_MainTab_6:AddToggle("Toggle_EnableFishingRadar", {
-            Title = "Enable Fishing Radar", Default = false,
+            Title = "Fishing Radar", Default = false,
             Callback = function(val)
                 if not _uiReady then return end
                 Config.FishingRadar = val
@@ -6729,7 +6854,7 @@ if MainTab then
             end
         })
         Section_MainTab_7:AddButton({
-            Title = "Sacrifice Now (Manual)",
+            Title = "Sacrifice Now",
             Description = "Sacrifice semua ikan Rare+ sekarang",
             Callback = function()
                 local hrp = getHRP()
@@ -6747,7 +6872,7 @@ if MainTab then
         Section_MainTab_8:AddButton({ Title = "TP Leviathan", Callback = function() local hrp = getHRP(); if hrp then TeleportTo(CFrame.new(3474.053,-287.775,3472.634)) end end })
         Section_MainTab_8:AddButton({ Title = "TP Thunderzilla", Callback = function() local hrp = getHRP(); if hrp then TeleportTo(CFrame.new(2067.866,2.028,10.831)) end end })
 
-        local Section_MainTab_Elemental = MainTab:AddSection("Auto Event (Elemental Island)", "rbxassetid://10723376114")
+        local Section_MainTab_Elemental = MainTab:AddSection("Elemental Event", "rbxassetid://10723376114")
 
         local ElementalEventState = {
             ["Storm Elemental Event"] = {
@@ -7194,7 +7319,7 @@ if MainTab then
         end
 
         Section_MainTab_Elemental:AddDropdown("MultiDropdown_SelectElementalEvent", {
-            Title = "Select Elemental Event",
+            Title = "Select Event",
             Values = {"Storm Elemental Event", "Blizzard Elemental Event", "Volcano Elemental Event"},
             Default = {"Storm Elemental Event"},
             Multi = true,
@@ -7221,7 +7346,7 @@ if MainTab then
         end
 
         Section_MainTab_Elemental:AddToggle("Toggle_AutoElementalEvent", {
-            Title = "Auto Teleport To Selected Event",
+            Title = "Auto TP Event",
             Description = "Scan event aktif -> Teleport -> Balik ke posisi awal saat selesai",
             Default = false,
             Callback = function(state)
@@ -7261,10 +7386,10 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_Regulator = MainTab:AddSection("Auto Repair Regulator (Elemental Island)", "rbxassetid://10723376114")
+        local Section_MainTab_Regulator = MainTab:AddSection("Repair Regulator", "rbxassetid://10723376114")
 
         Section_MainTab_Regulator:AddParagraph({
-            Title = "📖 Panduan Auto Repair Regulator",
+            Title = "Regulator Guide",
             Content = "1. Pilih Regulator yang ingin diperbaiki di dropdown.\n2. Aktifkan toggle 'Auto Repair Regulator'.\n3. Saat Event terkait aktif, script otomatis teleport ke Area Event & equip rod.\n4. Silakan aktifkan fitur Auto Fishing manual yang ingin kamu gunakan.\n5. Setelah item khusus didapatkan, script otomatis unequip rod, teleport ke mesin regulator, dan berinteraksi dengan ProximityPrompt untuk memperbaiki mesin.\n6. Karakter akan otomatis kembali ke posisi semula setelah selesai atau saat event berakhir."
         })
 
@@ -7605,10 +7730,10 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_ElementalPuzzle = MainTab:AddSection("Auto Complete Puzzle (Elemental Island)", "rbxassetid://10723376114")
+        local Section_MainTab_ElementalPuzzle = MainTab:AddSection("Elemental Puzzle", "rbxassetid://10723376114")
 
         Section_MainTab_ElementalPuzzle:AddParagraph({
-            Title = "Panduan Auto Complete Puzzle",
+            Title = "Puzzle Guide",
             Content = "1. Pilih Phase puzzle pada dropdown di bawah.\n2. Aktifkan toggle Auto Solve Puzzle.\n3. Karakter otomatis teleport ke spot mancing phase tersebut dan equip rod.\n4. Aktifkan fitur mancing otomatis pilihan Anda di tab Fishing.\n5. Saat ikan tertangkap, script otomatis unequip rod, teleport ke Altar, memegang ikan, dan melakukan sacrifice.\n6. Script otomatis teleport dan memutar semua cermin sesuai urutan hingga gerbang terbuka."
         })
 
@@ -8068,7 +8193,7 @@ if MainTab then
         end
 
         Section_MainTab_ElementalPuzzle:AddDropdown("Dropdown_SelectPuzzlePhase", {
-            Title = "Pilih Phase Puzzle",
+            Title = "Puzzle Phase",
             Values = {"Phase 1 (Lava)", "Phase 2 (Ice)", "Phase 3 (Storm)"},
             Default = "Phase 1 (Lava)",
             Multi = false,
@@ -8115,7 +8240,7 @@ if MainTab then
         })
 
         Section_MainTab_ElementalPuzzle:AddButton({
-            Title = "Refresh Status Puzzle",
+            Title = "Refresh Puzzle",
             Description = "Pindai ulang ikan di tas dan perbarui status",
             Callback = function()
                 local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
@@ -8126,7 +8251,7 @@ if MainTab then
         })
 
         Section_MainTab_ElementalPuzzle:AddButton({
-            Title = "Sacrifice Fish Manual",
+            Title = "Sacrifice Fish",
             Description = "Unequip rod, TP ke Altar, pegang ikan & klik altar",
             Callback = function()
                 task.spawn(function()
@@ -8137,7 +8262,7 @@ if MainTab then
         })
 
         Section_MainTab_ElementalPuzzle:AddButton({
-            Title = "Rotate Mirrors Manual",
+            Title = "Rotate Mirrors",
             Description = "Teleport & putar semua cermin pada phase terpilih",
             Callback = function()
                 task.spawn(function()
@@ -8157,7 +8282,7 @@ if MainTab then
         local selectedPuzzleLocation = puzzleLocationsList[1]
 
         Section_MainTab_ElementalPuzzle:AddDropdown("Dropdown_ElementalPuzzleLocations", {
-            Title = "Pilih Lokasi Teleport",
+            Title = "Select Location",
             Values = puzzleLocationsList,
             Default = puzzleLocationsList[1],
             Multi = false,
@@ -8167,7 +8292,7 @@ if MainTab then
         })
 
         Section_MainTab_ElementalPuzzle:AddButton({
-            Title = "Teleport ke Lokasi",
+            Title = "Teleport",
             Description = "Teleport ke lokasi yang dipilih pada dropdown di atas",
             Callback = function()
                 local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
@@ -8547,7 +8672,7 @@ if MainTab then
         end
 
         Section_MainTab_ThroneDoor:AddDropdown("MultiDropdown_SelectThroneCrystals", {
-            Title = "Pilih Crystal",
+            Title = "Select Crystal",
             Values = {"Lava Crystal", "Ice Crystal", "Storm Crystal"},
             Default = {"Lava Crystal", "Ice Crystal", "Storm Crystal"},
             Multi = true,
@@ -8568,7 +8693,7 @@ if MainTab then
         })
 
         Section_MainTab_ThroneDoor:AddDropdown("Dropdown_ThroneTargetArea", {
-            Title = "Area Tujuan Throne Room",
+            Title = "Target Area",
             Values = {"Lava Area", "Ice Area", "Storm Area", "Entrance (Tidak Teleport)"},
             Default = "Lava Area",
             Multi = false,
@@ -8627,7 +8752,7 @@ if MainTab then
         })
 
         Section_MainTab_ThroneDoor:AddButton({
-            Title = "Buka Door & Masuk Sekarang (1x Run)",
+            Title = "Open & Enter Door",
             Description = "Pasang crystal yang ada di tas lalu langsung masuk Throne Room",
             Callback = function()
                 task.spawn(function()
@@ -8637,7 +8762,7 @@ if MainTab then
         })
 
         Section_MainTab_ThroneDoor:AddButton({
-            Title = "Masuk Throne Room",
+            Title = "Enter Throne Room",
             Description = "Teleport masuk ke dalam Hydra's Throne Room",
             Callback = function()
                 task.spawn(function()
@@ -8647,7 +8772,7 @@ if MainTab then
         })
 
         Section_MainTab_ThroneDoor:AddButton({
-            Title = "Teleport ke Area Terpilih",
+            Title = "Teleport to Area",
             Description = "Teleport ke Lava/Ice/Storm Area di dalam Throne Room",
             Callback = function()
                 local targetCF = THRONE_AREAS[selectedThroneArea]
@@ -8661,7 +8786,7 @@ if MainTab then
         })
 
         Section_MainTab_ThroneDoor:AddButton({
-            Title = "Refresh Status Crystal",
+            Title = "Refresh Crystals",
             Description = "Scan ulang crystal di inventory",
             Callback = function()
                 SafeUpdateParagraph(throneDoorStatusParagraph, formatThroneDoorStatus("Status Diperbarui"))
@@ -8669,7 +8794,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_Artifact = MainTab:AddSection("Auto Complete Artifact", "rbxassetid://10723376114")
+        local Section_MainTab_Artifact = MainTab:AddSection("Artifact Quest", "rbxassetid://10723376114")
 
         local ARTIFACT_DATA = {
             ["Diamond Artifact"] = {
@@ -8774,7 +8899,7 @@ if MainTab then
         end
 
         Section_MainTab_Artifact:AddButton({
-            Title = "Refresh Artifact Status",
+            Title = "Refresh Artifacts",
             Description = "Pindai ulang jumlah 4 jenis artifact di dalam tas",
             Callback = function()
                 updateArtifactParagraphUI()
@@ -8784,7 +8909,7 @@ if MainTab then
 
         local selectedArtifactName = "Diamond Artifact"
         Section_MainTab_Artifact:AddDropdown("Dropdown_SelectArtifactSpot", {
-            Title = "Select Artifact Spot",
+            Title = "Artifact Spot",
             Values = ARTIFACT_ORDER,
             Default = ARTIFACT_ORDER[1],
             Multi = false,
@@ -8794,7 +8919,7 @@ if MainTab then
         })
 
         Section_MainTab_Artifact:AddButton({
-            Title = "Teleport To Artifact Fishing Spot",
+            Title = "TP Fishing Spot",
             Description = "Teleport ke spot mancing artifact yang dipilih di dropdown",
             Callback = function()
                 local data = ARTIFACT_DATA[selectedArtifactName]
@@ -8806,7 +8931,7 @@ if MainTab then
         })
 
         Section_MainTab_Artifact:AddButton({
-            Title = "Teleport To Artifact Lever Spot",
+            Title = "TP Lever Spot",
             Description = "Teleport ke posisi tuas lever artifact yang dipilih di dropdown",
             Callback = function()
                 local data = ARTIFACT_DATA[selectedArtifactName]
@@ -8850,7 +8975,7 @@ if MainTab then
         end
 
         Section_MainTab_Artifact:AddButton({
-            Title = "Activate Lever At Current Spot",
+            Title = "Activate Lever",
             Description = "Pasang item artifact & klik tuas lever di lokasi saat ini",
             Callback = function()
                 local data = ARTIFACT_DATA[selectedArtifactName]
@@ -8915,7 +9040,7 @@ if MainTab then
         end
 
         Section_MainTab_Artifact:AddToggle("Toggle_AutoCompleteArtifact", {
-            Title = "Auto Complete Artifact",
+            Title = "Auto Artifact",
             Description = "Otomatis mancing 4 jenis artifact bergantian lalu teleport & pasang ke tuas",
             Default = false,
             Callback = function(state)
@@ -8937,7 +9062,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_Lochness = MainTab:AddSection("Ancient Lochness Event", "rbxassetid://10723376114")
+        local Section_MainTab_Lochness = MainTab:AddSection("Lochness Event", "rbxassetid://10723376114")
 
         local lastPositionBeforeLochness = nil
         local autoJoinLochnessActive = false
@@ -8946,7 +9071,7 @@ if MainTab then
         local LochnessSyncThread = nil
 
         local LochnessMonitorParagraph = Section_MainTab_Lochness:AddParagraph({
-            Title = "Ancient Lochness Live Monitor",
+            Title = "Lochness Status",
             Content = "Status: Mencoba sinkronisasi event...\nStart In: N/A\nTimer: N/A | Caught: N/A | Chance: N/A\nAuto Join: OFF"
         })
 
@@ -9286,7 +9411,7 @@ if MainTab then
         end
 
         Section_MainTab_Lochness:AddToggle("Toggle_AutoJoinLochness", {
-            Title = "Auto Join Ancient Lochness Event",
+            Title = "Auto Join Lochness",
             Description = "Otomatis Teleport ke Lochness saat event aktif, dan kembali ke posisi awal 15 detik setelah event selesai.",
             Default = false,
             Callback = function(state)
@@ -9307,7 +9432,7 @@ if MainTab then
         })
 
         Section_MainTab_Lochness:AddButton({
-            Title = "Refresh Lochness Status",
+            Title = "Refresh Status",
             Description = "Periksa status event Ancient Lochness saat ini",
             Callback = function()
                 UpdateLochnessStatsUI()
@@ -9316,7 +9441,7 @@ if MainTab then
         })
 
         Section_MainTab_Lochness:AddButton({
-            Title = "TP to Ancient Lochness Spot",
+            Title = "TP Lochness",
             Description = "Teleport manual ke lokasi Ancient Lochness",
             Callback = function()
                 local targetCF = CFrame.new(LOCHNESS_POS, LOCHNESS_POS + LOCHNESS_LOOK) * CFrame.new(0, 0.5, 0)
@@ -9325,7 +9450,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_RuinDoor = MainTab:AddSection("Auto Unlock Ruin Door", "rbxassetid://10723376114")
+        local Section_MainTab_RuinDoor = MainTab:AddSection("Ruin Door", "rbxassetid://10723376114")
 
         local AUTO_UNLOCK_RUIN_STATE = false
         local AUTO_UNLOCK_RUIN_THREAD = nil
@@ -9337,7 +9462,7 @@ if MainTab then
         local RUIN_DOOR_LOOK = Vector3.new(0.316, -0.000, -0.949)
 
         local RuinDoorMonitorParagraph = Section_MainTab_RuinDoor:AddParagraph({
-            Title = "Ruin Door Live Monitor",
+            Title = "Ruin Door Status",
             Content = "Status Door: Memeriksa...\nItem Yang Dibutuhkan:\n• Memuat data inventory..."
         })
 
@@ -9541,7 +9666,7 @@ if MainTab then
         end
 
         RuinAutoUnlockToggle = Section_MainTab_RuinDoor:AddToggle("Toggle_AutoUnlockRuinDoor", {
-            Title = "Auto Unlock Ruin Door",
+            Title = "Auto Ruin Door",
             Description = "Teleport ke Sacred Temple jika item kurang (bebas pilih mode auto fishing), lalu ke Ruin Door membuka pintu.",
             Default = false,
             Callback = function(state)
@@ -9560,7 +9685,7 @@ if MainTab then
         })
 
         Section_MainTab_RuinDoor:AddButton({
-            Title = "Teleport To Ruin Door",
+            Title = "TP Ruin Door",
             Description = "Teleport langsung ke depan pintu Ruin Door",
             Callback = function()
                 local targetCF = CFrame.new(RUIN_DOOR_POS, RUIN_DOOR_POS + RUIN_DOOR_LOOK) * CFrame.new(0, 0.5, 0)
@@ -9570,7 +9695,7 @@ if MainTab then
         })
 
         Section_MainTab_RuinDoor:AddButton({
-            Title = "Teleport To Sacred Temple",
+            Title = "TP Sacred Temple",
             Description = "Teleport ke Sacred Temple (spot mancing item Ruin Door)",
             Callback = function()
                 local targetCF = CFrame.new(SACRED_TEMPLE_POS, SACRED_TEMPLE_POS + SACRED_TEMPLE_LOOK) * CFrame.new(0, 0.5, 0)
@@ -9580,7 +9705,7 @@ if MainTab then
         })
 
         Section_MainTab_RuinDoor:AddButton({
-            Title = "Refresh Door & Fish Status",
+            Title = "Refresh Status",
             Description = "Pindai ulang status pintu dan ketersediaan ikan di tas",
             Callback = function()
                 UpdateRuinDoorUI()
@@ -9592,7 +9717,7 @@ end
 
 if ExclusiveTab then
     pcall(function()
-        local Section_ExclusiveTab_1 = ExclusiveTab:AddSection("Quantum Fishing (Ultra Blatant)", "rbxassetid://10747376931")
+        local Section_ExclusiveTab_1 = ExclusiveTab:AddSection("Quantum Beta", "rbxassetid://10747376931")
         Section_ExclusiveTab_1:AddToggle("Toggle_UseCastMode", {
             Title = "Use Cast Mode",
             Description = "Enable Perfect/Normal catch quality mode",
@@ -9606,38 +9731,32 @@ if ExclusiveTab then
             Callback = function(val) Config.UB.CastMode = val end, Multi = false
         })
         Section_ExclusiveTab_1:AddInput("Input_CastDelaydetik", {
-            Title = "Cast Delay (detik)", Placeholder = "0.3", Default = "0.3",
+            Title = "Cast Delay", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
                 Config.UB.Settings.CastDelay = num
             end, Finished = true
         })
         Section_ExclusiveTab_1:AddInput("Input_HookDelaydetik", {
-            Title = "Hook Delay (detik)", Placeholder = "0.3", Default = "0.3",
+            Title = "Hook Delay", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
                 Config.UB.Settings.HookDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_1:AddToggle("Toggle_QuantumFishingBeta", { Title = "Quantum Fishing [Beta]", Default = false, Callback = function(val) if not _uiReady then return end; needCast = true; onToggleUB(val) end })
+        Section_ExclusiveTab_1:AddToggle("Toggle_QuantumFishingBeta", { Title = "Quantum Beta", Default = false, Callback = function(val) if not _uiReady then return end; needCast = true; onToggleUB(val) end })
 
         local Section_ExclusiveTab_2 = ExclusiveTab:AddSection("Quantum Max", "rbxassetid://10747376931")
-        Section_ExclusiveTab_2:AddDropdown("Dropdown_CastMode_2", {
-            Title = "Cast Mode",
-            Values = {"Perfect", "Normal"},
-            Default = "Perfect",
-            Callback = function(val) Config.UB.CastMode = val end, Multi = false
-        })
-        Section_ExclusiveTab_2:AddInput("Input_CastDelaydetik_2", {
-            Title = "Cast Delay (detik)", Placeholder = "0.3", Default = "0.3",
+        Section_ExclusiveTab_2:AddInput("Input_QHDelaydetik", {
+            Title = "QH Delay", Placeholder = "2.8671", Default = "2.8671",
             Callback = function(text)
-                local num = tonumber(text); if not num or num < 0 then return end
-                Config.UB.Settings.CastDelay = num
+                local num = tonumber(text); if not num or num < 1 then NotifyError("QH Delay", "Minimal 1 detik!"); return end
+                Config.YTTA.Settings.QHDelay = math.clamp(num, 1, 10); NotifySuccess("QH Delay", "Set ke " .. Config.YTTA.Settings.QHDelay .. "s")
             end, Finished = true
         })
         Section_ExclusiveTab_2:AddToggle("Toggle_QuantumYTTA", { Title = "Quantum YTTA", Default = false, Callback = function(val) if not _uiReady then return end; onToggleYTTA(val) end })
         Section_ExclusiveTab_2:AddSlider("Slider_JumlahNotifQuantumYTTA", {
-            Title = "Jumlah Notif Quantum YTTA",
+            Title = "Notif Count",
             Min = 1,
             Max = 30,
             Default = 3,
@@ -9647,7 +9766,7 @@ if ExclusiveTab then
             end
         })
         Section_ExclusiveTab_2:AddSlider("Slider_DelayAntarCatch001detik", {
-            Title = "Delay Antar Catch (0.01 detik)",
+            Title = "Catch Delay (0.01s)",
             Min = 0,
             Max = 300,
             Default = 10,
@@ -9656,10 +9775,18 @@ if ExclusiveTab then
                 Config.YTTA.NotifDelay = (tonumber(val) or 10) / 100
             end
         })
+        Section_ExclusiveTab_2:AddToggle("Toggle_RandomCastAntiDetection", {
+            Title = "Random Cast",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                Config.antiOKOK = val
+            end
+        })
 
         local Section_ExclusiveTab_3 = ExclusiveTab:AddSection("Legit Fishing", "rbxassetid://10747376931")
         Section_ExclusiveTab_3:AddInput("Input_CatchDelaydetik", {
-            Title = "Kecepatan Tarik Ikan (detik)",
+            Title = "Pull Delay",
             Description = "Seberapa cepat narik ikan setelah minigame hook (contoh: 0.2s - 1.5s)",
             Placeholder = "0.7",
             Default = tostring(Config.CatchDelay or 0.7),
@@ -9670,7 +9797,7 @@ if ExclusiveTab then
             end, Finished = true
         })
         Section_ExclusiveTab_3:AddToggle("Toggle_LegitFishingAutoCatch", {
-            Title = "Legit Fishing (Auto Catch)", Default = false,
+            Title = "Legit Fishing", Default = false,
             Callback = function(val)
                 if not _uiReady then return end
                 onToggleLegitFishing(val)
@@ -9693,7 +9820,7 @@ if ExclusiveTab then
             end
         })
 
-        local Section_ExclusiveTab_4 = ExclusiveTab:AddSection("Quantum V1 [NEW]", "rbxassetid://10747376931")
+        local Section_ExclusiveTab_4 = ExclusiveTab:AddSection("Quantum V1", "rbxassetid://10747376931")
         Section_ExclusiveTab_4:AddToggle("Toggle_UseCastMode_2", {
             Title = "Use Cast Mode",
             Description = "Enable Perfect/Normal catch quality",
@@ -9707,22 +9834,22 @@ if ExclusiveTab then
             Callback = function(val) Config.QuantumV1.CastMode = val end, Multi = false
         })
         Section_ExclusiveTab_4:AddInput("Input_HookDelaydetik_2", {
-            Title = "Hook Delay (detik)", Placeholder = "0.3", Default = "0.3",
+            Title = "Hook Delay", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
                 Config.QuantumV1.HookDelay = num
             end, Finished = true
         })
         Section_ExclusiveTab_4:AddInput("Input_CastDelaydetik_3", {
-            Title = "Cast Delay (detik)", Placeholder = "0.3", Default = "0.3",
+            Title = "Cast Delay", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
                 Config.QuantumV1.CastDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_4:AddToggle("Toggle_QuantumV1NEW", { Title = "Quantum V1 [NEW]", Default = false, Callback = function(val) if not _uiReady then return end; needCast = true; onToggleQuantumV1(val) end })
+        Section_ExclusiveTab_4:AddToggle("Toggle_QuantumV1NEW", { Title = "Quantum V1", Default = false, Callback = function(val) if not _uiReady then return end; needCast = true; onToggleQuantumV1(val) end })
 
-        local Section_ExclusiveTab_5 = ExclusiveTab:AddSection("Quantum 1N [NEW]", "rbxassetid://10747376931")
+        local Section_ExclusiveTab_5 = ExclusiveTab:AddSection("Quantum 1N", "rbxassetid://10747376931")
         Section_ExclusiveTab_5:AddToggle("Toggle_UseCastMode_3", {
             Title = "Use Cast Mode",
             Description = "Enable Perfect/Normal catch quality",
@@ -9736,21 +9863,21 @@ if ExclusiveTab then
             Callback = function(val) Config.Quantum1N.CastMode = val end, Multi = false
         })
         Section_ExclusiveTab_5:AddInput("Input_HookDelaydetik_3", {
-            Title = "Hook Delay (detik)", Placeholder = "0.3", Default = "0.3",
+            Title = "Hook Delay", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
                 Config.Quantum1N.HookDelay = num
             end, Finished = true
         })
         Section_ExclusiveTab_5:AddInput("Input_CastDelaydetik_4", {
-            Title = "Cast Delay (detik)", Placeholder = "0.3", Default = "0.3",
+            Title = "Cast Delay", Placeholder = "0.3", Default = "0.3",
             Callback = function(text)
                 local num = tonumber(text); if not num or num < 0 then return end
                 Config.Quantum1N.CastDelay = num
             end, Finished = true
         })
         Section_ExclusiveTab_5:AddToggle("Toggle_Quantum1NNEW", {
-            Title = "Quantum 1N [NEW]",
+            Title = "Quantum 1N",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -9957,7 +10084,7 @@ function stopInstantV2()
     NotifyWarning("Instant V2", "Dimatikan.")
 end
 
-local Section_InstantV2 = ExclusiveTab:AddSection("Super Instan [BETA]", "rbxassetid://10747376931")
+local Section_InstantV2 = ExclusiveTab:AddSection("Instant V2", "rbxassetid://10747376931")
 
 local castModes = {"Perfect", "Fast", "Random"}
 Section_InstantV2:AddDropdown("Dropdown_CastMode_6", {
@@ -9970,7 +10097,7 @@ Section_InstantV2:AddDropdown("Dropdown_CastMode_6", {
 })
 
 Section_InstantV2:AddInput("Input_CompleteDelaydetik", {
-    Title = "Complete Delay (detik)",
+    Title = "Complete Delay",
     Placeholder = "3.0",
     Default = "0.3",
     Callback = function(text)
@@ -9980,7 +10107,7 @@ Section_InstantV2:AddInput("Input_CompleteDelaydetik", {
 })
 
 Section_InstantV2:AddInput("Input_CastDelaydetik_5", {
-    Title = "Cast Delay (detik)",
+    Title = "Cast Delay",
     Placeholder = "3.0",
     Default = "0.03",
     Callback = function(text)
@@ -9990,7 +10117,7 @@ Section_InstantV2:AddInput("Input_CastDelaydetik_5", {
 })
 
 Section_InstantV2:AddToggle("Toggle_EnableInstantFishingV2", {
-    Title = "Enable Instant Fishing V2",
+    Title = "Instant V2",
     Default = false,
     Callback = function(val)
         if not _uiReady then return end
@@ -10182,11 +10309,11 @@ Section_InstantBobber:AddToggle("Toggle_InstantBobber", {
     end)
 end
 
-   local Section_ShopTab_5 = ExclusiveTab:AddSection("Auto Sell Fish", "rbxassetid://10747376931")
+   local Section_ShopTab_5 = ExclusiveTab:AddSection("Auto Sell", "rbxassetid://10747376931")
 
 local sellMethodValues = {"Sell items using a loop / With Loop", "Sell items when you reach a certain limit / With Limit"}
 Section_ShopTab_5:AddDropdown("Dropdown_MetodeSell", {
-    Title = "Metode Sell",
+    Title = "Sell Method",
     Values = sellMethodValues,
     Default = sellMethodValues[1],
     Callback = function(val) Config.AutoSellMethod = val end,
@@ -10205,7 +10332,7 @@ Section_ShopTab_5:AddInput("Input_SellValue", {
 })
 
 Section_ShopTab_5:AddToggle("Toggle_EnableAutoSell", {
-    Title = "Enable Auto Sell",
+    Title = "Auto Sell",
     Default = false,
     Callback = function(val)
         if not _uiReady then return end
@@ -10224,7 +10351,7 @@ Section_ShopTab_5:AddToggle("Toggle_EnableAutoSell", {
 
 if MainTab then
     pcall(function()
-        local Section_MainTab_9 = MainTab:AddSection("Crystal Depth Mining", "rbxassetid://10723376114")
+        local Section_MainTab_9 = MainTab:AddSection("Crystal Mining", "rbxassetid://10723376114")
 
         _G.axeUuid = _G.axeUuid or ""
         _G.AutoMining = false
@@ -10564,7 +10691,7 @@ if MainTab then
         end
 
         Section_MainTab_9:AddButton({
-            Title = "Mine Crystal Depth (1x Run)",
+            Title = "Mine Crystal",
             Description = "Scan crystal mineable, hold ProximityPrompt, dan kembali ke posisi semula (1x selesai)",
             Callback = function()
                 task.spawn(function()
@@ -10574,7 +10701,7 @@ if MainTab then
         })
 
         Toggle_AutoMiningCrystal = Section_MainTab_9:AddToggle("Toggle_AutoMiningCrystal", {
-            Title = "Auto Mining Crystal Depth (1x Run)",
+            Title = "Auto Mine Crystal",
             Description = "Aktifkan untuk 1x mining semua crystal di Crystal Depth lalu otomatis mati",
             Default = false,
             Callback = function(state)
@@ -10600,7 +10727,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_10 = MainTab:AddSection("Veilshard Mining (Lava Basin)", "rbxassetid://10723376114")
+        local Section_MainTab_10 = MainTab:AddSection("Veilshard Mining", "rbxassetid://10723376114")
 
         _G.veilshardAxeUuid = _G.veilshardAxeUuid or ""
         _G.VeilshardMiningActive = false
@@ -10802,7 +10929,7 @@ if MainTab then
         end
 
         Section_MainTab_10:AddButton({
-            Title = "Manual Mine Veilshard",
+            Title = "Mine Veilshard",
             Description = "Teleport ke Lava Basin & mining semua crystal (Anti-Detect)",
             Callback = function()
                 _G.isVeilshardMining = true
@@ -11236,7 +11363,7 @@ if MainTab then
             })
 
             Section_MainTab_11:AddButton({
-                Title = "Force Scan & Loot Once",
+                Title = "Loot Treasure",
                 Description = "Teleport langsung 1x ke peti Sunken Wreckage, tunggu 4 detik, lalu kembali",
                 Callback = function()
                     task.spawn(function()
@@ -11264,7 +11391,7 @@ if MainTab then
             })
 
             Section_MainTab_11:AddToggle("Toggle_AutoHopServerTreasureHunt", {
-                Title = "Auto Hop Server for Treasure Hunt",
+                Title = "Auto Hop Treasure",
                 Description = "Hop server terus sampai ketemu event Treasure Hunt (Sunken Wreckage)",
                 Default = false,
                 Callback = function(val)
@@ -11279,7 +11406,7 @@ if MainTab then
             })
 
             Section_MainTab_11:AddButton({
-                Title = "Hop Server for Treasure Hunt",
+                Title = "Server Hop",
                 Description = "Hop ke server lain & cek apakah ada Treasure Hunt",
                 Callback = function()
                     NotifyInfo("Treasure Hop", "Hopping server...")
@@ -11378,7 +11505,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_13 = MainTab:AddSection("Auto Mix 3 Totem [BETA]", "rbxassetid://10723376114")
+        local Section_MainTab_13 = MainTab:AddSection("Auto Mix 3 Totem", "rbxassetid://10723376114")
 
         local _mixTotemBaseplates = {}
         local MIN_MIX_TOTEM_RADIUS = 78
@@ -11479,7 +11606,7 @@ if MainTab then
         end
 
         Section_MainTab_13:AddToggle("Toggle_AutoMix3TotemBETA", {
-            Title = "Auto Mix 3 Totem [BETA]",
+            Title = "Auto Mix 3 Totem",
             Description = "Fast Teleport -> Pasang 3 totem minimal jarak -> Kembali ke posisi awal",
             Default = false,
             Callback = function(v)
@@ -11596,12 +11723,12 @@ if FlyTab then
         local locationNames = {}; for name in pairs(LOCATIONS) do table.insert(locationNames, name) end; table.sort(locationNames)
         local selectedLocation = locationNames[1]
         local locationValues = locationNames
-        Section_FlyTab_1:AddDropdown("Dropdown_PilihLokasi", { Title = "Pilih Lokasi", Values = locationValues, Default = locationValues[1],  Callback = function(val) selectedLocation = val end, Multi = false })
-        Section_FlyTab_1:AddButton({ Title = "Teleport to Location", Callback = function()
+        Section_FlyTab_1:AddDropdown("Dropdown_PilihLokasi", { Title = "Select Location", Values = locationValues, Default = locationValues[1],  Callback = function(val) selectedLocation = val end, Multi = false })
+        Section_FlyTab_1:AddButton({ Title = "Teleport", Callback = function()
             if selectedLocation and LOCATIONS[selectedLocation] then teleportTo(selectedLocation); NotifySuccess("Teleport", "Teleported to " .. selectedLocation .. "!")
             else NotifyError("Teleport", "Lokasi tidak ditemukan!") end
         end })
-        local Section_FlyTab_2 = FlyTab:AddSection("Teleport to Player", "rbxassetid://10734886004")
+        local Section_FlyTab_2 = FlyTab:AddSection("Player Teleport", "rbxassetid://10734886004")
         local selectedPlayerTP = nil
         local playerDropdownRef = nil
         local currentMap = {}
@@ -11645,7 +11772,7 @@ if FlyTab then
         end
 
         playerDropdownRef = Section_FlyTab_2:AddDropdown("Dropdown_PilihPlayer", {
-            Title = "Pilih Player",
+            Title = "Select Player",
             Values = currentList,
             Default = currentList[1],
             Callback = function(val)
@@ -11711,7 +11838,7 @@ if FlyTab then
         })
 
         Section_FlyTab_2:AddButton({
-            Title = "Refresh Player List",
+            Title = "Refresh Players",
             Description = "Update daftar player di dalam server",
             Callback = function()
                 refreshPlayerDropdown()
@@ -11792,7 +11919,7 @@ if FlyTab then
 
         local npcDropdownValues = {"-- Refresh dulu --"}
         npcTeleportData.NPCDropdownRef = Section_FlyTab_4:AddDropdown("Dropdown_PilihNPC", {
-            Title = "Pilih NPC",
+            Title = "Select NPC",
             Description = "Klik Refresh untuk scan NPC",
             Values = npcDropdownValues,
             Default = npcDropdownValues[1],
@@ -11812,7 +11939,7 @@ if FlyTab then
         })
 
         Section_FlyTab_4:AddButton({
-            Title = "Refresh NPC List",
+            Title = "Refresh NPCs",
             Description = "Scan NPC dari ReplicatedStorage.NPC",
             Callback = function()
                 local npcs = ScanNPCs()
@@ -11844,7 +11971,7 @@ if FlyTab then
         })
 
         Section_FlyTab_4:AddButton({
-            Title = "Teleport to NPC",
+            Title = "Teleport NPC",
             Description = "Teleport ke NPC yang dipilih",
             Callback = function()
                 if not npcTeleportData.SelectedNPC then
@@ -11862,13 +11989,13 @@ end
 
 if ShopTab then
     pcall(function()
-        local Section_ShopTab_1 = ShopTab:AddSection("Buy Weather Event", "rbxassetid://10734952273")
+        local Section_ShopTab_1 = ShopTab:AddSection("Weather Shop", "rbxassetid://10734952273")
         local weatherMap = {["Windy (10k)"]="Wind",["Foggy (20k)"]="Fog",["Snow (15k)"]="Snow",["Stormy (35k)"]="Storm",["Radiant (50k)"]="Radiant",["Shark Hunt (300k)"]="Shark Hunt",["Treasure Hunt (750k)"]="Treasure Hunt"}
         local weatherNames = {}; for name in pairs(weatherMap) do table.insert(weatherNames, name) end; table.sort(weatherNames)
         local selectedWeathers = {}
         local weatherValues = weatherNames
-        Section_ShopTab_1:AddDropdown("MultiDropdown_PilihWeather", { Title = "Pilih Weather", Values = weatherValues, Default = {},  Callback = function(val) selectedWeathers = {}; for k, v in pairs(val or {}) do if v then table.insert(selectedWeathers, typeof(k) == "string" and k or tostring(k)) end end end, Multi = true })
-        Section_ShopTab_1:AddButton({ Title = "Buy Selected Weather", Callback = function()
+        Section_ShopTab_1:AddDropdown("MultiDropdown_PilihWeather", { Title = "Select Weather", Values = weatherValues, Default = {},  Callback = function(val) selectedWeathers = {}; for k, v in pairs(val or {}) do if v then table.insert(selectedWeathers, typeof(k) == "string" and k or tostring(k)) end end end, Multi = true })
+        Section_ShopTab_1:AddButton({ Title = "Buy Weather", Callback = function()
             if #selectedWeathers == 0 then NotifyError("Weather", "Pilih weather dulu!"); return end
             if not Events.BuyWeather then Events.BuyWeather = GetServerRemote("RF/PurchaseWeatherEvent") end
             if not Events.BuyWeather then NotifyError("Weather", "Remote tidak ditemukan!"); return end
@@ -11876,7 +12003,7 @@ if ShopTab then
         end })
 
         Section_ShopTab_1:AddButton({
-            Title = "Auto Buy 3 Weather",
+            Title = "Buy 3 Weathers",
             Description = "Langsung beli Foggy, Wind, dan Storm sekaligus",
             Callback = function()
                 if not Events.BuyWeather then Events.BuyWeather = GetServerRemote("RF/PurchaseWeatherEvent") end
@@ -11912,14 +12039,14 @@ if ShopTab then
             end
         })
 
-        local Section_ShopTab_2 = ShopTab:AddSection("Buy Fishing Rod", "rbxassetid://10734952273")
+        local Section_ShopTab_2 = ShopTab:AddSection("Rod Shop", "rbxassetid://10734952273")
         local rods = {["Luck Rod"]=79,["Carbon Rod"]=76,["Grass Rod"]=85,["Demascus Rod"]=77,["Ice Rod"]=78,["Lucky Rod"]=4,["Midnight Rod"]=80,["Steampunk Rod"]=6,["Chrome Rod"]=7,["Astral Rod"]=5,["Ares Rod"]=126,["Angler Rod"]=168,["Bamboo Rod"]=258}
         local rodNames = {"Luck Rod (350 Coins)","Carbon Rod (900 Coins)","Grass Rod (1.5k)","Demascus Rod (3k)","Ice Rod (5k)","Lucky Rod (15k)","Midnight Rod (50k)","Steampunk Rod (215k)","Chrome Rod (437k)","Astral Rod (1M)","Ares Rod (3M)","Angler Rod (8M)","Bamboo Rod (12M)"}
         local rodKeyMap = {["Luck Rod (350 Coins)"]="Luck Rod",["Carbon Rod (900 Coins)"]="Carbon Rod",["Grass Rod (1.5k)"]="Grass Rod",["Demascus Rod (3k)"]="Demascus Rod",["Ice Rod (5k)"]="Ice Rod",["Lucky Rod (15k)"]="Lucky Rod",["Midnight Rod (50k)"]="Midnight Rod",["Steampunk Rod (215k)"]="Steampunk Rod",["Chrome Rod (437k)"]="Chrome Rod",["Astral Rod (1M)"]="Astral Rod",["Ares Rod (3M)"]="Ares Rod",["Angler Rod (8M)"]="Angler Rod",["Bamboo Rod (12M)"]="Bamboo Rod"}
         local selectedRodName = rodNames[1]
         local rodNameValues = rodNames
         Section_ShopTab_2:AddDropdown("Dropdown_SelectRod", { Title = "Select Rod", Values = rodNameValues, Default = rodNameValues[1],  Callback = function(val) selectedRodName = val end, Multi = false })
-        Section_ShopTab_2:AddButton({ Title = "Buy Selected Rod", Callback = function()
+        Section_ShopTab_2:AddButton({ Title = "Buy Rod", Callback = function()
             local key = rodKeyMap[selectedRodName]
             if key and rods[key] then
                 local r = GetServerRemote("RF/PurchaseFishingRod")
@@ -11927,27 +12054,27 @@ if ShopTab then
                 pcall(function() r:InvokeServer(rods[key]) end); NotifySuccess("Buy Rod", "Purchased: " .. selectedRodName)
             end
         end })
-        local Section_ShopTab_3 = ShopTab:AddSection("Buy Bait", "rbxassetid://10734952273")
+        local Section_ShopTab_3 = ShopTab:AddSection("Bait Shop", "rbxassetid://10734952273")
         local baits = {["TopWater Bait"]=10,["Lucky Bait"]=2,["Midnight Bait"]=3,["Chroma Bait"]=6,["Dark Matter Bait"]=8,["Corrupt Bait"]=15,["Aether Bait"]=16,["Floral Bait"]=20}
         local baitNames = {"TopWater Bait","Lucky Bait","Midnight Bait","Chroma Bait","Dark Matter Bait","Corrupt Bait","Aether Bait","Floral Bait"}
         local selectedBaitName = baitNames[1]
         local baitNameValues = baitNames
         Section_ShopTab_3:AddDropdown("Dropdown_SelectBait", { Title = "Select Bait", Values = baitNameValues, Default = baitNameValues[1],  Callback = function(val) selectedBaitName = val end, Multi = false })
-        Section_ShopTab_3:AddButton({ Title = "Buy Selected Bait", Callback = function()
+        Section_ShopTab_3:AddButton({ Title = "Buy Bait", Callback = function()
             if baits[selectedBaitName] then
                 local r = GetServerRemote("RF/PurchaseBait")
                 if not r then NotifyError("Buy Bait", "Remote tidak ditemukan!"); return end
                 pcall(function() r:InvokeServer(baits[selectedBaitName]) end); NotifySuccess("Buy Bait", "Purchased: " .. selectedBaitName)
             end
         end })
-        local Section_ShopTab_4 = ShopTab:AddSection("Buy Boat", "rbxassetid://10734952273")
+        local Section_ShopTab_4 = ShopTab:AddSection("Boat Shop", "rbxassetid://10734952273")
         local boats = {["Small Boat"]=1,["Kayak"]=2,["Jetski"]=3,["Highfield Boat"]=4,["Speed Boat"]=5,["Fish Boat"]=6,["Mini Yach"]=14}
         local boatNames = {"Small Boat (100 Coins)","Kayak (1.1k)","Jetski (7.5k)","Highfield Boat (25k)","Speed Boat (70k)","Fish Boat (180k)","Mini Yach (1.2M)"}
         local boatKeyMap = {["Small Boat (100 Coins)"]="Small Boat",["Kayak (1.1k)"]="Kayak",["Jetski (7.5k)"]="Jetski",["Highfield Boat (25k)"]="Highfield Boat",["Speed Boat (70k)"]="Speed Boat",["Fish Boat (180k)"]="Fish Boat",["Mini Yach (1.2M)"]="Mini Yach"}
         local selectedBoatName = boatNames[1]
         local boatNameValues = boatNames
         Section_ShopTab_4:AddDropdown("Dropdown_SelectBoat", { Title = "Select Boat", Values = boatNameValues, Default = boatNameValues[1],  Callback = function(val) selectedBoatName = val end, Multi = false })
-        Section_ShopTab_4:AddButton({ Title = "Buy Selected Boat", Callback = function()
+        Section_ShopTab_4:AddButton({ Title = "Buy Boat", Callback = function()
             local key = boatKeyMap[selectedBoatName]
             if key and boats[key] then
                 local r = GetServerRemote("RF/PurchaseBoat")
@@ -11976,7 +12103,7 @@ if ShopTab then
             end
         })
 
-        local Section_ShopTab_BM = ShopTab:AddSection("Buy Black Market", "rbxassetid://10734952273")
+        local Section_ShopTab_BM = ShopTab:AddSection("Black Market", "rbxassetid://10734952273")
 
         local BM = {
             Items = {},
@@ -12219,7 +12346,7 @@ if ShopTab then
         })
 
         Section_ShopTab_BM:AddButton({
-            Title = "Refresh Black Market Items",
+            Title = "Refresh Items",
             Description = "Scan ReplicatedStorage.Items['Black Market']",
             Callback = function()
                 RefreshBM()
@@ -12228,7 +12355,7 @@ if ShopTab then
 
         local bmDefaultOpts = {"Refresh Required"}
         BM.DropdownRef = Section_ShopTab_BM:AddDropdown("Dropdown_SelectBlackMarketItem", {
-            Title = "Select Black Market Item",
+            Title = "Select Item",
             Description = "Klik Refresh dulu agar muncul list item",
             Values = bmDefaultOpts,
             Default = bmDefaultOpts[1],
@@ -12252,7 +12379,7 @@ if ShopTab then
         })
 
         Section_ShopTab_BM:AddButton({
-            Title = "Buy Selected Item (One)",
+            Title = "Buy Item",
             Description = "Beli 1x item yang dipilih",
             Callback = function()
                 BuyBMItem(BM.SelectedItem, 1)
@@ -12280,7 +12407,7 @@ if ShopTab then
         })
 
         Section_ShopTab_BM:AddToggle("Toggle_AutoBuySelectedItem", {
-            Title = "Auto Buy Selected Item",
+            Title = "Auto Buy Item",
             Description = "Loop beli item terus-menerus",
             Default = false,
             Callback = function(val)
@@ -12313,7 +12440,7 @@ if MiscTab then
         local Section_MiscTab_1 = MiscTab:AddSection("Visual & Performance", "rbxassetid://10734963400")
 
         Section_MiscTab_1:AddToggle("Toggle_DisableQuantumPanel", {
-            Title = "Quantum Panel (Ping, Notif & FPS)",
+            Title = "Quantum Panel",
             Description = "Tampilkan panel monitoring Ping, Notif & FPS Quantum",
             Default = false,
             Callback = function(val)
@@ -12403,7 +12530,7 @@ if MiscTab then
         })
 
         Section_MiscTab_1:AddToggle("Toggle_UltraBrutalFPSBooster", {
-            Title = "Ultra/Brutal FPS Booster", Default = false,
+            Title = "FPS Booster", Default = false,
             Callback = function(val)
                 if not _uiReady then return end
                 _G.UltraFPSActive = val
@@ -12643,7 +12770,7 @@ do
     end
 
     Section_MiscTab_1:AddToggle("Toggle_PotatoMode", {
-        Title = "Reduce Map (Potato Mode)",
+        Title = "Potato Mode",
         Description = "Hapus efek, turunkan kualitas, matikan shadow untuk FPS maksimal",
         Default = false,
         Callback = function(on)
@@ -12709,7 +12836,7 @@ do
 end
 
         Section_MiscTab_1:AddToggle("Toggle_CleanScreenToggle", {
-            Title = "Clean Screen (Toggle)", Default = false,
+            Title = "Clean Screen", Default = false,
             Callback = function(val)
                 if not _uiReady then return end
                 if val then
@@ -13024,7 +13151,7 @@ end
             end
         })
 
-        local Section_DisableNotif = MiscTab:AddSection("Disable All Notifications", "rbxassetid://10734963400")
+        local Section_DisableNotif = MiscTab:AddSection("Notifications", "rbxassetid://10734963400")
         Section_DisableNotif:AddDropdown("Dropdown_NotifPosition", {
             Title = "Notification Position",
             Description = "Pilih posisi tampilan notifikasi",
@@ -13554,7 +13681,7 @@ if QuestTab then
         })
 
         Section_QuestTab_1:AddToggle("Toggle_AutoGhostfinQuestBETA", {
-            Title = "Auto Ghostfin Quest [BETA]",
+            Title = "Auto Ghostfin",
             Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
             Default = false,
             Callback = function(val)
@@ -13580,13 +13707,13 @@ if QuestTab then
         })
 
         Section_QuestTab_1:AddButton({
-            Title = "TP to Sisyphus Statue",
+            Title = "TP Sisyphus",
             Callback = function()
                 pcall(function() teleportTo("Sisyphus Statue"); NotifySuccess("Quest", "Teleported!") end)
             end
         })
         Section_QuestTab_1:AddButton({
-            Title = "TP to Treasure Room",
+            Title = "TP Treasure Room",
             Callback = function()
                 pcall(function() teleportTo("Treasure Room"); NotifySuccess("Quest", "Teleported!") end)
             end
@@ -13616,7 +13743,7 @@ if QuestTab then
         })
 
         Section_QuestTab_2:AddToggle("Toggle_AutoElementQuestBETA", {
-            Title = "Auto Element Quest [BETA]",
+            Title = "Auto Element",
             Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
             Default = false,
             Callback = function(val)
@@ -13641,19 +13768,19 @@ if QuestTab then
         })
 
         Section_QuestTab_2:AddButton({
-            Title = "TP to Ancient Jungle",
+            Title = "TP Ancient Jungle",
             Callback = function()
                 pcall(function() teleportTo("Ancient Jungle"); NotifySuccess("Element", "Teleported!") end)
             end
         })
         Section_QuestTab_2:AddButton({
-            Title = "TP to Sacred Temple",
+            Title = "TP Sacred Temple",
             Callback = function()
                 pcall(function() teleportTo("Sacred Temple"); NotifySuccess("Element", "Teleported!") end)
             end
         })
         Section_QuestTab_2:AddButton({
-            Title = "TP to Underground Cellar",
+            Title = "TP Cellar",
             Callback = function()
                 pcall(function()
                     local hrp = getHRP()
@@ -13663,7 +13790,7 @@ if QuestTab then
             end
         })
         Section_QuestTab_2:AddButton({
-            Title = "TP to Temple Guardian (Sacred Temple Top)",
+            Title = "TP Temple Top",
             Description = "For making Transcended Stones",
             Callback = function()
                 pcall(function()
@@ -14067,7 +14194,7 @@ if QuestTab then
                 })
 
                 Section_VisualTab_ESP:AddToggle("Toggle_ESPTreasureItem", {
-                    Title = "ESP Treasure & Item",
+                    Title = "ESP Treasure",
                     Description = "Menampilkan lokasi Treasure & Pirate Chest",
                     Default = true,
                     Callback = function(val)
@@ -14085,7 +14212,7 @@ if QuestTab then
                 })
 
                 Section_VisualTab_ESP:AddToggle("Toggle_ESPCrystalVeilshard", {
-                    Title = "ESP Crystal Veilshard",
+                    Title = "ESP Veilshard",
                     Description = "Menampilkan lokasi Veilshard Crystal",
                     Default = true,
                     Callback = function(val)
@@ -14241,7 +14368,7 @@ if QuestTab then
                 local resOptions = {"240p (Potato)", "360p (Low)", "480p (SD)", "720p HD", "1080p Full HD", "1440p 2K HD", "2160p 4K HD"}
 
                 Section_VisualTab_ColorRes:AddDropdown("Dropdown_PilihColorResolution", {
-                    Title = "Pilih Color Resolution",
+                    Title = "Color Resolution",
                     Description = "Sesuaikan resolusi & warna visual hingga 4K HD",
                     Values = resOptions,
                     Default = resOptions[5],
