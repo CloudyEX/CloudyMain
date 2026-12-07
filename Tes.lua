@@ -9,19 +9,19 @@ local isSupported = supportedMaps[tostring(game.PlaceId)] ~= nil
 
 local Window = Fluent:CreateWindow({
     Title = "Quantum | ID",
-    TitleIcon = "rbxassetid://139950445307554",
+    TitleIcon = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420",
     SubTitle = "versi 1.0.4.0 Fish it",
     MinWindowSize = Vector2.new(440, 250),
     Size = UDim2.fromOffset(525, 290),
     Acrylic = false,
     Theme = "Quantum",
     MinimizeKey = Enum.KeyCode.LeftControl,
-    MinimizeIcon = "rbxassetid://139950445307554"
+    MinimizeIcon = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
 })
 
 pcall(function()
     if Window.SetMinimizeIcon then
-        Window:SetMinimizeIcon("rbxassetid://139950445307554")
+        Window:SetMinimizeIcon("rbxthumb://type=Asset&id=126397329085771&w=420&h=420")
     end
 end)
 
@@ -83,18 +83,22 @@ _G.S.LocalPlayer = LocalPlayer
 _G.S.isMobile = UserInputService.TouchEnabled
 
 local _scriptInitialized = false
+local _uiReady = false
 local function NotifySuccess(title, text)
     if not _scriptInitialized then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[OK] "   .. title, Content = text, Duration = 3, Icon = "rbxassetid://10709790387" }) end end)
 end
+
 local function NotifyWarning(title, text)
     if not _scriptInitialized then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[WARN] " .. title, Content = text, Duration = 3, Icon = "rbxassetid://10709753149" }) end end)
 end
+
 local function NotifyError(title, text)
     if not _scriptInitialized then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[ERR] "  .. title, Content = text, Duration = 3, Icon = "rbxassetid://10747383819" }) end end)
 end
+
 local function NotifyInfo(title, text)
     if not _scriptInitialized then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[INFO] " .. title, Content = text, Duration = 3, Icon = "rbxassetid://10723415903" }) end end)
@@ -151,6 +155,7 @@ function PingMonitor:GetPing()
     end
     return 50
 end
+
 function PingMonitor:Update()
     local now = tick()
     if now - self.LastSample < 0.5 then return end
@@ -168,6 +173,7 @@ function PingMonitor:Update()
     self.AveragePing = math.floor(total / #self.History)
     self.Jitter = maxP - minP
 end
+
 function PingMonitor:IsStable() return self.Jitter < 30 and self.AveragePing < 150 end
 
 local Replion, PlayerData, ItemUtility, TierUtility
@@ -369,6 +375,7 @@ end
 local function GetCastingWait(castDelay)
     return math.max(castDelay or 0.2, 0.001)
 end
+
 local function GetNewestFishFromInventory()
     local newest = nil
     pcall(function()
@@ -421,56 +428,63 @@ pcall(function()
     TextNotificationController = require(ReplicatedStorage.Controllers.TextNotificationController)
 end)
 
-pcall(function()
-    local AnimationController = require(ReplicatedStorage.Controllers.AnimationController)
-    if not AnimationController or not AnimationController.PlayAnimation then return end
-    local oldPlay = AnimationController.PlayAnimation
-    AnimationController.PlayAnimation = function(self, animName, ...)
-        local track, info = oldPlay(self, animName, ...)
-        local speedUp = _G.QHBetaAnimSpeed or Config.InstantFishing.Active or Config.InstantV2.Active or Config.amblatant
-        if speedUp and animName == "FishCaught" and track then
-            pcall(function() track:AdjustSpeed(7) end)
+local _animSpeedHooked = false
+local function EnsureAnimSpeedHook()
+    if _animSpeedHooked then return end
+    _animSpeedHooked = true
+    pcall(function()
+        local AnimationController = require(ReplicatedStorage.Controllers.AnimationController)
+        if not AnimationController or not AnimationController.PlayAnimation then return end
+        local oldPlay = AnimationController.PlayAnimation
+        AnimationController.PlayAnimation = function(self, animName, ...)
+            local track, info = oldPlay(self, animName, ...)
+            local speedUp = _G.QHBetaAnimSpeed or Config.InstantFishing.Active or Config.InstantV2.Active or Config.amblatant
+            if speedUp and animName == "FishCaught" and track then
+                pcall(function() track:AdjustSpeed(7) end)
+            end
+            return track, info
         end
-        return track, info
-    end
-end)
-
-local FishCaughtRemote = Events.fish_caught or GetServerRemote("RE/FishCaught")
-
-if _G.FishCaughtConn then
-    pcall(function() _G.FishCaughtConn:Disconnect() end)
-    _G.FishCaughtConn = nil
+    end)
 end
 
-if FishCaughtRemote and FishCaughtRemote:IsA("RemoteEvent") then
-    _G.FishCaughtConn = FishCaughtRemote.OnClientEvent:Connect(function(fishId, _, _, fishData)
-        task.spawn(function()
-            task.wait(0.1)
+local function DisconnectFishCaughtNotifHook()
+    if _G.FishCaughtConn then
+        pcall(function() _G.FishCaughtConn:Disconnect() end)
+        _G.FishCaughtConn = nil
+    end
+end
 
-            local quantity = 1
-            if type(fishData) == "table" and fishData.Quantity then
-                quantity = fishData.Quantity
-            end
+local function EnsureFishCaughtNotifHook()
+    if _G.FishCaughtConn then return end
+    local FishCaughtRemote = Events.fish_caught or GetServerRemote("RE/FishCaught")
+    if FishCaughtRemote and FishCaughtRemote:IsA("RemoteEvent") then
+        _G.FishCaughtConn = FishCaughtRemote.OnClientEvent:Connect(function(fishId, _, _, fishData)
+            task.spawn(function()
+                task.wait(0.1)
 
-            local notifTable = {
-                Type = "Item",
-                ItemType = "Fish",
-                ItemId = fishId,
-                Quantity = quantity,
-            }
-
-            pcall(function()
-                if TextNotificationController and TextNotificationController.DeliverNotification then
-                    TextNotificationController:DeliverNotification(notifTable)
+                local quantity = 1
+                if type(fishData) == "table" and fishData.Quantity then
+                    quantity = fishData.Quantity
                 end
+
+                local notifTable = {
+                    Type = "Item",
+                    ItemType = "Fish",
+                    ItemId = fishId,
+                    Quantity = quantity,
+                }
+
+                pcall(function()
+                    if TextNotificationController and TextNotificationController.DeliverNotification then
+                        TextNotificationController:DeliverNotification(notifTable)
+                    end
+                end)
             end)
         end)
-    end)
-else
-    warn("[QH] Remote RE/FishCaught tidak ditemukan untuk hook notifikasi!")
+    end
 end
 
-
+DisconnectFishCaughtNotifHook()
 
 _G.QHInstances = _G.QHInstances or {}
 _G.QHInstances[_instanceId] = _G.QHInstances[_instanceId] or {
@@ -506,6 +520,7 @@ do
     local inputBeganConn = nil
     local inputEndedConn = nil
     local inputChangedConn = nil
+    local charAddedConn = nil
 
     _G.FreeCamSpeed = _G.FreeCamSpeed or 5
     _G.FreeCamSensitivity = _G.FreeCamSensitivity or 5
@@ -691,6 +706,13 @@ do
         inputEndedConn = UserInputService.InputEnded:Connect(onInputEnded)
         inputChangedConn = UserInputService.InputChanged:Connect(onInputChanged)
         renderConn = RunService.RenderStepped:Connect(StepFreecam)
+        if not charAddedConn then
+            charAddedConn = LocalPlayer.CharacterAdded:Connect(function()
+                if isActive then
+                    FreeCam.Disable()
+                end
+            end)
+        end
 
         NotifySuccess("FreeCam", "FreeCam aktif!")
     end
@@ -703,6 +725,7 @@ do
         if inputBeganConn then inputBeganConn:Disconnect(); inputBeganConn = nil end
         if inputEndedConn then inputEndedConn:Disconnect(); inputEndedConn = nil end
         if inputChangedConn then inputChangedConn:Disconnect(); inputChangedConn = nil end
+        if charAddedConn then charAddedConn:Disconnect(); charAddedConn = nil end
 
         resetInput()
 
@@ -754,12 +777,6 @@ do
         UserInputService.MouseIconEnabled = true
         NotifyInfo("FreeCam", "FreeCam dinonaktifkan.")
     end
-
-    LocalPlayer.CharacterAdded:Connect(function()
-        if isActive then
-            FreeCam.Disable()
-        end
-    end)
 
     function FreeCam.Toggle()
         if isActive then FreeCam.Disable() else FreeCam.Enable() end
@@ -834,7 +851,6 @@ local function interactPirateChest(chest, savedCFrame)
     end
     task.wait(0.35)
 
-    -- Remote claim with RE/ClaimPirateChest
     local claimRemote = Events.pirate_chest or GetServerRemote("RE/ClaimPirateChest") or GetServerRemote("ClaimPirateChest") or GetServerRemote("RF/ClaimPirateChest")
     if claimRemote then
         pcall(function()
@@ -928,8 +944,6 @@ end
 local _lastEquipTime = 0
 local _lastBoundRodUUID = nil
 
--- Ambil rod yang SEDANG di-equip player dari replion EquippedItems
--- Return: rod object {UUID, Id, ...} atau nil
 local function getPlayerEquippedRodData()
     local result = nil
     pcall(function()
@@ -939,7 +953,7 @@ local function getPlayerEquippedRodData()
         if not ok1 or not equipped then return end
         local ok2, inv = pcall(function() return replion:GetExpect("Inventory") end)
         if not ok2 or not inv or not inv["Fishing Rods"] then return end
-        -- EquippedItems biasanya berupa array/dict of UUIDs
+
         for _, uuid in pairs(equipped) do
             for _, rod in ipairs(inv["Fishing Rods"]) do
                 if rod.UUID == uuid then
@@ -970,18 +984,15 @@ local function ensureRodEquipped(force)
     local RE_EquipItem = Events.equipItemRemote or Events.equip_item or GetServerRemote("RE/EquipItem") or (net and net:FindFirstChild("RE/EquipItem"))
     local RE_EquipTool = Events.equipToolRemote or Events.equip_tool_remote or Events.equip or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.equip) or GetServerRemote("RE/EquipToolFromHotbar") or (net and net:FindFirstChild("RE/EquipToolFromHotbar"))
 
-    -- 1. Cari rod yang SEDANG di-equip player (dari EquippedItems replion)
-    --    Ini prioritas utama: jangan ganti rod yang player sudah pilih!
     local targetRod = getPlayerEquippedRodData()
 
-    -- 2. Kalau tidak ada rod equipped di replion, baru fallback ke priority list
     if not targetRod then
         pcall(function()
             local replion = GetPlayerDataReplion()
             if not replion then return end
             local ok, inv = pcall(function() return replion:GetExpect("Inventory") end)
             if ok and inv and inv["Fishing Rods"] and #inv["Fishing Rods"] > 0 then
-                -- Fallback priority: hanya dipakai kalau player BENAR-BENAR tidak ada rod equipped
+
                 local priority = {257, 169, 126, 5, 7, 6, 80, 4, 78, 77, 85, 76, 79, 1}
                 for _, id in ipairs(priority) do
                     for _, r in ipairs(inv["Fishing Rods"]) do
@@ -994,7 +1005,6 @@ local function ensureRodEquipped(force)
         end)
     end
 
-    -- 3. Fire RE/EquipItem HANYA jika rod UUID berbeda atau dipaksa
     if targetRod and targetRod.UUID and RE_EquipItem then
         if _lastBoundRodUUID ~= targetRod.UUID or force then
             _lastBoundRodUUID = targetRod.UUID
@@ -1008,7 +1018,6 @@ local function ensureRodEquipped(force)
         end
     end
 
-    -- 4. Equip Hotbar slot 1 HANYA jika belum dipegang
     if not isHoldingFishingRod(char) then
         if RE_EquipTool then
             pcall(function()
@@ -1041,15 +1050,35 @@ local function equipRod()
     ensureRodEquipped(true)
 end
 
-pcall(function()
-    LocalPlayer.CharacterAdded:Connect(function(newChar)
-        task.wait(0.5)
-        local isAnyFishingActive = Config.AutoCatch or (Config.UB and Config.UB.Active) or (Config.QuantumV1 and Config.QuantumV1.Active) or (Config.Quantum1N and Config.Quantum1N.Active) or (Config.InstantFishing and Config.InstantFishing.Active) or (Config.InstantV2 and Config.InstantV2.Active) or (_G.Kaitun and _G.Kaitun.Active)
-        if isAnyFishingActive then
-            equipRod()
-        end
+local _fishingCharConn = nil
+local function IsAnyFishingModeActive()
+    return Config.AutoCatch
+        or (Config.UB and Config.UB.Active)
+        or (Config.QuantumV1 and Config.QuantumV1.Active)
+        or (Config.Quantum1N and Config.Quantum1N.Active)
+        or (Config.InstantFishing and Config.InstantFishing.Active)
+        or (Config.InstantV2 and Config.InstantV2.Active)
+        or (_G.Kaitun and _G.Kaitun.Active)
+end
+
+local function EnsureFishingCharHook()
+    if _fishingCharConn then return end
+    pcall(function()
+        _fishingCharConn = LocalPlayer.CharacterAdded:Connect(function()
+            task.wait(0.5)
+            if IsAnyFishingModeActive() then
+                equipRod()
+            end
+        end)
     end)
-end)
+end
+
+local function CleanupFishingCharHookIfIdle()
+    if not IsAnyFishingModeActive() and _fishingCharConn then
+        pcall(function() _fishingCharConn:Disconnect() end)
+        _fishingCharConn = nil
+    end
+end
 
 local function safeFire(func)
     task.spawn(function()
@@ -1082,6 +1111,7 @@ local function deepCopyArr(t)
     end
     return out
 end
+
 local function SafeUpdateParagraph(paragraphObj, newText)
     if not paragraphObj then return false end
     local success = pcall(function()
@@ -1128,13 +1158,15 @@ local function IsLocalPlayerCatch(arg1)
     return true
 end
 
+local _catchHookConns = {}
+local _catchTrackingActive = false
+
 local function HookRemote(humanName, storageKey)
     if _hookedRemotes[humanName] then return true end
     local remote = GetServerRemote(humanName)
     if remote then
-        _hookedRemotes[humanName] = true
         pcall(function()
-            remote.OnClientEvent:Connect(function(...)
+            local conn = remote.OnClientEvent:Connect(function(...)
                 _G.SavedData[storageKey] = {...}
                 local args = {...}
                 if storageKey == "FishCaught" then
@@ -1156,14 +1188,17 @@ local function HookRemote(humanName, storageKey)
                     if #_fishNotifHistory > _maxFishHistory then table.remove(_fishNotifHistory, 1) end
                 end
             end)
+            _hookedRemotes[humanName] = conn
+            table.insert(_catchHookConns, conn)
         end)
-        return true
+        return _hookedRemotes[humanName] ~= nil
     end
     return false
 end
 
-task.spawn(function()
-    task.wait(1)
+local function EnsureCatchTrackingHooks()
+    if _catchTrackingActive then return end
+    _catchTrackingActive = true
     pcall(function()
         if PlayerData then
             local invData
@@ -1180,9 +1215,17 @@ task.spawn(function()
         HookRemote("RE/FishCaught", "FishCaught")
         HookRemote("RE/CaughtFishVisual", "CaughtVisual")
     end)
-    task.wait(0.5)
-    pcall(SetupFishCaughtNotifListener)
-end)
+end
+
+local function CleanupCatchTrackingHooksIfIdle()
+    if IsAnyFishingModeActive() or Config.AutoSellState then return end
+    _catchTrackingActive = false
+    for _, conn in ipairs(_catchHookConns) do
+        pcall(function() conn:Disconnect() end)
+    end
+    table.clear(_catchHookConns)
+    table.clear(_hookedRemotes)
+end
 
 local function CalculateCPM()
     local now = tick()
@@ -1202,6 +1245,10 @@ local InstantBobberState = {
 local function patchInstantBaitOverrideToCastPosition(enabled)
     if not enabled then
         InstantBobberState.instantOverrideActive = false
+        InstantBobberState.instantOverrideSetupDone = false
+        if InstantBobberState.baitCastConn then pcall(function() InstantBobberState.baitCastConn:Disconnect() end); InstantBobberState.baitCastConn = nil end
+        if InstantBobberState.baitDestroyedConn then pcall(function() InstantBobberState.baitDestroyedConn:Disconnect() end); InstantBobberState.baitDestroyedConn = nil end
+        if InstantBobberState.renderConn then pcall(function() InstantBobberState.renderConn:Disconnect() end); InstantBobberState.renderConn = nil end
         if InstantBobberState.activeBaitsByUserId then table.clear(InstantBobberState.activeBaitsByUserId) end
         return
     end
@@ -1254,11 +1301,6 @@ local function patchInstantBaitOverrideToCastPosition(enabled)
 end
 
 local SkinAnimation = (function()
-    local player = game:GetService("Players").LocalPlayer
-    local char = player.Character or player.CharacterAdded:Wait()
-    local humanoid = char:WaitForChild("Humanoid", 5)
-    if not humanoid then return {SwitchSkin=function() return false end, Enable=function() return false end, Disable=function() return true end} end
-    local Animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
     local SkinDatabase = {
         ["Eclipse"]="rbxassetid://107940819382815", ["HolyTrident"]="rbxassetid://128167068291703",
         ["SoulScythe"]="rbxassetid://82259219343456", ["OceanicHarpoon"]="rbxassetid://76325124055693",
@@ -1267,9 +1309,40 @@ local SkinAnimation = (function()
         ["CorruptionEdge"]="rbxassetid://126613975718573", ["PrincessParasol"]="rbxassetid://99143072029495"
     }
     local CurrentSkin, AnimationPool, IsEnabled = nil, {}, false
+    local Animator = nil
+    local animPlayedConn = nil
+    local charAddedConn = nil
+
+    local function IsFishCaughtAnimation(track)
+        local name = string.lower(track.Name or "")
+        return name:find("fishcaught") or name:find("caught")
+    end
+
+    local function InstantReplace(originalTrack)
+        local nextTrack = AnimationPool[math.random(1, #AnimationPool)]
+        if nextTrack then pcall(function() originalTrack:Stop(0); nextTrack:Play(0, 1, 1) end) end
+    end
+
+    local function AttachToCharacter(char)
+        if animPlayedConn then pcall(function() animPlayedConn:Disconnect() end); animPlayedConn = nil end
+        if not char then return false end
+        local humanoid = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
+        if not humanoid then return false end
+        Animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
+        pcall(function()
+            animPlayedConn = humanoid.AnimationPlayed:Connect(function(track)
+                local animName = string.lower(track.Name or "")
+                if animName:find("fishcaught") or animName:find("caught") or animName:find("reel") then
+                    if IsEnabled and IsFishCaughtAnimation(track) then InstantReplace(track) end
+                end
+            end)
+        end)
+        return true
+    end
+
     local function LoadAnimationPool(skinId)
         local animId = SkinDatabase[skinId]
-        if not animId then return false end
+        if not animId or not Animator then return false end
         for _, track in ipairs(AnimationPool) do pcall(function() track:Destroy() end) end
         AnimationPool = {}
         local anim = Instance.new("Animation"); anim.AnimationId = animId
@@ -1279,28 +1352,40 @@ local SkinAnimation = (function()
         end
         return #AnimationPool > 0
     end
-    local function IsFishCaughtAnimation(track)
-        local name = string.lower(track.Name or "")
-        return name:find("fishcaught") or name:find("caught")
-    end
-    local function InstantReplace(originalTrack)
-        local nextTrack = AnimationPool[math.random(1, #AnimationPool)]
-        if nextTrack then pcall(function() originalTrack:Stop(0); nextTrack:Play(0, 1, 1) end) end
-    end
-
-    pcall(function()
-    humanoid.AnimationPlayed:Connect(function(track)
-        local animName = string.lower(track.Name or "")
-        if animName:find("fishcaught") or animName:find("caught") or animName:find("reel") then
-            if IsEnabled and IsFishCaughtAnimation(track) then InstantReplace(track) end
-        end   -- <-- this was missing
-    end)
-end)
 
     local API = {}
-    function API.SwitchSkin(id) CurrentSkin = id; return IsEnabled and LoadAnimationPool(id) or true end
-    function API.Enable() if not CurrentSkin then return false end; IsEnabled = LoadAnimationPool(CurrentSkin); return IsEnabled end
-    function API.Disable() IsEnabled = false; return true end
+    function API.SwitchSkin(id)
+        CurrentSkin = id
+        return IsEnabled and LoadAnimationPool(id) or true
+    end
+
+    function API.Enable()
+        if not CurrentSkin then return false end
+        local player = Players.LocalPlayer
+        local char = player.Character or player.CharacterAdded:Wait()
+        if not AttachToCharacter(char) then return false end
+        if not charAddedConn then
+            charAddedConn = player.CharacterAdded:Connect(function(newChar)
+                if IsEnabled then
+                    AttachToCharacter(newChar)
+                    LoadAnimationPool(CurrentSkin)
+                end
+            end)
+        end
+        IsEnabled = LoadAnimationPool(CurrentSkin)
+        return IsEnabled
+    end
+
+    function API.Disable()
+        IsEnabled = false
+        if animPlayedConn then pcall(function() animPlayedConn:Disconnect() end); animPlayedConn = nil end
+        if charAddedConn then pcall(function() charAddedConn:Disconnect() end); charAddedConn = nil end
+        for _, track in ipairs(AnimationPool) do pcall(function() track:Destroy() end) end
+        table.clear(AnimationPool)
+        Animator = nil
+        return true
+    end
+
     return API
 end)()
 
@@ -1503,12 +1588,12 @@ local function UB_init()
     return true
 end
 
-local NOTIF_DELAY_DURATION        = 8   -- Quantum Fishing (UB) & Quantum V1
-local NOTIF_DELAY_DURATION_V1     = 8   -- Quantum V1
-local NOTIF_DELAY_DURATION_YTTA   = 18  -- Ultra Blatant (Quantum Max)
-local NOTIF_DELAY_DURATION_INST   = 6   -- Instant Fishing normal
-local NOTIF_DELAY_DURATION_INSTV2 = 8   -- Super Instant (Instant V2)
-local NOTIF_DELAY_DURATION_1N     = 1   -- Quantum 1N (cepat)
+local NOTIF_DELAY_DURATION        = 8
+local NOTIF_DELAY_DURATION_V1     = 8
+local NOTIF_DELAY_DURATION_YTTA   = 18
+local NOTIF_DELAY_DURATION_INST   = 6
+local NOTIF_DELAY_DURATION_INSTV2 = 8
+local NOTIF_DELAY_DURATION_1N     = 1
 local _currentNotifDelayDuration  = 8
 local _notifDelayActive = false
 local _notifHooksApplied = false
@@ -1791,24 +1876,20 @@ local function legit_fishing_loop()
             ensureRodEquipped(false)
             local currentTime = tick()
 
-            -- 1. Cast / Charge Rod
             if charge and charge.Parent then
                 pcall(function() charge:InvokeServer({[1] = currentTime}) end)
             end
 
-            -- 2. Request Minigame Start
             local qualityParam = 1
             if reqMinigame and reqMinigame.Parent then
                 pcall(function() reqMinigame:InvokeServer(1, qualityParam, currentTime) end)
             end
 
-            -- 3. Delay penarikan ikan (Kecepatan Tarik sesuai Input Player)
             local pullDelay = math.clamp(tonumber(Config.CatchDelay) or 0.7, 0.01, 10)
             task.wait(pullDelay)
 
             if not Config.AutoCatch then return end
 
-            -- 4. Tarik ikan / Complete Catch
             local q = Config.CatchQuality or "Perfect"
             if completedRE and completedRE.Parent then
                 pcall(completedRE.FireServer, completedRE, q)
@@ -1816,18 +1897,23 @@ local function legit_fishing_loop()
                 pcall(completedRF.InvokeServer, completedRF, q)
             end
 
-            -- 5. Jeda wajar sebelum cast berikutnya agar tidak glitch/hidup-mati
             task.wait(0.35)
         end)
         if not ok then task.wait(0.1) end
     end
 end
 
+local function CleanupFishingSystemsIfIdle()
+    if not IsAnyFishingModeActive() then
+        DisconnectFishCaughtNotifHook()
+    end
+    CleanupFishingCharHookIfIdle()
+    CleanupCatchTrackingHooksIfIdle()
+end
+
 local function onToggleLegitFishing(val)
-    Config.AutoCatch = val
-    Config.autoFishing = val
     if val then
-        -- Pastikan mode mancing lain mati
+        if Config.AutoCatch then return end
         if Config.UB.Active then onToggleUB(false) end
         if Config.amblatant then onToggleYTTA(false) end
         if Config.QuantumV1.Active then onToggleQuantumV1(false) end
@@ -1835,10 +1921,15 @@ local function onToggleLegitFishing(val)
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
+        Config.AutoCatch = true
+        Config.autoFishing = true
+        EnsureCatchTrackingHooks()
+        EnsureFishingCharHook()
+        EnsureFishCaughtNotifHook()
+
         ensureRodEquipped(false)
         task.wait(0.1)
 
-        -- Matikan server-side auto fishing bawaan agar tidak bentrok dengan delay tarik custom kita
         pcall(function()
             local r = Events.UpdateAutoFishing or Events.update_auto_fishing or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.UpdateAutoFishing) or GetServerRemote("RF/UpdateAutoFishingState")
             if r then
@@ -1868,12 +1959,14 @@ local function onToggleLegitFishing(val)
         Tasks.legitFishingTask = task.spawn(legit_fishing_loop)
         NotifySuccess("Legit Fishing", "Legit Fishing Aktif! Kecepatan Tarik: " .. tostring(Config.CatchDelay or 0.7) .. "s")
     else
+        local wasActive = Config.AutoCatch or Tasks.legitFishingTask ~= nil
         Config.AutoCatch = false
         Config.autoFishing = false
         if Tasks.legitFishingTask then
             pcall(task.cancel, Tasks.legitFishingTask)
             Tasks.legitFishingTask = nil
         end
+        if not wasActive then return end
 
         pcall(function()
             local r = Events.UpdateAutoFishing or Events.update_auto_fishing or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.UpdateAutoFishing) or GetServerRemote("RF/UpdateAutoFishingState")
@@ -1890,6 +1983,7 @@ local function onToggleLegitFishing(val)
             local cancel = Events.cancel_fishing_input or (Config.UB and Config.UB.Remotes and Config.UB.Remotes.CancelFishingInputs) or GetServerRemote("RF/CancelFishingInputs")
             if cancel then CallRemote(cancel) end
         end)
+        CleanupFishingSystemsIfIdle()
         NotifyWarning("Legit Fishing", "Legit Fishing dimatikan.")
     end
 end
@@ -1959,6 +2053,32 @@ local function quantum_1n_loop()
     end
 end
 
+local _ubWatchdogThread = nil
+
+local function StartUBWatchdog()
+    if _ubWatchdogThread then return end
+    _ubWatchdogThread = task.spawn(function()
+        while Config.UB.Active or Config.QuantumV1.Active do
+            task.wait(5)
+            local anyActive = Config.UB.Active or Config.QuantumV1.Active
+            if anyActive and lastTimeFishCaught ~= nil and os.clock() - lastTimeFishCaught >= 20 and blatantFishCycleCount > 1 then
+                needCast = true; saveCount = 0; blatantFishCycleCount = 1; lastTimeFishCaught = os.clock()
+                safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
+                task.wait(0.3)
+                equipRod()
+            end
+        end
+        _ubWatchdogThread = nil
+    end)
+end
+
+local function StopUBWatchdogIfIdle()
+    if not Config.UB.Active and not Config.QuantumV1.Active and _ubWatchdogThread then
+        pcall(function() task.cancel(_ubWatchdogThread) end)
+        _ubWatchdogThread = nil
+    end
+end
+
 local function onToggleQuantum1N(value)
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
@@ -1972,6 +2092,9 @@ local function onToggleQuantum1N(value)
         enableNotifDelay()
         patchInstantBaitOverrideToCastPosition(false)
         _G.QHBetaAnimSpeed = false
+        EnsureCatchTrackingHooks()
+        EnsureFishingCharHook()
+        EnsureFishCaughtNotifHook()
         equipRod()
         task.wait(0.5)
         UB_init()
@@ -1984,14 +2107,16 @@ local function onToggleQuantum1N(value)
         Tasks.quantum1ntask = task.spawn(quantum_1n_loop)
         NotifySuccess("Quantum 1N", "Aktif!")
     else
+        local wasActive = Config.Quantum1N.Active or Tasks.quantum1ntask ~= nil
         Config.Quantum1N.Active = false
         _G.NotifQueue = {}
         _G.NotifActive = 0
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION
         disableNotifDelay()
-        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-        task.wait(0.3)
         if Tasks.quantum1ntask then pcall(function() task.cancel(Tasks.quantum1ntask) end); Tasks.quantum1ntask = nil end
+        if not wasActive then return end
+        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
+        CleanupFishingSystemsIfIdle()
         NotifyWarning("Quantum 1N", "Dimatikan.")
     end
 end
@@ -2000,10 +2125,15 @@ local function UB_start()
     if Config.UB.Active then return end
     Config.UB.Settings.HookDelay = Config.UB.Settings.HookDelay or 0.3
     _G.QHBetaAnimSpeed = true
+    EnsureAnimSpeedHook()
+    EnsureCatchTrackingHooks()
+    EnsureFishingCharHook()
+    EnsureFishCaughtNotifHook()
     UB_init(); Config.UB.Active = true; needCast = true
     _G.NotifQueue = {}; _G.NotifActive = 0; isCaught = false
     Config.UB.Stats.startTime = tick()
     Tasks.ubtask = task.spawn(ub_loop)
+    StartUBWatchdog()
     NotifySuccess("Quantum Fishing", "Aktif!")
 end
 
@@ -2012,10 +2142,10 @@ local function UB_stop()
     _G.QHBetaAnimSpeed = false
     Config.UB.Active = false; _G.NotifQueue = {}; _G.NotifActive = 0
 
-    pcall(function() SkinAnimation.DisconnectSpeedUp() end)
-    safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-    task.wait(0.3)
     if Tasks.ubtask then pcall(function() task.cancel(Tasks.ubtask) end); Tasks.ubtask = nil end
+    StopUBWatchdogIfIdle()
+    safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
+    CleanupFishingSystemsIfIdle()
     NotifyWarning("Quantum Fishing", "Dimatikan.")
 end
 
@@ -2037,7 +2167,6 @@ local function onToggleUB(value)
 end
 
 local function onToggleYTTA(value)
-    Config.amblatant = value
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
         if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
@@ -2045,6 +2174,11 @@ local function onToggleYTTA(value)
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
+        Config.amblatant = true
+        EnsureAnimSpeedHook()
+        EnsureCatchTrackingHooks()
+        EnsureFishingCharHook()
+        EnsureFishCaughtNotifHook()
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION_YTTA
         enableNotifDelay()
         patchInstantBaitOverrideToCastPosition(true); equipRod(); task.wait(0.3)
@@ -2053,14 +2187,18 @@ local function onToggleYTTA(value)
         _G.NotifQueue = {}; _G.NotifActive = 0; isCaught = false
         Config.UB.Stats.startTime = tick()
         Tasks.ubtask = task.spawn(ub_loop)
+        StartUBWatchdog()
         NotifySuccess("Quantum Max", "Aktif!")
     else
+        local wasActive = Config.amblatant or Config.UB.Active or Tasks.ubtask ~= nil
         Config.amblatant = false
         Config.UB.Active = false; _G.NotifQueue = {}; _G.NotifActive = 0
         patchInstantBaitOverrideToCastPosition(false); disableNotifDelay()
-        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-        task.wait(0.3)
         if Tasks.ubtask then pcall(function() task.cancel(Tasks.ubtask) end); Tasks.ubtask = nil end
+        StopUBWatchdogIfIdle()
+        if not wasActive then return end
+        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
+        CleanupFishingSystemsIfIdle()
         NotifyWarning("Quantum Max", "Dimatikan.")
     end
 end
@@ -2076,6 +2214,9 @@ local function onToggleQuantumV1(value)
 
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION_V1
         enableNotifDelay()
+        EnsureCatchTrackingHooks()
+        EnsureFishingCharHook()
+        EnsureFishCaughtNotifHook()
         equipRod()
         task.wait(0.5)
         UB_init()
@@ -2086,36 +2227,26 @@ local function onToggleQuantumV1(value)
         isCaught = false
         Config.UB.Stats.startTime = tick()
         Tasks.quantumv1task = task.spawn(quantum_v1_loop)
+        StartUBWatchdog()
         NotifySuccess("Quantum V1", "Aktif!")
     else
+        local wasActive = Config.QuantumV1.Active or Tasks.quantumv1task ~= nil
         Config.QuantumV1.Active = false
         _G.NotifQueue = {}
         _G.NotifActive = 0
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION
         disableNotifDelay()
-        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-        task.wait(0.3)
         if Tasks.quantumv1task then pcall(function() task.cancel(Tasks.quantumv1task) end); Tasks.quantumv1task = nil end
+        StopUBWatchdogIfIdle()
+        if not wasActive then return end
+        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
+        CleanupFishingSystemsIfIdle()
         NotifyWarning("Quantum V1", "Dimatikan.")
     end
 end
 
-UB_init()
-
-task.spawn(function()
-    while true do
-        task.wait(5)
-        local anyActive = Config.UB.Active or Config.QuantumV1.Active
-        if anyActive and lastTimeFishCaught ~= nil and os.clock() - lastTimeFishCaught >= 20 and blatantFishCycleCount > 1 then
-            needCast = true; saveCount = 0; blatantFishCycleCount = 1; lastTimeFishCaught = os.clock()
-            safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-            task.wait(0.3)
-            equipRod()
-        end
-    end
-end)
-
 local function RunAutoSellLoop()
+    EnsureCatchTrackingHooks()
     if Tasks.AutoSellThread then pcall(function() task.cancel(Tasks.AutoSellThread) end); Tasks.AutoSellThread = nil end
     Tasks.AutoSellThread = task.spawn(function()
         while Config.AutoSellState do
@@ -2257,7 +2388,7 @@ local enchantIdMap = {
 _G.SelectedStoneType = _G.SelectedStoneType or "Enchant Stones"
 _G.TargetEnchantBasic = _G.TargetEnchantBasic or "Big Hunter 1"
 _G.TargetEnchantEvolved = _G.TargetEnchantEvolved or "Prismatic 1"
-_G.AutoEnchant = _G.AutoEnchant or false
+_G.AutoEnchant = false
 
 local function findEnchantStones()
     local stones = {}
@@ -2541,7 +2672,7 @@ local function CreateQuantumPanel()
     logo.Name = "Logo"
     logo.Size = UDim2.new(0, 16, 0, 16)
     logo.BackgroundTransparency = 1
-    logo.Image = "rbxassetid://139950445307554"
+    logo.Image = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
     logo.ScaleType = Enum.ScaleType.Fit
     logo.Parent = topHeader
 
@@ -2618,7 +2749,7 @@ local function CreateQuantumPanel()
         end
     end)
 
-    UserInputService.InputChanged:Connect(function(input)
+    local dragInputChangedConn = UserInputService.InputChanged:Connect(function(input)
         pcall(function()
             if dragging and startPos and dragStart and
                (input.UserInputType == Enum.UserInputType.MouseMovement or
@@ -2715,12 +2846,13 @@ local function CreateQuantumPanel()
 
     gui.Destroying:Connect(function()
         pcall(function() fpsConn:Disconnect() end)
+        pcall(function() dragInputChangedConn:Disconnect() end)
         pcall(function() task.cancel(updateThread) end)
     end)
 
     return gui
 end
-local statsPanelGui = CreateQuantumPanel()
+local statsPanelGui = nil
 
 _G.AntiAFKEnabled = false
 
@@ -2743,7 +2875,7 @@ local enchantIdMap = {
 _G.SelectedStoneType     = _G.SelectedStoneType or "Enchant Stones"
 _G.TargetEnchantBasic    = _G.TargetEnchantBasic or "Big Hunter 1"
 _G.TargetEnchantEvolved  = _G.TargetEnchantEvolved or "Prismatic 1"
-_G.AutoEnchant           = _G.AutoEnchant or false
+_G.AutoEnchant           = false
 
 local basicEnchantNames = {
     "Big Hunter 1", "Cursed 1", "Empowered 1", "Glistening 1",
@@ -3135,6 +3267,7 @@ local function StopAllAnimations(char)
     local anim = hum:FindFirstChildOfClass("Animator")
     if anim then for _, track in ipairs(anim:GetPlayingAnimationTracks()) do pcall(function() track:Stop(0) end) end end
 end
+
 local function SetupNoAnimation(char)
     if not _G.NoAnimationEnabled then return end
     local hum = char:WaitForChild("Humanoid", 5); if not hum then return end
@@ -3183,6 +3316,7 @@ if InfoTab then
                 pcall(function() if typeof(setclipboard) == "function" then setclipboard("https://discord.gg/CZVDHgHR"); NotifySuccess("Discord", "Link dicopy!") end end)
             end
         })
+
         local Section_InfoTab_2 = InfoTab:AddSection("Map Info", "rbxassetid://10723415903")
         Section_InfoTab_2:AddParagraph({ Title = "Map: " .. (isSupported and supportedMaps["121864768012064"] or mapName) , Content = "" })
         Section_InfoTab_2:AddParagraph({ Title = "Toggle RightShift untuk Show/Hide UI" , Content = "" })
@@ -3202,7 +3336,6 @@ function ServerHop(reason, forcePublic)
 
     local isPrivateServer = game.PrivateServerId ~= "" and game.PrivateServerOwnerId ~= 0
 
-    -- Notifikasi (gunakan NotifyInfo, NotifyWarning, dll. yang sudah ada)
     pcall(function()
         Fluent:Notify({
             Title = "Server Hop",
@@ -3278,7 +3411,6 @@ function ServerHop(reason, forcePublic)
             end
         end
 
-        -- Fallback rejoin (tetap di server yang sama)
         print("[ServerHop] Attempting rejoin fallback...")
         local rejoinSuccess = pcall(function()
             if isPrivateServer then
@@ -3335,7 +3467,7 @@ function RejoinServer()
 end
 
         local Section_PlayersTab_Server = PlayersTab:AddSection("Server", "rbxassetid://10747373176")
-        
+
         Section_PlayersTab_Server:AddButton({
             Title = "Server Hop",
             Description = "Pindah ke server publik lain",
@@ -3343,7 +3475,7 @@ end
                 ServerHop("Switching to another server...", false)
             end
         })
-        
+
         Section_PlayersTab_Server:AddButton({
             Title = "Rejoin Server",
             Description = "Kembali ke server yang sama (reconnect)",
@@ -3351,12 +3483,13 @@ end
                 RejoinServer()
             end
         })
-        
+
         Section_PlayersTab_Server:AddToggle("Toggle_AutoReconnect", {
             Title = "Auto Reconnect",
             Description = "Otomatis klik tombol reconnect jika terputus",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.AutoReconnect = val
                 if val then
                     if _G.AutoReconnectThread then
@@ -3373,7 +3506,7 @@ end
                                     local button = prompt:FindFirstChild("ButtonPrimary")
                                     if button and button.Visible then
                                         pcall(function()
-                                            -- Coba beberapa metode klik
+
                                             if typeof(firesignal) == "function" then
                                                 firesignal(button.MouseButton1Click)
                                             elseif button.MouseButton1Click and typeof(button.MouseButton1Click.Fire) == "function" then
@@ -3397,24 +3530,35 @@ end
         })
 
         local Section_PlayersTab_1 = PlayersTab:AddSection("Character Controls", "rbxassetid://10747373176")
-        Section_PlayersTab_1:AddSlider("Slider_WalkSpeed", { Title = "Walk Speed", Min = 16, Max = 200, Default = 16 , Rounding = 0, Callback = function(val) local char = LocalPlayer.Character; if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = val end end end })
-        Section_PlayersTab_1:AddSlider("Slider_JumpPower", { Title = "Jump Power", Min = 50, Max = 500, Default = 50 , Rounding = 0, Callback = function(val) local char = LocalPlayer.Character; if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = val end end end })
+        Section_PlayersTab_1:AddSlider("Slider_WalkSpeed", { Title = "Walk Speed", Min = 16, Max = 200, Default = 16 , Rounding = 0, Callback = function(val) if not _uiReady then return end; local char = LocalPlayer.Character; if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = val end end end })
+        Section_PlayersTab_1:AddSlider("Slider_JumpPower", { Title = "Jump Power", Min = 50, Max = 500, Default = 50 , Rounding = 0, Callback = function(val) if not _uiReady then return end; local char = LocalPlayer.Character; if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = val end end end })
         Section_PlayersTab_1:AddButton({ Title = "Reset Speed & Jump", Callback = function() local char = LocalPlayer.Character; if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = 16; hum.UseJumpPower = true; hum.JumpPower = 50 end end; NotifySuccess("Reset", "Speed & Jump normal!") end })
 
         local Section_PlayersTab_2 = PlayersTab:AddSection("Special Abilities", "rbxassetid://10747373176")
+        local infJumpConn = nil
         Section_PlayersTab_2:AddToggle("Toggle_InfiniteJump", {
             Title = "Infinite Jump", Default = false,
-            Callback = function(val) _G.InfiniteJump = val end
-        })
-        UserInputService.JumpRequest:Connect(function()
-            if _G.InfiniteJump then
-                local char = LocalPlayer.Character
-                if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end end
+            Callback = function(val)
+                if not _uiReady then return end
+                _G.InfiniteJump = val
+                if infJumpConn then
+                    pcall(function() infJumpConn:Disconnect() end)
+                    infJumpConn = nil
+                end
+                if val then
+                    infJumpConn = UserInputService.JumpRequest:Connect(function()
+                        if _G.InfiniteJump then
+                            local char = LocalPlayer.Character
+                            if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end end
+                        end
+                    end)
+                end
             end
-        end)
+        })
         Section_PlayersTab_2:AddToggle("Toggle_Noclip", {
             Title = "Noclip", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.Noclip = val
                 if val then
                     task.spawn(function()
@@ -3433,6 +3577,7 @@ end
         Section_PlayersTab_2:AddToggle("Toggle_FreezeCharacter", {
             Title = "Freeze Character", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 if val then
                     local hrp = getHRP()
                     if hrp then
@@ -3445,11 +3590,8 @@ end
                 end
             end
         })
-        Section_PlayersTab_2:AddToggle("Toggle_WalkonWater", { Title = "Walk on Water", Default = false, Callback = function(val) SetWalkOnWater(val) end })
+        Section_PlayersTab_2:AddToggle("Toggle_WalkonWater", { Title = "Walk on Water", Default = false, Callback = function(val) if not _uiReady then return end; SetWalkOnWater(val) end })
 
-        -- =================================================================
-        -- FLY SYSTEM (PC & MOBILE NATIVE CONTROLS)
-        -- =================================================================
         local Section_PlayersTab_Fly = PlayersTab:AddSection("Fly Controls (Mobile & PC)", "rbxassetid://10747373176")
 
         local FlyConfig = {
@@ -3462,8 +3604,13 @@ end
         local flyBodyGyro = nil
         local flyRenderConn = nil
         local flyNoclipConn = nil
+        local flyCharConn = nil
 
-        local function StopFly()
+        local function StopFly(keepCharConn)
+            if not keepCharConn and flyCharConn then
+                pcall(function() flyCharConn:Disconnect() end)
+                flyCharConn = nil
+            end
             if flyRenderConn then
                 pcall(function() flyRenderConn:Disconnect() end)
                 flyRenderConn = nil
@@ -3502,7 +3649,16 @@ end
         end
 
         local function StartFly()
-            StopFly()
+            StopFly(true)
+
+            if not flyCharConn then
+                flyCharConn = LocalPlayer.CharacterAdded:Connect(function()
+                    if FlyConfig.Enabled then
+                        task.wait(0.5)
+                        StartFly()
+                    end
+                end)
+            end
 
             local char = LocalPlayer.Character
             if not char then return end
@@ -3512,14 +3668,12 @@ end
 
             local camera = workspace.CurrentCamera
 
-            -- BodyVelocity for anti-gravity momentum
             flyBodyVelocity = Instance.new("BodyVelocity")
             flyBodyVelocity.Name = "QuantumFlyVelocity"
             flyBodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
             flyBodyVelocity.Velocity = Vector3.zero
             flyBodyVelocity.Parent = hrp
 
-            -- BodyGyro for smooth orientation
             flyBodyGyro = Instance.new("BodyGyro")
             flyBodyGyro.Name = "QuantumFlyGyro"
             flyBodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
@@ -3529,7 +3683,6 @@ end
 
             hum.PlatformStand = true
 
-            -- Fly Noclip loop
             if FlyConfig.Noclip then
                 flyNoclipConn = RunService.Stepped:Connect(function()
                     if not FlyConfig.Enabled then return end
@@ -3544,7 +3697,6 @@ end
                 end)
             end
 
-            -- Fly Physics Loop via RenderStepped (Pure native controls: WASD / Mobile Joystick + Jump / Camera)
             flyRenderConn = RunService.RenderStepped:Connect(function()
                 if not FlyConfig.Enabled then
                     StopFly()
@@ -3561,11 +3713,9 @@ end
                 camera = workspace.CurrentCamera or camera
                 local camCF = camera.CFrame
 
-                -- 1. Read Native MoveDirection (produced by Mobile Virtual Joystick & PC WASD)
                 local moveDir = curHum.MoveDirection
                 local targetVelocity = Vector3.zero
 
-                -- 2. Detect Native Jump / Ascend & Descend
                 local isAscending = false
                 local isDescending = false
 
@@ -3576,20 +3726,16 @@ end
                     isDescending = true
                 end
 
-                -- 3. Calculate 3D Flight Direction relative to Camera View
                 if moveDir.Magnitude > 0 then
                     local camLook = camCF.LookVector
                     local camRight = camCF.RightVector
 
-                    -- Horizontal basis vectors
                     local camLookFlat = Vector3.new(camLook.X, 0, camLook.Z).Unit
                     local camRightFlat = Vector3.new(camRight.X, 0, camRight.Z).Unit
 
-                    -- Project MoveDirection onto camera planes
                     local forwardInput = moveDir:Dot(camLookFlat)
                     local strafeInput = moveDir:Dot(camRightFlat)
 
-                    -- 3D Flight vector follows camera pitch (Mobile players simply tilt camera to fly up/down!)
                     local dir3D = (camLook * forwardInput) + (camRight * strafeInput)
                     if dir3D.Magnitude > 0 then
                         targetVelocity = dir3D.Unit * FlyConfig.Speed
@@ -3598,7 +3744,6 @@ end
                     end
                 end
 
-                -- Vertical elevation adjustments
                 if isAscending then
                     targetVelocity = targetVelocity + Vector3.new(0, FlyConfig.Speed * 0.8, 0)
                 end
@@ -3616,18 +3761,12 @@ end
             end)
         end
 
-        LocalPlayer.CharacterAdded:Connect(function()
-            if FlyConfig.Enabled then
-                task.wait(0.5)
-                StartFly()
-            end
-        end)
-
         Section_PlayersTab_Fly:AddToggle("Toggle_EnableFly", {
             Title = "Fly (Mobile & PC)",
             Description = "Terbang bebas dengan kontrol native Roblox (Joystick HP / WASD PC + Arah Kamera). Tanpa tombol tambahan!",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 FlyConfig.Enabled = val
                 if val then
                     StartFly()
@@ -3655,6 +3794,7 @@ end
             Description = "Menembus objek / dinding saat sedang terbang",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 FlyConfig.Noclip = val
                 if FlyConfig.Enabled and val then
                     if not flyNoclipConn then
@@ -3676,20 +3816,17 @@ end
                 end
             end
         })
-        
+
         local Section_PlayersTab_3 = PlayersTab:AddSection("Custom Name", "rbxassetid://10747373176")
 
--- Konfigurasi default (gunakan LocalPlayer yang sudah ada)
 local FakeName = "discord.gg/quantum"
 local FakeLevel = "MAX"
 local ScriptName = "Quantum | ID"
 local HideStatsEnabled = false
 
--- Storage untuk teks asli dan thread gradien
 local OriginalTexts = {}
 local ActiveGradientThreads = {}
 
--- Fungsi membuat gradien bergerak (shimmer)
 local function createMovingGradient(label)
     if not label or not label:IsA("TextLabel") then return end
     local oldGradient = label:FindFirstChild("ShimmerGradient")
@@ -3699,17 +3836,17 @@ local function createMovingGradient(label)
     gradient.Parent = label
     local colorKeypoints = {}
     local basePattern = {
-        {0.00, Color3.fromRGB(35, 40, 55)},    -- Abu gelap (charcoal)
-        {0.10, Color3.fromRGB(95, 110, 135)},  -- Abu sedang (mid-slate)
-        {0.20, Color3.fromRGB(185, 200, 220)}, -- Abu terang (light-silver)
-        {0.30, Color3.fromRGB(255, 255, 255)}, -- Putih
-        {0.40, Color3.fromRGB(185, 200, 220)}, -- Abu terang
-        {0.50, Color3.fromRGB(95, 110, 135)},  -- Abu sedang
-        {0.60, Color3.fromRGB(35, 40, 55)},    -- Abu gelap
-        {0.70, Color3.fromRGB(95, 110, 135)},  -- Abu sedang
-        {0.80, Color3.fromRGB(185, 200, 220)}, -- Abu terang
-        {0.90, Color3.fromRGB(255, 255, 255)}, -- Putih
-        {1.00, Color3.fromRGB(35, 40, 55)},    -- Abu gelap
+        {0.00, Color3.fromRGB(35, 40, 55)},
+        {0.10, Color3.fromRGB(95, 110, 135)},
+        {0.20, Color3.fromRGB(185, 200, 220)},
+        {0.30, Color3.fromRGB(255, 255, 255)},
+        {0.40, Color3.fromRGB(185, 200, 220)},
+        {0.50, Color3.fromRGB(95, 110, 135)},
+        {0.60, Color3.fromRGB(35, 40, 55)},
+        {0.70, Color3.fromRGB(95, 110, 135)},
+        {0.80, Color3.fromRGB(185, 200, 220)},
+        {0.90, Color3.fromRGB(255, 255, 255)},
+        {1.00, Color3.fromRGB(35, 40, 55)},
     }
     for _, data in ipairs(basePattern) do
         table.insert(colorKeypoints, ColorSequenceKeypoint.new(data[1], data[2]))
@@ -3729,7 +3866,6 @@ local function createMovingGradient(label)
     return gradient
 end
 
--- Fungsi menambahkan label nama script di atas kepala
 local function createScriptNameLabel(nameLabel, billboard)
     if not nameLabel or not billboard then return end
     local existingFrame = billboard:FindFirstChild("NodeXFrame")
@@ -3761,7 +3897,6 @@ local function createScriptNameLabel(nameLabel, billboard)
     return voraFrame
 end
 
--- Hapus label script
 local function removeAllScriptNames()
     local character = LocalPlayer.Character
     if not character then return end
@@ -3791,7 +3926,6 @@ local function removeAllScriptNames()
     end
 end
 
--- Fungsi utama update stats (ganti teks)
 local function updateStats()
     if not HideStatsEnabled then
         removeAllScriptNames()
@@ -3824,29 +3958,32 @@ local function updateStats()
     end
 end
 
--- Loop update
 local updateLoopActive = false
+local hideIdentityCharConn = nil
 local function startUpdateLoop()
     if updateLoopActive then return end
     updateLoopActive = true
     spawn(function()
-        while updateLoopActive and task.wait(0.2) do
-            if HideStatsEnabled then
-                updateStats()
-            end
+        while updateLoopActive and HideStatsEnabled and task.wait(0.2) do
+            updateStats()
         end
+        updateLoopActive = false
     end)
 end
 
--- Handler saat karakter ganti
+local function stopUpdateLoop()
+    updateLoopActive = false
+    if hideIdentityCharConn then
+        pcall(function() hideIdentityCharConn:Disconnect() end)
+        hideIdentityCharConn = nil
+    end
+end
+
 local function onCharacterAdded(char)
     task.wait(0.5)
     if HideStatsEnabled then updateStats() end
 end
-LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
-if LocalPlayer.Character then onCharacterAdded(LocalPlayer.Character) end
 
--- === UI Elements dengan ID (diperbaiki) ===
 Section_PlayersTab_3:AddInput("HideNameInput", {
     Title = "Hide Name",
     Description = "Nama samaran yang akan muncul di atas kepala.",
@@ -3876,14 +4013,16 @@ Section_PlayersTab_3:AddToggle("HideIdentityToggle", {
     Description = "Aktifkan untuk mengganti nama & level, serta menambahkan label script.",
     Default = false,
     Callback = function(state)
+        if not _uiReady then return end
         HideStatsEnabled = state
         if state then
+            if not hideIdentityCharConn then
+                hideIdentityCharConn = LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
+            end
             startUpdateLoop()
             updateStats()
-           -- HAPUS atau KOMENTAR baris ini:
-            -- loadstring(game:HttpGet("https://raw.githubusercontent.com/CF-Trail/NameHider/main/MainScript.lua"))()
         else
-            -- Restore original texts
+            stopUpdateLoop()
             for path, originalText in pairs(OriginalTexts) do
                 local obj = game
                 for part in string.gmatch(path, "[^.]+") do
@@ -3899,9 +4038,6 @@ Section_PlayersTab_3:AddToggle("HideIdentityToggle", {
     end
 })
 
--- ======================================================================
--- FAKE AVATAR (FIXED dengan debug dan refresh)
--- ======================================================================
 local Section_FakeAvatar = PlayersTab:AddSection("Fake Avatar", "rbxassetid://10747373176")
 
 Section_FakeAvatar:AddParagraph({
@@ -3912,10 +4048,9 @@ Section_FakeAvatar:AddParagraph({
 local FakeAvatarEnabled = false
 local SelectedFakeAva = nil
 
--- ===== FUNGSI LOAD AVATAR =====
 local function LoadAsetKeKarakter(appearance, character, head)
     local items = appearance:GetChildren()
-    
+
     local function ApplyMesh(obj)
         if obj:IsA("CharacterMesh") or obj:IsA("BodyColors") or obj:IsA("Shirt") or obj:IsA("Pants") then
             local existing = character:FindFirstChild(obj.Name)
@@ -3956,9 +4091,9 @@ local function LoadAsetKeKarakter(appearance, character, head)
                     local targetAtt = character:FindFirstChild(att.Name, true)
                     if targetAtt then
                         local weld = Instance.new("Weld")
-                        weld.Part0 = handle 
+                        weld.Part0 = handle
                         weld.Part1 = targetAtt.Parent
-                        weld.C0 = att.CFrame 
+                        weld.C0 = att.CFrame
                         weld.C1 = targetAtt.CFrame
                         weld.Parent = handle
                     end
@@ -3971,7 +4106,6 @@ local function LoadAsetKeKarakter(appearance, character, head)
     end
 end
 
--- ===== FUNGSI UTAMA =====
 local function ApplyFakeAvaAppearance()
     print("[FakeAvatar] ApplyFakeAvaAppearance called")
     local character = LocalPlayer.Character
@@ -3996,18 +4130,17 @@ local function ApplyFakeAvaAppearance()
         local success, appearance = pcall(function()
             return game:GetService("Players"):GetCharacterAppearanceAsync(SelectedFakeAva)
         end)
-        
-        if not success or not appearance then 
+
+        if not success or not appearance then
             Fluent:Notify({ Title = "Fake Avatar", Content = "Gagal load avatar (ID: " .. tostring(SelectedFakeAva) .. ")", Duration = 3 })
             print("[FakeAvatar] Error loading appearance")
-            return 
+            return
         end
 
         print("[FakeAvatar] Appearance loaded successfully")
 
-        -- Hapus komponen avatar lama
         for _, obj in pairs(character:GetChildren()) do
-            if obj:IsA("Accessory") or obj:IsA("Shirt") or obj:IsA("Pants") 
+            if obj:IsA("Accessory") or obj:IsA("Shirt") or obj:IsA("Pants")
             or obj:IsA("BodyColors") or obj:IsA("CharacterMesh") or obj:IsA("ShirtGraphic") then
                 obj:Destroy()
             end
@@ -4023,7 +4156,6 @@ local function ApplyFakeAvaAppearance()
             m.Scale = Vector3.new(1, 1, 1)
         end
 
-        -- Reset skala tubuh
         local scaleDefaults = {
             BodyDepthScale = 1, BodyHeightScale = 1, BodyWidthScale = 1,
             HeadScale = 1, BodyTypeScale = 0, BodyProportionScale = 0,
@@ -4036,7 +4168,6 @@ local function ApplyFakeAvaAppearance()
         task.wait(0.1)
         LoadAsetKeKarakter(appearance, character, head)
 
-        -- Pasang face
         pcall(function()
             local info = game:GetService("Players"):GetCharacterAppearanceInfoAsync(SelectedFakeAva)
             if head and info.assets then
@@ -4052,7 +4183,6 @@ local function ApplyFakeAvaAppearance()
             end
         end)
 
-        -- Refresh karakter agar perubahan terlihat
         pcall(function()
             humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
             task.wait(0.1)
@@ -4064,42 +4194,41 @@ local function ApplyFakeAvaAppearance()
     end)
 end
 
--- ===== DROPDOWN =====
 local avatarOptions = {
-    "Self Avatar", "Random 1", "Random 2", "Random 3", "Random 4", "Random 5", 
-    "Random 6", "Random 7", "WoozyNate", "Nicholas", "yvlyf", "traevp", "J0LLY", 
-    "LucashDev", "CEOofIsaac", "Stealthy", "Wildes", "Talon", "Relukt", 
-    "Sammy", "Diesel", "S4ans03", "Aura", "iJava", "White Guy", 
+    "Self Avatar", "Random 1", "Random 2", "Random 3", "Random 4", "Random 5",
+    "Random 6", "Random 7", "WoozyNate", "Nicholas", "yvlyf", "traevp", "J0LLY",
+    "LucashDev", "CEOofIsaac", "Stealthy", "Wildes", "Talon", "Relukt",
+    "Sammy", "Diesel", "S4ans03", "Aura", "iJava", "White Guy",
     "Purple King", "Kachaaaa Gay", "Mpruyyy"
 }
 local avatarIds = {
-    ["Self Avatar"] = LocalPlayer.UserId, 
-    ["Random 1"] = 2888298851, 
+    ["Self Avatar"] = LocalPlayer.UserId,
+    ["Random 1"] = 2888298851,
     ["Random 2"] = 10074747755,
-    ["Random 3"] = 5209567453, 
-    ["Random 4"] = 8991982843, 
-    ["Random 5"] = 5796319029, 
+    ["Random 3"] = 5209567453,
+    ["Random 4"] = 8991982843,
+    ["Random 5"] = 5796319029,
     ["Random 6"] = 9744452117,
-    ["Random 7"] = 8476755006, 
-    ["WoozyNate"] = 146089324, 
-    ["Nicholas"] = 909635, 
+    ["Random 7"] = 8476755006,
+    ["WoozyNate"] = 146089324,
+    ["Nicholas"] = 909635,
     ["yvlyf"] = 181751703,
-    ["traevp"] = 471607078, 
-    ["J0LLY"] = 1073847038, 
+    ["traevp"] = 471607078,
+    ["J0LLY"] = 1073847038,
     ["LucashDev"] = 2525651744,
-    ["CEOofIsaac"] = 63238912, 
-    ["Stealthy"] = 56602747, 
+    ["CEOofIsaac"] = 63238912,
+    ["Stealthy"] = 56602747,
     ["Wildes"] = 40397833,
-    ["Talon"] = 75974130, 
-    ["Relukt"] = 65042011, 
+    ["Talon"] = 75974130,
+    ["Relukt"] = 65042011,
     ["Sammy"] = 2678001507,
-    ["Diesel"] = 9123921576, 
-    ["S4ans03"] = 35439794, 
+    ["Diesel"] = 9123921576,
+    ["S4ans03"] = 35439794,
     ["Aura"] = 2275806428,
-    ["iJava"] = 276557820, 
-    ["White Guy"] = 8843268357, 
+    ["iJava"] = 276557820,
+    ["White Guy"] = 8843268357,
     ["Purple King"] = 9070758608,
-    ["Kachaaaa Gay"] = 8956318334, 
+    ["Kachaaaa Gay"] = 8956318334,
     ["Mpruyyy"] = 8340163775
 }
 
@@ -4117,18 +4246,17 @@ Section_FakeAvatar:AddDropdown("FakeAvatar_Dropdown", {
     end
 })
 
--- ===== TOGGLE =====
 Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
     Title = "Aktifkan Fake Avatar",
     Default = false,
     Callback = function(state)
+        if not _uiReady then return end
         FakeAvatarEnabled = state
         print("[FakeAvatar] Toggle state:", state)
         if state then
             if not SelectedFakeAva then
                 Fluent:Notify({ Title = "Fake Avatar", Content = "Pilih avatar dulu dari dropdown!", Duration = 3 })
                 FakeAvatarEnabled = false
-                -- Kita tidak bisa mengubah toggle kembali, jadi biarkan
                 return
             end
             ApplyFakeAvaAppearance()
@@ -4142,12 +4270,13 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
         local customSkinNames = {"Eclipse","HolyTrident","SoulScythe","OceanicHarpoon","BinaryEdge","Vanquisher","KrampusScythe","BanHammer","CorruptionEdge","PrincessParasol"}
         local skinDropdownValues = customSkinNames
         Section_PlayersTab_6:AddDropdown("Dropdown_PilihCustomSkin", { Title = "Pilih Custom Skin", Values = skinDropdownValues, Default = skinDropdownValues[1],  Callback = function(val) SkinAnimation.SwitchSkin(val) end, Multi = false })
-        Section_PlayersTab_6:AddToggle("Toggle_EnableCustomSkinAnimation", { Title = "Enable Custom Skin Animation", Default = false, Callback = function(val) if val then SkinAnimation.Enable() else SkinAnimation.Disable() end end })
+        Section_PlayersTab_6:AddToggle("Toggle_EnableCustomSkinAnimation", { Title = "Enable Custom Skin Animation", Default = false, Callback = function(val) if not _uiReady then return end; if val then SkinAnimation.Enable() else SkinAnimation.Disable() end end })
 
         local Section_PlayersTab_7 = PlayersTab:AddSection("Local Aura Visual", "rbxassetid://10747373176")
 
         local localAura = nil
         local localAuraName = nil
+        local auraCharConn = nil
         local availableAuras = {}
         local auraDropdownRef = nil
 
@@ -4223,6 +4352,10 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
         end
 
         local function removeLocalAura()
+            if auraCharConn then
+                pcall(function() auraCharConn:Disconnect() end)
+                auraCharConn = nil
+            end
             if localAura then
                 if type(localAura) == "table" then
                     for _, inst in ipairs(localAura) do pcall(function() inst:Destroy() end) end
@@ -4237,11 +4370,14 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
             end
         end
 
-        LocalPlayer.CharacterAdded:Connect(function()
-            task.delay(1, function()
-                if localAuraName then applyLocalAura(localAuraName) end
+        local function ensureAuraCharConn()
+            if auraCharConn then return end
+            auraCharConn = LocalPlayer.CharacterAdded:Connect(function()
+                task.delay(1, function()
+                    if localAuraName then applyLocalAura(localAuraName) end
+                end)
             end)
-        end)
+        end
 
         local auraDropdownValues = {"-- Refresh dulu --"}
         auraDropdownRef = Section_PlayersTab_7:AddDropdown("Dropdown_PilihAura", {
@@ -4287,6 +4423,7 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
                     return
                 end
                 localAuraName = _G.SelectedAuraName
+                ensureAuraCharConn()
                 applyLocalAura(localAuraName)
             end
         })
@@ -4428,6 +4565,7 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
         end)
     end)
 end
+
 if KaitunTab then
     pcall(function()
         _G.Kaitun = {
@@ -5145,52 +5283,81 @@ end
             Content = "Status: <font color='#84B4B4'>IDLE / READY</font>\nStage: <font color='#00BFFF'>Stage 1: Starter Farming</font>\nTarget: <font color='#FFD700'>Element Rod (Endgame)</font>\nCoins: <font color='#39FF14'>0</font>\nRuntime: <font color='#B4B4B4'>00:00:00</font>"
         })
 
-        task.spawn(function()
-            while task.wait(0.5) do
-                pcall(function()
-                    if _G.Kaitun.Active then
-                        UpdateKaitunUI()
-                    end
-                    if KaitunParagraph then
-                        local elapsed = _G.Kaitun.StartTime > 0 and math.floor(tick() - _G.Kaitun.StartTime) or 0
-                        local hrs = math.floor(elapsed / 3600)
-                        local mins = math.floor((elapsed % 3600) / 60)
-                        local secs = elapsed % 60
-                        local timeStr = string.format("%02d:%02d:%02d", hrs, mins, secs)
+        local kaitunMonitorThread = nil
 
-                        local statusColor = _G.Kaitun.Active and "#39FF14" or "#84B4B4"
-                        local statusText = _G.Kaitun.Active and "RUNNING" or "IDLE / STOPPED"
-                        local currentCoins = Kaitun_GetCoins()
-                        local currentFish = Kaitun_GetFishCount()
+        local function UpdateKaitunParagraphOnce()
+            pcall(function()
+                if _G.Kaitun.Active then
+                    UpdateKaitunUI()
+                end
+                if KaitunParagraph then
+                    local elapsed = _G.Kaitun.StartTime > 0 and math.floor(tick() - _G.Kaitun.StartTime) or 0
+                    local hrs = math.floor(elapsed / 3600)
+                    local mins = math.floor((elapsed % 3600) / 60)
+                    local secs = elapsed % 60
+                    local timeStr = string.format("%02d:%02d:%02d", hrs, mins, secs)
 
-                        local content = string.format("Status: <font color='%s'>%s</font>\nStage: <font color='#00BFFF'>Stage %d/5 (%s)</font>\nObjective: <font color='#FFD700'>%s</font>\nCoins: <font color='#39FF14'>%d Coins</font> | Fish: <font color='#00FFFF'>%d</font>\nRuntime: <font color='#FFFFFF'>%s</font>",
-                            statusColor, statusText, _G.Kaitun.Stage, _G.Kaitun.Status, _G.Kaitun.SubStatus, currentCoins, currentFish, timeStr
-                        )
-                        UpdateParagraph(KaitunParagraph, content)
-                    end
-                end)
+                    local statusColor = _G.Kaitun.Active and "#39FF14" or "#84B4B4"
+                    local statusText = _G.Kaitun.Active and "RUNNING" or "IDLE / STOPPED"
+                    local currentCoins = Kaitun_GetCoins()
+                    local currentFish = Kaitun_GetFishCount()
+
+                    local content = string.format("Status: <font color='%s'>%s</font>\nStage: <font color='#00BFFF'>Stage %d/5 (%s)</font>\nObjective: <font color='#FFD700'>%s</font>\nCoins: <font color='#39FF14'>%d Coins</font> | Fish: <font color='#00FFFF'>%d</font>\nRuntime: <font color='#FFFFFF'>%s</font>",
+                        statusColor, statusText, _G.Kaitun.Stage, _G.Kaitun.Status, _G.Kaitun.SubStatus, currentCoins, currentFish, timeStr
+                    )
+                    UpdateParagraph(KaitunParagraph, content)
+                end
+            end)
+        end
+
+        local function StartKaitunMonitor()
+            if kaitunMonitorThread then
+                pcall(function() task.cancel(kaitunMonitorThread) end)
+                kaitunMonitorThread = nil
             end
-        end)
+            kaitunMonitorThread = task.spawn(function()
+                while _G.Kaitun.Active do
+                    UpdateKaitunParagraphOnce()
+                    task.wait(0.5)
+                end
+                kaitunMonitorThread = nil
+            end)
+        end
+
+        local function StopKaitunMonitor()
+            if kaitunMonitorThread then
+                pcall(function() task.cancel(kaitunMonitorThread) end)
+                kaitunMonitorThread = nil
+            end
+            UpdateKaitunParagraphOnce()
+        end
 
         Section_KaitunTab_1:AddToggle("Toggle_EnableAutoKaitun", {
             Title = "Enable Auto Kaitun",
             Description = "Jalankan otomatisasi akun dari pemula sampai endgame",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.Kaitun.Active = val
                 if val then
+                    EnsureCatchTrackingHooks()
+                    EnsureFishingCharHook()
+                    EnsureFishCaughtNotifHook()
                     InitKaitunOverlay()
                     if _G.Kaitun.DarkOverlay and KaitunOverlay.Gui then
                         KaitunOverlay.Gui.Enabled = true
                     end
                     _G.Kaitun.StartTime = tick()
                     _G.Kaitun.Thread = task.spawn(RunAutoKaitunLoop)
+                    StartKaitunMonitor()
                     NotifySuccess("Auto Kaitun", "Engine Auto Kaitun Dimulai!")
                 else
                     if _G.Kaitun.Thread then pcall(function() task.cancel(_G.Kaitun.Thread) end); _G.Kaitun.Thread = nil end
                     if KaitunOverlay.Gui then KaitunOverlay.Gui.Enabled = false end
                     Kaitun_StopLegitFishing()
                     _G.Kaitun.Status = "IDLE / STOPPED"
+                    StopKaitunMonitor()
+                    CleanupFishingSystemsIfIdle()
                     NotifyWarning("Auto Kaitun", "Engine Auto Kaitun Dihentikan.")
                 end
             end
@@ -5491,39 +5658,37 @@ if MainTab then
             Content = "Rod Active = <font color='#FFB6C1'>None</font>\nEnchant Now = <font color='#87CEEB'>None</font>\nBasic Stone = <font color='#FFD700'>0</font>\nEvolved Stone = <font color='#00FF7F'>0</font>\nStone Type = <font color='#DDA0DD'>" .. _G.SelectedStoneType .. "</font>"
         })
 
-        task.spawn(function()
-            local lastRod, lastEnchant, lastBasicStones, lastEvolvedStones, lastType = "", "", -1, -1, ""
-            while task.wait(2) do
-                pcall(function()
-                    local basicStones = gStone()
-                    local evolvedStones = gEvolvedStone()
-                    local rod = getEquippedRodName()
-                    local enchantId = getCurrentRodEnchant()
-                    local enchantName = "None"
+        local lastRod, lastEnchant, lastBasicStones, lastEvolvedStones, lastType = "", "", -1, -1, ""
+        local function UpdateEnchantStatus(force)
+            pcall(function()
+                local basicStones = gStone()
+                local evolvedStones = gEvolvedStone()
+                local rod = getEquippedRodName()
+                local enchantId = getCurrentRodEnchant()
+                local enchantName = "None"
 
-                    if enchantId then
-                        for name, id in pairs(enchantIdMap) do
-                            if id == enchantId then
-                                enchantName = name
-                                break
-                            end
+                if enchantId then
+                    for name, id in pairs(enchantIdMap) do
+                        if id == enchantId then
+                            enchantName = name
+                            break
                         end
                     end
+                end
 
-                    if rod ~= lastRod or enchantName ~= lastEnchant or basicStones ~= lastBasicStones or evolvedStones ~= lastEvolvedStones or _G.SelectedStoneType ~= lastType then
-                        SafeUpdateParagraph(enchantParagraph, string.format(
-                            "Rod Active = <font color='#FFB6C1'>%s</font>\n" ..
-                            "Enchant Now = <font color='#87CEEB'>%s</font>\n" ..
-                            "Basic Stone = <font color='#FFD700'>%d</font>\n" ..
-                            "Evolved Stone = <font color='#00FF7F'>%d</font>\n" ..
-                            "Stone Type = <font color='#DDA0DD'>%s</font>",
-                            rod, enchantName, basicStones, evolvedStones, _G.SelectedStoneType
-                        ))
-                        lastRod, lastEnchant, lastBasicStones, lastEvolvedStones, lastType = rod, enchantName, basicStones, evolvedStones, _G.SelectedStoneType
-                    end
-                end)
-            end
-        end)
+                if force or rod ~= lastRod or enchantName ~= lastEnchant or basicStones ~= lastBasicStones or evolvedStones ~= lastEvolvedStones or _G.SelectedStoneType ~= lastType then
+                    SafeUpdateParagraph(enchantParagraph, string.format(
+                        "Rod Active = <font color='#FFB6C1'>%s</font>\n" ..
+                        "Enchant Now = <font color='#87CEEB'>%s</font>\n" ..
+                        "Basic Stone = <font color='#FFD700'>%d</font>\n" ..
+                        "Evolved Stone = <font color='#00FF7F'>%d</font>\n" ..
+                        "Stone Type = <font color='#DDA0DD'>%s</font>",
+                        rod, enchantName, basicStones, evolvedStones, _G.SelectedStoneType
+                    ))
+                    lastRod, lastEnchant, lastBasicStones, lastEvolvedStones, lastType = rod, enchantName, basicStones, evolvedStones, _G.SelectedStoneType
+                end
+            end)
+        end
 
         local stoneTypeValues = {"Enchant Stones", "Evolved Enchant Stone"}
         Section_MainTab_2:AddDropdown("Dropdown_EnchantStoneType", { Title = "Enchant Stone Type", Values = stoneTypeValues, Default = stoneTypeValues[1],  Callback = function(val) _G.SelectedStoneType = val end, Multi = false })
@@ -5534,13 +5699,22 @@ if MainTab then
         local evolvedEnchantValues = {"Prismatic 1", "Cursed 1", "Gold Digger 1", "Empowered 1", "SECRET Hunter", "Shark Hunter", "Stargazer II", "Stormhunter II", "Mutation Hunter II", "Leprechaun II", "Reeler II", "Mutation Hunter III", "Fairy Hunter 1"}
         Section_MainTab_2:AddDropdown("Dropdown_TargetEnchantEvolvedStones", { Title = "Target Enchant (Evolved Stones)", Values = evolvedEnchantValues, Default = evolvedEnchantValues[1],  Callback = function(val) _G.TargetEnchantEvolved = val end, Multi = false })
 
+        Section_MainTab_2:AddButton({
+            Title = "Refresh Enchant Status",
+            Callback = function()
+                UpdateEnchantStatus(true)
+            end
+        })
+
         Section_MainTab_2:AddToggle("Toggle_AutoEnchant", {
             Title = "Auto Enchant", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.AutoEnchant = val
                 if val then
                     task.spawn(function()
                         while _G.AutoEnchant do
+                            UpdateEnchantStatus()
                             pcall(function()
                                 local targetEnchant = (_G.SelectedStoneType == "Evolved Enchant Stone")
                                     and _G.TargetEnchantEvolved
@@ -5551,6 +5725,7 @@ if MainTab then
 
                                 if currentId == targetId then
                                     _G.AutoEnchant = false
+                                    UpdateEnchantStatus(true)
                                     Fluent:Notify({
                                         Title = "Auto Enchant",
                                         Content = "Target Tercapai: " .. targetEnchant,
@@ -5888,6 +6063,7 @@ if MainTab then
                 Description = "Otomatis ubah ikan SECRET terpilih jadi Transcended Stone",
                 Default = false,
                 Callback = function(state)
+                    if not _uiReady then return end
                     _G_SecondEnchant.makeStoneState = state
                     if state then
                         if #_G_SecondEnchant.selectedSecretFish == 0 then
@@ -5988,6 +6164,7 @@ if MainTab then
                 Description = "Auto roll slot ke-2 pakai Transcended Stone",
                 Default = false,
                 Callback = function(state)
+                    if not _uiReady then return end
                     _G_SecondEnchant.secondEnchantState = state
                     if state then
                         if not _G_SecondEnchant.selectedRodUUID then
@@ -6037,6 +6214,7 @@ if MainTab then
                 end)
             end
         })
+
         local function getAvailablePirateChests()
             local chests = {}
             local seen = {}
@@ -6103,6 +6281,7 @@ if MainTab then
             Description = "Auto scan berkala, teleport ke chest, claim, dan kembali ke posisi semula",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.AutoOpenPirateChest = val
                 if val then
                     task.spawn(function()
@@ -6135,7 +6314,6 @@ if MainTab then
             end
         })
 
-
         local Section_MainTab_5 = MainTab:AddSection("Crystal & Cave", "rbxassetid://10723376114")
         Section_MainTab_5:AddButton({
             Title = "Consume Cave Crystal",
@@ -6150,6 +6328,7 @@ if MainTab then
         Section_MainTab_5:AddToggle("Toggle_AutoConsumeCaveCrystal", {
             Title = "Auto Consume Cave Crystal", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.autoConsumeCaveCrystal = val
                 if val then
                     if not Events.ConsumeCaveCrystal then Events.ConsumeCaveCrystal = GetServerRemote("RF/ConsumeCaveCrystal") end
@@ -6200,7 +6379,6 @@ if MainTab then
 
         local selectedPotions = {}
 
-        -- Strictly get RF/ConsumePotion from sleitnick net
         local function getPotionRemote()
             local r = nil
             if net then
@@ -6240,7 +6418,7 @@ if MainTab then
                 local replion = GetPlayerDataReplion()
                 local inv = replion and replion:GetExpect("Inventory")
                 if not inv then return end
-                
+
                 local function searchIn(list)
                     if list and type(list) == "table" then
                         for _, item in ipairs(list) do
@@ -6263,7 +6441,7 @@ if MainTab then
                         end
                     end
                 end
-                
+
                 searchIn(inv.Items)
                 searchIn(inv.Potions)
                 searchIn(inv.Consumables)
@@ -6290,7 +6468,6 @@ if MainTab then
                     local consumed = false
                     local errMsg = nil
 
-                    -- 1. Try invoking with inventory item UUID if found
                     if uuid then
                         local ok, res = pcall(function()
                             return r:InvokeServer(uuid)
@@ -6302,7 +6479,6 @@ if MainTab then
                         end
                     end
 
-                    -- 2. Try invoking with numeric potion ID
                     if not consumed then
                         local ok, res = pcall(function()
                             return r:InvokeServer(pId)
@@ -6314,7 +6490,6 @@ if MainTab then
                         end
                     end
 
-                    -- 3. Try with string ID
                     if not consumed then
                         local ok, res = pcall(function()
                             return r:InvokeServer(tostring(pId))
@@ -6324,7 +6499,6 @@ if MainTab then
                         end
                     end
 
-                    -- 4. Try with UUID and ID combination if available
                     if not consumed and uuid then
                         local ok, res = pcall(function()
                             return r:InvokeServer(uuid, pId)
@@ -6388,6 +6562,7 @@ if MainTab then
             Description = "Otomatis consume potion pilihan setiap 30 menit",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 Config.AutoConsumePotion = val
                 _G.autoConsumePotion = val
                 if val then
@@ -6509,6 +6684,7 @@ if MainTab then
             Description = "Auto claim divine power setiap 5 menit",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.autoClaimDivinePower = val
                 if val then
                     if _G.autoClaimDivinePowerThread then pcall(function() task.cancel(_G.autoClaimDivinePowerThread) end) end
@@ -6530,6 +6706,7 @@ if MainTab then
         Section_MainTab_6:AddToggle("Toggle_EnableFishingRadar", {
             Title = "Enable Fishing Radar", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 Config.FishingRadar = val
                 if not Events.UpdateFishingRadar then Events.UpdateFishingRadar = GetServerRemote("RF/UpdateFishingRadar") end
                 if Events.UpdateFishingRadar then
@@ -6545,6 +6722,7 @@ if MainTab then
             Description = "Auto: Cek ikan → TP → Buka UI → Sacrifice → Sell → Balik fishing",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 AtlantisConfig.AutoAtlantisMachine = val
                 if val then
                     local hrp = getHRP()
@@ -6671,7 +6849,6 @@ if MainTab then
             ["Storm Elemental Event"] = true
         }
 
-        -- Strict matching function: prevents false positive from Atmosphere, ice, service, device, static map names
         local function resolveCanonicalEventKey(query)
             if not query then return nil end
             local q = tostring(query):lower():gsub("^%s*(.-)%s*$", "%1")
@@ -6691,7 +6868,6 @@ if MainTab then
             if type(text) ~= "string" or text == "" then return end
             local lower = text:lower()
 
-            -- Check end keywords first
             for eventKey, info in pairs(ElementalEventState) do
                 for _, ekw in ipairs(info.EndKeywords) do
                     if lower:find(ekw, 1, true) then
@@ -6705,7 +6881,6 @@ if MainTab then
                 end
             end
 
-            -- Check start keywords (Strict)
             for eventKey, info in pairs(ElementalEventState) do
                 for _, kw in ipairs(info.Keywords) do
                     if lower:find(kw, 1, true) then
@@ -6746,84 +6921,106 @@ if MainTab then
             end
         end
 
-        -- Layer 1: Universal Remote Hook (Net Package)
-        pcall(function()
-            if net then
-                for _, rem in ipairs(net:GetChildren()) do
-                    if rem:IsA("RemoteEvent") then
-                        rem.OnClientEvent:Connect(function(...)
-                            extractAndProcessAnyData(...)
-                        end)
+        local elementalHooksActive = false
+        local elementalHookConns = {}
+        local elementalPatchedControllers = false
+
+        local function StartElementalEventHooks()
+            if elementalHooksActive then return end
+            elementalHooksActive = true
+
+            pcall(function()
+                if net then
+                    for _, rem in ipairs(net:GetChildren()) do
+                        if rem:IsA("RemoteEvent") then
+                            table.insert(elementalHookConns, rem.OnClientEvent:Connect(function(...)
+                                if not elementalHooksActive then return end
+                                extractAndProcessAnyData(...)
+                            end))
+                        end
                     end
                 end
-            end
-        end)
+            end)
 
-        -- Layer 2: Universal Controllers Hook
-        pcall(function()
-            local ctrlFolder = ReplicatedStorage:FindFirstChild("Controllers")
-            if ctrlFolder then
-                for _, mod in ipairs(ctrlFolder:GetChildren()) do
-                    if mod:IsA("ModuleScript") then
-                        pcall(function()
-                            local req = require(mod)
-                            if type(req) == "table" then
-                                for _, fnName in ipairs({"DeliverNotification", "Notify", "ShowNotification", "DeliverTextNotification", "SendNotification", "OnNotification"}) do
-                                    if type(req[fnName]) == "function" then
-                                        local orig = req[fnName]
-                                        req[fnName] = function(...)
-                                            extractAndProcessAnyData(...)
-                                            return orig(...)
+            if not elementalPatchedControllers then
+                elementalPatchedControllers = true
+                pcall(function()
+                    local ctrlFolder = ReplicatedStorage:FindFirstChild("Controllers")
+                    if ctrlFolder then
+                        for _, mod in ipairs(ctrlFolder:GetChildren()) do
+                            if mod:IsA("ModuleScript") then
+                                pcall(function()
+                                    local req = require(mod)
+                                    if type(req) == "table" then
+                                        for _, fnName in ipairs({"DeliverNotification", "Notify", "ShowNotification", "DeliverTextNotification", "SendNotification", "OnNotification"}) do
+                                            if type(req[fnName]) == "function" then
+                                                local orig = req[fnName]
+                                                req[fnName] = function(...)
+                                                    if elementalHooksActive then
+                                                        extractAndProcessAnyData(...)
+                                                    end
+                                                    return orig(...)
+                                                end
+                                            end
                                         end
                                     end
-                                end
-                            end
-                        end)
-                    end
-                end
-            end
-        end)
-
-        -- Layer 3: Notification ScreenGuis Listener
-        pcall(function()
-            local playerGui = LocalPlayer:WaitForChild("PlayerGui", 5)
-            if playerGui then
-                local function monitorGui(gui)
-                    if gui:IsA("ScreenGui") and (gui.Name == "Text Notifications" or gui.Name:lower():find("notif") or gui.Name:lower():find("announc") or gui.Name:lower():find("message")) then
-                        local function checkDesc(d)
-                            if d:IsA("TextLabel") or d:IsA("TextBox") then
-                                processEventText(d.Text)
-                                d:GetPropertyChangedSignal("Text"):Connect(function()
-                                    processEventText(d.Text)
                                 end)
                             end
                         end
-                        for _, d in ipairs(gui:GetDescendants()) do checkDesc(d) end
-                        gui.DescendantAdded:Connect(checkDesc)
-                    end
-                end
-
-                for _, g in ipairs(playerGui:GetChildren()) do monitorGui(g) end
-                playerGui.ChildAdded:Connect(monitorGui)
-            end
-        end)
-
-        -- Layer 4: TextChatService Hook
-        pcall(function()
-            local TextChatService = game:GetService("TextChatService")
-            if TextChatService then
-                TextChatService.MessageReceived:Connect(function(msg)
-                    if msg and msg.Text then
-                        processEventText(msg.Text)
                     end
                 end)
             end
-            LocalPlayer.Chatted:Connect(function(msg)
-                if msg then processEventText(msg) end
-            end)
-        end)
 
-        -- Layer 5: Dynamic Controller State Scanner
+            pcall(function()
+                local playerGui = LocalPlayer:WaitForChild("PlayerGui", 5)
+                if playerGui then
+                    local function monitorGui(gui)
+                        if not elementalHooksActive then return end
+                        if gui:IsA("ScreenGui") and (gui.Name == "Text Notifications" or gui.Name:lower():find("notif") or gui.Name:lower():find("announc") or gui.Name:lower():find("message")) then
+                            local function checkDesc(d)
+                                if not elementalHooksActive then return end
+                                if d:IsA("TextLabel") or d:IsA("TextBox") then
+                                    processEventText(d.Text)
+                                    table.insert(elementalHookConns, d:GetPropertyChangedSignal("Text"):Connect(function()
+                                        if elementalHooksActive then
+                                            processEventText(d.Text)
+                                        end
+                                    end))
+                                end
+                            end
+                            for _, d in ipairs(gui:GetDescendants()) do checkDesc(d) end
+                            table.insert(elementalHookConns, gui.DescendantAdded:Connect(checkDesc))
+                        end
+                    end
+
+                    for _, g in ipairs(playerGui:GetChildren()) do monitorGui(g) end
+                    table.insert(elementalHookConns, playerGui.ChildAdded:Connect(monitorGui))
+                end
+            end)
+
+            pcall(function()
+                local TextChatService = game:GetService("TextChatService")
+                if TextChatService then
+                    table.insert(elementalHookConns, TextChatService.MessageReceived:Connect(function(msg)
+                        if elementalHooksActive and msg and msg.Text then
+                            processEventText(msg.Text)
+                        end
+                    end))
+                end
+                table.insert(elementalHookConns, LocalPlayer.Chatted:Connect(function(msg)
+                    if elementalHooksActive and msg then processEventText(msg) end
+                end))
+            end)
+        end
+
+        local function StopElementalEventHooks()
+            elementalHooksActive = false
+            for _, conn in ipairs(elementalHookConns) do
+                pcall(function() conn:Disconnect() end)
+            end
+            table.clear(elementalHookConns)
+        end
+
         local function checkControllersForEvents()
             local activeList = {}
             pcall(function()
@@ -6862,7 +7059,6 @@ if MainTab then
             return activeList
         end
 
-        -- Layer 6: Replion Data Scanner
         local function checkReplionForEvents()
             local activeList = {}
             pcall(function()
@@ -6904,7 +7100,6 @@ if MainTab then
             return activeList
         end
 
-        -- Layer 7: Dynamic Active Folders / ValueObjects (Strict - No static map / lighting objects)
         local function checkDynamicFolders()
             local activeList = {}
             pcall(function()
@@ -7025,11 +7220,18 @@ if MainTab then
             end
         })
 
+        local function CleanupElementalHooksIfIdle()
+            if not elementalAutoTPState and not regulatorState then
+                StopElementalEventHooks()
+            end
+        end
+
         Section_MainTab_Elemental:AddToggle("Toggle_AutoElementalEvent", {
             Title = "Auto Teleport To Selected Event",
             Description = "Scan event aktif -> Teleport -> Balik ke posisi awal saat selesai",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 elementalAutoTPState = state
                 if state then
                     local hasSelected = false
@@ -7042,12 +7244,14 @@ if MainTab then
                         return
                     end
 
+                    StartElementalEventHooks()
                     if elementalAutoTPThread then
                         pcall(function() task.cancel(elementalAutoTPThread) end)
                     end
                     elementalAutoTPThread = task.spawn(runElementalEventLoop)
                     NotifySuccess("Elemental Event", "Auto Event Aktif! Memindai event...")
                 else
+                    CleanupElementalHooksIfIdle()
                     if elementalAutoTPThread then
                         pcall(function() task.cancel(elementalAutoTPThread) end)
                         elementalAutoTPThread = nil
@@ -7372,6 +7576,7 @@ if MainTab then
             Description = "Auto teleport saat event -> Equip rod -> Deteksi item -> Teleport mesin & klik prompt",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 regulatorState = state
                 if state then
                     local hasSelected = false
@@ -7384,12 +7589,14 @@ if MainTab then
                         return
                     end
 
+                    StartElementalEventHooks()
                     if regulatorThread then
                         pcall(function() task.cancel(regulatorThread) end)
                     end
                     regulatorThread = task.spawn(runAutoRegulatorLoop)
                     NotifySuccess("Auto Regulator", "Auto Repair Regulator Aktif! Memindai event...")
                 else
+                    CleanupElementalHooksIfIdle()
                     if regulatorThread then
                         pcall(function() task.cancel(regulatorThread) end)
                         regulatorThread = nil
@@ -7459,18 +7666,15 @@ if MainTab then
             local targetId = tonumber(phaseConfig.FishId)
             local iId = tonumber(item.Id)
 
-            -- 1. Exact numeric item ID check
             if targetId and iId and iId == targetId then
                 return true
             end
 
-            -- 2. Verify that this item is NOT a Rod, Bait, Potion, Boat, etc.
             local rawName = tostring(item.Identifier or item.Name or ""):lower()
             if rawName:find("rod") or rawName:find("bait") or rawName:find("potion") or rawName:find("stone") or rawName:find("totem") or rawName:find("boat") then
                 return false
             end
 
-            -- 3. Resolve item display name from ItemUtility / GetFishNameAndRarity
             local resolvedName = nil
             if typeof(GetFishNameAndRarity) == "function" then
                 pcall(function()
@@ -7492,7 +7696,6 @@ if MainTab then
                 return false
             end
 
-            -- Check specific full aliases
             if phaseConfig.FishAliases and type(phaseConfig.FishAliases) == "table" then
                 for _, alias in ipairs(phaseConfig.FishAliases) do
                     if alias ~= "" and testName:find(alias:lower(), 1, true) then
@@ -7553,7 +7756,6 @@ if MainTab then
             local targetUUID = nil
             local targetTool = nil
 
-            -- 1. Scan player inventory items strictly in Replion Data -> Inventory.Items
             pcall(function()
                 local replion = GetPlayerDataReplion and GetPlayerDataReplion()
                 if replion then
@@ -7574,7 +7776,6 @@ if MainTab then
                 end
             end)
 
-            -- 2. Scan physical Tool in Character / Backpack (to grab targetTool reference and fallback only if count == 0)
             pcall(function()
                 local lp = Players.LocalPlayer
                 local containers = {
@@ -7891,6 +8092,7 @@ if MainTab then
             Description = "Otomatis mancing, sacrifice di altar, dan putar semua cermin",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 autoElementalPuzzleState = state
                 if state then
                     local hrp = getHRP()
@@ -8404,6 +8606,7 @@ if MainTab then
             Description = "Deteksi crystal di tas, taruh ke hotbar, pegang, tekan E di podium, lalu masuk Throne Room",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 autoOpenDoorState = state
                 if state then
                     if autoOpenDoorThread then
@@ -8737,6 +8940,7 @@ if MainTab then
             Description = "Otomatis mancing 4 jenis artifact bergantian lalu teleport & pasang ke tuas",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 autoCompleteArtifactActive = state
                 if state then
                     if autoCompleteArtifactThread then
@@ -8767,11 +8971,10 @@ if MainTab then
             Content = "Status: Mencoba sinkronisasi event...\nStart In: N/A\nTimer: N/A | Caught: N/A | Chance: N/A\nAuto Join: OFF"
         })
 
-        -- Robust locator: coba berbagai path yang mungkin, deep scan, fallback TextLabel scan
         local function GetEventGUI()
             local result = nil
             pcall(function()
-                -- Helper: cari child secara deep/recursive sampai kedalaman maxDepth
+
                 local function deepFind(parent, name, maxDepth)
                     if not parent or maxDepth <= 0 then return nil end
                     local found = parent:FindFirstChild(name)
@@ -8783,7 +8986,6 @@ if MainTab then
                     return nil
                 end
 
-                -- Helper: ambil semua TextLabel dari dalam instance (recursive)
                 local function getAllTextLabels(parent, results, depth)
                     results = results or {}
                     depth = depth or 0
@@ -8797,7 +8999,6 @@ if MainTab then
                     return results
                 end
 
-                -- 1. Cari Event Tracker di workspace (berbagai kemungkinan parent)
                 local eventTracker = nil
                 local searchRoots = {
                     workspace:FindFirstChild("!!! MENU RINGS"),
@@ -8811,7 +9012,7 @@ if MainTab then
                             or root:FindFirstChild("EventTracker")
                             or root:FindFirstChild("event tracker")
                         if eventTracker then break end
-                        -- Deep search sampai 3 level
+
                         eventTracker = deepFind(root, "Event Tracker", 3)
                             or deepFind(root, "EventTracker", 3)
                         if eventTracker then break end
@@ -8819,33 +9020,28 @@ if MainTab then
                 end
                 if not eventTracker then return end
 
-                -- 2. Cari container dalam (coba berbagai nama)
                 local container = eventTracker:FindFirstChild("Main")
                     or eventTracker:FindFirstChild("Board")
                     or eventTracker:FindFirstChild("Frame")
                     or eventTracker:FindFirstChild("Container")
                     or eventTracker
 
-                -- 3. Cari Gui object
                 local guiObj = container:FindFirstChild("Gui")
                     or container:FindFirstChild("GUI")
                     or container:FindFirstChildOfClass("SurfaceGui")
                     or container:FindFirstChildOfClass("BillboardGui")
                     or deepFind(container, "Gui", 3)
                 if not guiObj then
-                    -- Fallback: mungkin container itu sendiri adalah Gui
+
                     guiObj = container
                 end
 
-                -- 4. Cari Content
                 local content = guiObj:FindFirstChild("Content")
                     or guiObj:FindFirstChild("Frame")
                     or guiObj
 
-                -- 5. Cari Items atau langsung di content
                 local contentItems = content:FindFirstChild("Items") or content
 
-                -- 6. Cari Countdown — coba berbagai nama
                 local countdownObj = contentItems:FindFirstChild("Countdown")
                     or contentItems:FindFirstChild("StartIn")
                     or contentItems:FindFirstChild("CountDown")
@@ -8860,13 +9056,11 @@ if MainTab then
                         or countdownObj
                 end
 
-                -- 7. Cari Stats container
                 local statsContainer = contentItems:FindFirstChild("Stats")
                     or contentItems:FindFirstChild("Info")
                     or deepFind(contentItems, "Stats", 3)
                     or deepFind(guiObj, "Stats", 4)
 
-                -- 8. Cari sub-elements Timer, Quantity, Odds
                 local function findStat(parent, ...)
                     for _, name in ipairs({...}) do
                         local obj = parent and (parent:FindFirstChild(name) or deepFind(parent, name, 3))
@@ -8885,13 +9079,11 @@ if MainTab then
                 local quantity = statsContainer and findStat(statsContainer, "Quantity", "Count", "Caught", "Fish")
                 local odds = statsContainer and findStat(statsContainer, "Odds", "Chance", "Rate", "Luck")
 
-                -- 9. Fallback: kalau countdown masih nil, scan semua TextLabel di eventTracker
-                --    cari yang paling mirip "timer" (punya digit dan H/M/S atau :)
                 if not countdown then
                     local allLabels = getAllTextLabels(eventTracker)
                     for _, lbl in ipairs(allLabels) do
                         local txt = ((lbl.ContentText ~= "" and lbl.ContentText) or lbl.Text or ""):upper()
-                        -- Pattern: ada digit + H/M/S atau format XX:XX atau XX:XX:XX
+
                         if txt:match("%d+%s*H") or txt:match("%d+%s*M") or txt:match("%d+:%d+") then
                             countdown = lbl
                             break
@@ -8899,7 +9091,6 @@ if MainTab then
                     end
                 end
 
-                -- 10. Fallback timer dari allLabels jika belum dapat
                 if not timer then
                     local allLabels = getAllTextLabels(eventTracker)
                     for _, lbl in ipairs(allLabels) do
@@ -8997,21 +9188,17 @@ if MainTab then
             local quantityText  = ReadText(gui.Quantity)
             local oddsText      = ReadText(gui.Odds)
 
-            -- Format countdown dan timer
             local countdownFormatted, cdSecs, cdH, cdM, cdS = FormatEventTime(countdownText)
             local timerFormatted, timerSecs = FormatEventTime(timerText)
 
-            -- Deteksi apakah event sedang aktif:
-            -- Event aktif = Timer punya waktu yang berarti (bukan nol/kosong/N/A)
-            -- Gunakan cdSecs untuk countdown dan timerSecs untuk sisa event
             local isEventActive = false
             if timerText and timerText ~= "N/A" and timerText ~= "" then
-                -- Event aktif jika timer punya nilai > 0 dan bukan "0M 0S" atau sejenisnya
+
                 isEventActive = (timerSecs and timerSecs > 0)
                     and not timerText:match("^%s*0+%s*[Mm]%s*0+%s*[Ss]%s*$")
                     and not timerText:match("^%s*0+%s*:%s*0+%s*$")
             end
-            -- Fallback: kalau countdown = 0 atau sangat kecil, mungkin event sedang aktif
+
             if not isEventActive and cdSecs and cdSecs == 0 and countdownText ~= "N/A" then
                 isEventActive = true
             end
@@ -9025,7 +9212,6 @@ if MainTab then
             else
                 statusStr       = "<font color='#00BFFF'><b>MENUNGGU EVENT ⏳</b></font>"
 
-                -- Tampilkan countdown dengan format jam yang jelas
                 if cdSecs and cdSecs > 0 then
                     local displayH = math.floor(cdSecs / 3600)
                     local displayM = math.floor((cdSecs % 3600) / 60)
@@ -9077,62 +9263,76 @@ if MainTab then
         local function RunLochnessSyncLoop()
             if LochnessSyncThread then
                 pcall(function() task.cancel(LochnessSyncThread) end)
+                LochnessSyncThread = nil
             end
 
             LochnessSyncThread = task.spawn(function()
                 local isTeleportedToEvent = false
 
-                while true do
+                while autoJoinLochnessActive do
                     local isEventActive = false
                     pcall(function()
                         isEventActive = UpdateLochnessStatsUI()
                     end)
 
-                    if autoJoinLochnessActive then
-                        if isEventActive and not isTeleportedToEvent then
-                            local hrp = getHRP()
-                            if hrp and lastPositionBeforeLochness == nil then
-                                lastPositionBeforeLochness = { Pos = hrp.Position, Look = hrp.CFrame.LookVector }
-                                NotifyInfo("Lochness Event", "Posisi sebelum event disimpan.")
-                            end
-
-                            local targetCF = CFrame.new(LOCHNESS_POS, LOCHNESS_POS + LOCHNESS_LOOK) * CFrame.new(0, 0.5, 0)
-                            TeleportTo(targetCF)
-                            isTeleportedToEvent = true
-                            NotifySuccess("Lochness Event", "Event aktif! Teleport ke Ancient Lochness.")
-
-                        elseif isTeleportedToEvent and not isEventActive and lastPositionBeforeLochness ~= nil then
-                            NotifyInfo("Lochness Event", "Event selesai! Menunggu 15 detik sebelum kembali...")
-                            task.wait(15)
-
-                            if lastPositionBeforeLochness then
-                                local targetCF = CFrame.new(lastPositionBeforeLochness.Pos, lastPositionBeforeLochness.Pos + lastPositionBeforeLochness.Look) * CFrame.new(0, 0.5, 0)
-                                TeleportTo(targetCF)
-                                lastPositionBeforeLochness = nil
-                            end
-                            isTeleportedToEvent = false
-                            NotifySuccess("Lochness Event", "Kembali ke posisi semula.")
+                    if isEventActive and not isTeleportedToEvent then
+                        local hrp = getHRP()
+                        if hrp and lastPositionBeforeLochness == nil then
+                            lastPositionBeforeLochness = { Pos = hrp.Position, Look = hrp.CFrame.LookVector }
+                            NotifyInfo("Lochness Event", "Posisi sebelum event disimpan.")
                         end
+
+                        local targetCF = CFrame.new(LOCHNESS_POS, LOCHNESS_POS + LOCHNESS_LOOK) * CFrame.new(0, 0.5, 0)
+                        TeleportTo(targetCF)
+                        isTeleportedToEvent = true
+                        NotifySuccess("Lochness Event", "Event aktif! Teleport ke Ancient Lochness.")
+
+                    elseif isTeleportedToEvent and not isEventActive and lastPositionBeforeLochness ~= nil then
+                        NotifyInfo("Lochness Event", "Event selesai! Menunggu 15 detik sebelum kembali...")
+                        task.wait(15)
+
+                        if lastPositionBeforeLochness then
+                            local targetCF = CFrame.new(lastPositionBeforeLochness.Pos, lastPositionBeforeLochness.Pos + lastPositionBeforeLochness.Look) * CFrame.new(0, 0.5, 0)
+                            TeleportTo(targetCF)
+                            lastPositionBeforeLochness = nil
+                        end
+                        isTeleportedToEvent = false
+                        NotifySuccess("Lochness Event", "Kembali ke posisi semula.")
                     end
 
                     task.wait(0.5)
                 end
+                LochnessSyncThread = nil
             end)
         end
-
-        RunLochnessSyncLoop()
 
         Section_MainTab_Lochness:AddToggle("Toggle_AutoJoinLochness", {
             Title = "Auto Join Ancient Lochness Event",
             Description = "Otomatis Teleport ke Lochness saat event aktif, dan kembali ke posisi awal 15 detik setelah event selesai.",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 autoJoinLochnessActive = state
                 if state then
+                    RunLochnessSyncLoop()
                     NotifySuccess("Lochness Event", "Mulai memantau event Ancient Lochness.")
                 else
+                    if LochnessSyncThread then
+                        pcall(function() task.cancel(LochnessSyncThread) end)
+                        LochnessSyncThread = nil
+                    end
+                    UpdateLochnessStatsUI()
                     NotifyInfo("Lochness Event", "Pemantauan event Lochness dihentikan.")
                 end
+            end
+        })
+
+        Section_MainTab_Lochness:AddButton({
+            Title = "Refresh Lochness Status",
+            Description = "Periksa status event Ancient Lochness saat ini",
+            Callback = function()
+                UpdateLochnessStatsUI()
+                NotifyInfo("Lochness Event", "Status Lochness diperbarui.")
             end
         })
 
@@ -9251,16 +9451,6 @@ if MainTab then
             return doorStatus, missingList
         end
 
-        -- Periodic live update for Ruin Door UI
-        task.spawn(function()
-            while true do
-                pcall(function()
-                    UpdateRuinDoorUI()
-                end)
-                task.wait(1)
-            end
-        end)
-
         local function RunRuinDoorUnlockAttemptLoop()
             if AUTO_UNLOCK_RUIN_ATTEMPT_THREAD then
                 pcall(function() task.cancel(AUTO_UNLOCK_RUIN_ATTEMPT_THREAD) end)
@@ -9312,7 +9502,7 @@ if MainTab then
                         local missingItem = missingList and missingList[1] or nil
 
                         if missingItem then
-                            -- Jika ada item yang kurang, teleport ke Sacred Temple & beri tahu player
+
                             if not isFarming then
                                 local hrp = getHRP()
                                 if hrp and lastPositionBeforeRuin == nil then
@@ -9331,7 +9521,7 @@ if MainTab then
                             UpdateRuinDoorUI("Mencari: " .. missingItem .. " di Sacred Temple (Gunakan Auto Fishing Anda)")
                             task.wait(2)
                         else
-                            -- Semua 4 item sudah lengkap di tas!
+
                             if isFarming then
                                 NotifySuccess("Ruin Door", "Semua 4 item ikan terkumpul! Menuju Ruin Door...")
                                 isFarming = false
@@ -9376,6 +9566,7 @@ if MainTab then
             Description = "Teleport ke Sacred Temple jika item kurang (bebas pilih mode auto fishing), lalu ke Ruin Door membuka pintu.",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 AUTO_UNLOCK_RUIN_STATE = state
                 if state then
                     RunRuinAutoUnlockMainLoop()
@@ -9449,7 +9640,7 @@ if ExclusiveTab then
                 Config.UB.Settings.HookDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_1:AddToggle("Toggle_QuantumFishingBeta", { Title = "Quantum Fishing [Beta]", Default = false, Callback = function(val) needCast = true; onToggleUB(val) end })
+        Section_ExclusiveTab_1:AddToggle("Toggle_QuantumFishingBeta", { Title = "Quantum Fishing [Beta]", Default = false, Callback = function(val) if not _uiReady then return end; needCast = true; onToggleUB(val) end })
 
         local Section_ExclusiveTab_2 = ExclusiveTab:AddSection("Quantum Max", "rbxassetid://10747376931")
         Section_ExclusiveTab_2:AddDropdown("Dropdown_CastMode_2", {
@@ -9465,7 +9656,7 @@ if ExclusiveTab then
                 Config.UB.Settings.CastDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_2:AddToggle("Toggle_QuantumYTTA", { Title = "Quantum YTTA", Default = false, Callback = function(val) onToggleYTTA(val) end })
+        Section_ExclusiveTab_2:AddToggle("Toggle_QuantumYTTA", { Title = "Quantum YTTA", Default = false, Callback = function(val) if not _uiReady then return end; onToggleYTTA(val) end })
         Section_ExclusiveTab_2:AddSlider("Slider_JumlahNotifQuantumYTTA", {
             Title = "Jumlah Notif Quantum YTTA",
             Min = 1,
@@ -9502,6 +9693,7 @@ if ExclusiveTab then
         Section_ExclusiveTab_3:AddToggle("Toggle_LegitFishingAutoCatch", {
             Title = "Legit Fishing (Auto Catch)", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 onToggleLegitFishing(val)
             end
         })
@@ -9510,6 +9702,7 @@ if ExclusiveTab then
             Description = "Spam Perfection secara otomatis",
             Default = false,
             Callback = function(Value)
+                if not _uiReady then return end
                 Config.PerfectionEnchant = Value
                 if Value then
                     Config.HookNotif = true
@@ -9548,7 +9741,7 @@ if ExclusiveTab then
                 Config.QuantumV1.CastDelay = num
             end, Finished = true
         })
-        Section_ExclusiveTab_4:AddToggle("Toggle_QuantumV1NEW", { Title = "Quantum V1 [NEW]", Default = false, Callback = function(val) needCast = true; onToggleQuantumV1(val) end })
+        Section_ExclusiveTab_4:AddToggle("Toggle_QuantumV1NEW", { Title = "Quantum V1 [NEW]", Default = false, Callback = function(val) if not _uiReady then return end; needCast = true; onToggleQuantumV1(val) end })
 
         local Section_ExclusiveTab_5 = ExclusiveTab:AddSection("Quantum 1N [NEW]", "rbxassetid://10747376931")
         Section_ExclusiveTab_5:AddToggle("Toggle_UseCastMode_3", {
@@ -9581,6 +9774,7 @@ if ExclusiveTab then
             Title = "Quantum 1N [NEW]",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 needCast = true
                 onToggleQuantum1N(val)
             end
@@ -9621,6 +9815,7 @@ if ExclusiveTab then
             Title = "Instant Fishing",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 if val then
                     if Config.AutoCatch then onToggleLegitFishing(false) end
                     if Config.UB.Active then onToggleUB(false) end
@@ -9633,6 +9828,10 @@ if ExclusiveTab then
                     _currentNotifDelayDuration = NOTIF_DELAY_DURATION_INST
                     enableNotifDelay()
                     disableBlockNotif()
+                    EnsureAnimSpeedHook()
+                    EnsureCatchTrackingHooks()
+                    EnsureFishingCharHook()
+                    EnsureFishCaughtNotifHook()
                     UB_init()
                     equipRod()
                     task.wait(0.3)
@@ -9665,6 +9864,7 @@ if ExclusiveTab then
                         end
                     end)
                 else
+                    local wasActive = Config.InstantFishing.Active or Tasks.instantFishingTask ~= nil
                     Config.InstantFishing.Active = false
                     _G.NotifQueue = {}
                     _G.NotifActive = 0
@@ -9673,14 +9873,16 @@ if ExclusiveTab then
                         pcall(function() task.cancel(Tasks.instantFishingTask) end)
                         Tasks.instantFishingTask = nil
                     end
+                    if not wasActive then return end
                     safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
+                    CleanupFishingSystemsIfIdle()
                     NotifyWarning("Instant Fishing", "Dimatikan.")
                 end
             end
         })
 
 Config.InstantV2 = {
-    Active = false,   -- default mati, diatur lewat tombol
+    Active = false,
     CastMode = "Fast",
     UseCastMode = true,
     ForcePerfect = true,
@@ -9745,10 +9947,13 @@ end
 
 function startInstantV2()
     if Config.InstantV2.Active then return end
-    -- Matikan mode lain ...
     _currentNotifDelayDuration = NOTIF_DELAY_DURATION_INSTV2
     enableNotifDelay()
     enableBlockNotif()
+    EnsureAnimSpeedHook()
+    EnsureCatchTrackingHooks()
+    EnsureFishingCharHook()
+    EnsureFishCaughtNotifHook()
     UB_init()
     equipRod()
     task.wait(0.3)
@@ -9771,6 +9976,7 @@ function stopInstantV2()
             CallRemote(Config.UB.Remotes.CancelFishingInputs)
         end
     end)
+    CleanupFishingSystemsIfIdle()
     NotifyWarning("Instant V2", "Dimatikan.")
 end
 
@@ -9810,6 +10016,7 @@ Section_InstantV2:AddToggle("Toggle_EnableInstantFishingV2", {
     Title = "Enable Instant Fishing V2",
     Default = false,
     Callback = function(val)
+        if not _uiReady then return end
         if val then startInstantV2() else stopInstantV2() end
     end
 })
@@ -9914,7 +10121,7 @@ local function patchInstantBaitOverrideToCastPosition(enabled)
 
     if #foundRemotes == 0 then
         warn("[InstantBobber] No casting remote found. Using fallback polling (less instant).")
-       
+
         local player = game.Players.LocalPlayer
         InstantBobberState.fallbackConn = RunService.Heartbeat:Connect(function()
             if not InstantBobberState.instantOverrideActive then return end
@@ -9923,7 +10130,7 @@ local function patchInstantBaitOverrideToCastPosition(enabled)
             local character = player.Character
             local bobber = character:FindFirstChild("Bobber") or character:FindFirstChild("Bait")
             if not bobber then
-            
+
                 for _, child in ipairs(workspace:GetChildren()) do
                     if child:IsA("Model") and (child.Name == "Bobber" or child.Name == "Bait") then
                         bobber = child
@@ -9932,7 +10139,7 @@ local function patchInstantBaitOverrideToCastPosition(enabled)
                 end
             end
             if bobber and bobber:IsA("BasePart") and bobber.Parent then
-             
+
                 local root = character:FindFirstChild("HumanoidRootPart")
                 if root then
                     local forward = root.CFrame.LookVector * 10
@@ -9949,7 +10156,7 @@ local function patchInstantBaitOverrideToCastPosition(enabled)
         local now = tick()
         local cfolder = InstantBobberState.cosmeticFolder
         if not cfolder then
-         
+
             local ok, folder = pcall(function() return workspace:WaitForChild("CosmeticFolder", 0) end)
             if ok and folder then
                 InstantBobberState.cosmeticFolder = folder
@@ -9986,6 +10193,7 @@ Section_InstantBobber:AddToggle("Toggle_InstantBobber", {
     Description = "Bobber instantly moves to cast position without animation (uses BaitCastVisual remote)",
     Default = false,
     Callback = function(val)
+        if not _uiReady then return end
         patchInstantBaitOverrideToCastPosition(val)
         if val then
             NotifySuccess("Instant Bobber", "ON - Bobber will snap to cast position")
@@ -9999,7 +10207,6 @@ end
 
    local Section_ShopTab_5 = ExclusiveTab:AddSection("Auto Sell Fish", "rbxassetid://10747376931")
 
--- Dropdown untuk metode
 local sellMethodValues = {"Sell items using a loop / With Loop", "Sell items when you reach a certain limit / With Limit"}
 Section_ShopTab_5:AddDropdown("Dropdown_MetodeSell", {
     Title = "Metode Sell",
@@ -10009,7 +10216,6 @@ Section_ShopTab_5:AddDropdown("Dropdown_MetodeSell", {
     Multi = false
 })
 
--- Input nilai (detik atau jumlah ikan)
 Section_ShopTab_5:AddInput("Input_SellValue", {
     Title = "Sell Value",
     Placeholder = "50",
@@ -10021,14 +10227,21 @@ Section_ShopTab_5:AddInput("Input_SellValue", {
     Finished = true
 })
 
--- Toggle untuk mengaktifkan
 Section_ShopTab_5:AddToggle("Toggle_EnableAutoSell", {
     Title = "Enable Auto Sell",
     Default = false,
     Callback = function(val)
+        if not _uiReady then return end
         Config.AutoSellState = val
-        if val then RunAutoSellLoop()
-        else if Tasks.AutoSellThread then pcall(task.cancel, Tasks.AutoSellThread) end end
+        if val then
+            RunAutoSellLoop()
+        else
+            if Tasks.AutoSellThread then
+                pcall(task.cancel, Tasks.AutoSellThread)
+                Tasks.AutoSellThread = nil
+            end
+            CleanupCatchTrackingHooksIfIdle()
+        end
     end
 })
 
@@ -10303,7 +10516,6 @@ if MainTab then
                     task.wait(0.5)
                     ensurePickaxeEquipped()
 
-                    -- Tunggu 5 detik untuk deteksi crystal
                     NotifyInfo("Mining", "Menunggu 5 detik deteksi crystal...")
                     local waited = 0
                     while waited < 5 and ((isContinuous and _G.AutoMining) or (not isContinuous and _G.isMining)) do
@@ -10327,7 +10539,6 @@ if MainTab then
                         NotifyWarning("Mining", "Tidak ada crystal saat ini. Kembali ke posisi awal...")
                     end
 
-                    -- Balik ke tempat semula
                     TeleportTo(savedCFrame * CFrame.new(0, 20, 0))
                     task.wait(0.2)
                     TeleportTo(savedCFrame)
@@ -10339,7 +10550,7 @@ if MainTab then
                         NotifyInfo("Mining", "Kembali ke posisi semula. Lanjut scan berkala di tempat...")
                     end
                 else
-                    -- Scan berikutnya: Scan di tempat tanpa teleport
+
                     local crystals = getMineableNormalCrystals()
                     if #crystals > 0 then
                         NotifySuccess("Mining", "Crystal baru terdeteksi (" .. #crystals .. ")! Teleporting ke Crystal Depth...")
@@ -10354,14 +10565,12 @@ if MainTab then
                             task.wait(0.5)
                         end
 
-                        -- Balik ke tempat semula
                         TeleportTo(savedCFrame * CFrame.new(0, 20, 0))
                         task.wait(0.2)
                         TeleportTo(savedCFrame)
                         NotifySuccess("Mining", "Mining selesai! Kembali ke posisi semula & lanjut scan di tempat...")
                     end
 
-                    -- Delay antar scan di tempat
                     local delayCount = 0
                     while delayCount < 5 and _G.AutoMining do
                         task.wait(1)
@@ -10392,6 +10601,7 @@ if MainTab then
             Description = "Aktifkan untuk 1x mining semua crystal di Crystal Depth lalu otomatis mati",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 _G.AutoMining = state
                 if state then
                     if _G.AutoMiningThread then
@@ -10412,7 +10622,6 @@ if MainTab then
                 end
             end
         })
-
 
         local Section_MainTab_10 = MainTab:AddSection("Veilshard Mining (Lava Basin)", "rbxassetid://10723376114")
 
@@ -10540,7 +10749,6 @@ if MainTab then
                     task.wait(0.5)
                     ensurePickaxeEquipped()
 
-                    -- Tunggu 5 detik untuk deteksi crystal
                     NotifyInfo("Veilshard", "Menunggu 5 detik deteksi crystal...")
                     local waited = 0
                     while waited < 5 and ((isContinuous and _G.VeilshardMiningActive) or (not isContinuous and _G.isVeilshardMining)) do
@@ -10567,7 +10775,6 @@ if MainTab then
                         NotifyWarning("Veilshard", "Tidak ada crystal saat ini. Kembali ke posisi awal...")
                     end
 
-                    -- Balik ke tempat semula
                     TeleportTo(savedCFrame * CFrame.new(0, 50, 0))
                     task.wait(0.2)
                     TeleportTo(savedCFrame)
@@ -10579,7 +10786,7 @@ if MainTab then
                         NotifyInfo("Veilshard", "Kembali ke posisi semula. Lanjut scan berkala di tempat...")
                     end
                 else
-                    -- Scan berikutnya: Scan di tempat tanpa teleport
+
                     local crystals = getMineableVeilshardCrystals()
                     if #crystals > 0 then
                         NotifySuccess("Veilshard", "Veilshard crystal terdeteksi (" .. #crystals .. ")! Teleporting ke Lava Basin...")
@@ -10599,14 +10806,12 @@ if MainTab then
                             end
                         end
 
-                        -- Balik ke tempat semula
                         TeleportTo(savedCFrame * CFrame.new(0, 50, 0))
                         task.wait(0.2)
                         TeleportTo(savedCFrame)
                         NotifySuccess("Veilshard", "Mining selesai! Kembali ke posisi semula & lanjut scan di tempat...")
                     end
 
-                    -- Delay antar scan di tempat
                     local delayCount = 0
                     while delayCount < 5 and _G.VeilshardMiningActive do
                         task.wait(1)
@@ -10635,6 +10840,7 @@ if MainTab then
             Description = "Otomatis teleport ke Lava Basin & mining crystal (Anti-Detect loop)",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 _G.VeilshardMiningActive = state
                 if state then
                     if _G.VeilshardMiningThread then
@@ -10657,7 +10863,7 @@ if MainTab then
             end
         })
 
-        _G.QH_TreasureHopActive = _G.QH_TreasureHopActive or false
+        _G.QH_TreasureHopActive = false
         local function CheckAndHopForTreasure()
             if not _G.QH_TreasureHopActive then return end
 
@@ -11040,6 +11246,7 @@ if MainTab then
                 Description = "Auto scan Sunken Wreckage, teleport langsung ke peti, tunggu 4 detik, dan kembali",
                 Default = false,
                 Callback = function(val)
+                    if not _uiReady then return end
                     TH.Active = val
                     if val then
                         runHunt()
@@ -11084,6 +11291,7 @@ if MainTab then
                 Description = "Hop server terus sampai ketemu event Treasure Hunt (Sunken Wreckage)",
                 Default = false,
                 Callback = function(val)
+                    if not _uiReady then return end
                     if val then
                         StartAutoHopForTreasure()
                         NotifySuccess("Treasure Hop", "Auto-hop aktif! Mencari server dengan Treasure Hunt...")
@@ -11150,6 +11358,7 @@ if MainTab then
             Description = "Spawn otomatis dengan cooldown 1 jam",
             Default = false,
             Callback = function(Value)
+                if not _uiReady then return end
                 Config.AutoTotem = Value
                 if Value then
                     Tasks.totemTask = task.spawn(function()
@@ -11297,6 +11506,7 @@ if MainTab then
             Description = "Fast Teleport -> Pasang 3 totem minimal jarak -> Kembali ke posisi awal",
             Default = false,
             Callback = function(v)
+                if not _uiReady then return end
                 Config.AutoMixTotem = v
                 if v then
                     Tasks.mixTotemThread = task.spawn(function()
@@ -11385,6 +11595,7 @@ if MainTab then
         Section_MainTab_AutoFav:AddToggle("Toggle_AutoFavorite", {
             Title = "Auto Favorite", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 Config.AutoFavoriteState = val
                 if val then Tasks.AutoFavoriteThread = task.spawn(function() while Config.AutoFavoriteState do RunAutoFavLoop(false); task.wait(5) end end)
                 else if Tasks.AutoFavoriteThread then pcall(function() task.cancel(Tasks.AutoFavoriteThread) end) end end
@@ -11393,6 +11604,7 @@ if MainTab then
         Section_MainTab_AutoFav:AddToggle("Toggle_AutoUnfavorite", {
             Title = "Auto Unfavorite", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 Config.AutoUnfavoriteState = val
                 if val then Tasks.AutoUnfavoriteThread = task.spawn(function() while Config.AutoUnfavoriteState do RunAutoFavLoop(true); task.wait(5) end end)
                 else if Tasks.AutoUnfavoriteThread then pcall(function() task.cancel(Tasks.AutoUnfavoriteThread) end) end end
@@ -11540,7 +11752,6 @@ if FlyTab then
             refreshPlayerDropdown()
         end)
 
-
         local Section_FlyTab_3 = FlyTab:AddSection("Event Teleport", "rbxassetid://10734886004")
         local eventNames = {}; for name in pairs(eventData) do table.insert(eventNames, name) end; table.sort(eventNames)
         local eventValues = eventNames
@@ -11549,6 +11760,7 @@ if FlyTab then
             Title = "Hunt Teleport", Default = false,
             Description = "Auto teleport ke event yang sedang aktif (platform di atas air)",
             Callback = function(state)
+                if not _uiReady then return end
                 autoEventTPEnabled = state
                 if state then
                     if #selectedEvents == 0 then NotifyWarning("Hunt Teleport", "Pilih minimal 1 event!"); autoEventTPEnabled = false; return end
@@ -11709,6 +11921,7 @@ if ShopTab then
         Section_ShopTab_1:AddToggle("Toggle_AutoBuyWeather", {
             Title = "Auto Buy Weather", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.AutoBuyWeather = val
                 if val then
                     task.spawn(function()
@@ -11721,6 +11934,7 @@ if ShopTab then
                 end
             end
         })
+
         local Section_ShopTab_2 = ShopTab:AddSection("Buy Fishing Rod", "rbxassetid://10734952273")
         local rods = {["Luck Rod"]=79,["Carbon Rod"]=76,["Grass Rod"]=85,["Demascus Rod"]=77,["Ice Rod"]=78,["Lucky Rod"]=4,["Midnight Rod"]=80,["Steampunk Rod"]=6,["Chrome Rod"]=7,["Astral Rod"]=5,["Ares Rod"]=126,["Angler Rod"]=168,["Bamboo Rod"]=258}
         local rodNames = {"Luck Rod (350 Coins)","Carbon Rod (900 Coins)","Grass Rod (1.5k)","Demascus Rod (3k)","Ice Rod (5k)","Lucky Rod (15k)","Midnight Rod (50k)","Steampunk Rod (215k)","Chrome Rod (437k)","Astral Rod (1M)","Ares Rod (3M)","Angler Rod (8M)","Bamboo Rod (12M)"}
@@ -11768,6 +11982,7 @@ if ShopTab then
         Section_ShopTab_4:AddToggle("Toggle_AutoBuyBoat", {
             Title = "Auto Buy Boat", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 autoBuyBoatState = val
                 if val then
                     task.spawn(function()
@@ -12092,8 +12307,12 @@ if ShopTab then
             Description = "Loop beli item terus-menerus",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 BM.AutoBuyActive = val
                 if val then
+                    if not BM.Remote then
+                        BM.Remote = FindBMRemote()
+                    end
                     if not BM.SelectedItem then
                         NotifyError("Black Market", "Pilih item dulu!")
                         BM.AutoBuyActive = false
@@ -12109,13 +12328,6 @@ if ShopTab then
                 UpdateBMStatus()
             end
         })
-
-        task.delay(1, function()
-            pcall(function()
-                BM.Remote = FindBMRemote()
-                UpdateBMStatus()
-            end)
-        end)
  end)
 end
 
@@ -12124,19 +12336,29 @@ if MiscTab then
         local Section_MiscTab_1 = MiscTab:AddSection("Visual & Performance", "rbxassetid://10734963400")
 
         Section_MiscTab_1:AddToggle("Toggle_DisableQuantumPanel", {
-            Title = "Disable Quantum Panel",
-            Description = "Sembunyikan / matikan tampilan panel Ping, Notif & FPS Quantum",
+            Title = "Quantum Panel (Ping, Notif & FPS)",
+            Description = "Tampilkan panel monitoring Ping, Notif & FPS Quantum",
             Default = false,
             Callback = function(val)
-                _G.DisableQuantumPanel = val
-                local targetGui = statsPanelGui or _G.QuantumStatsPanelGui or (gethui and gethui():FindFirstChild("QuantumPanelV4")) or CoreGui:FindFirstChild("QuantumPanelV4") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("QuantumPanelV4"))
-                if targetGui then
-                    targetGui.Enabled = not val
-                end
+                if not _uiReady then return end
+                _G.DisableQuantumPanel = not val
                 if val then
-                    NotifyInfo("Quantum Panel", "Panel Ping & FPS disembunyikan.")
-                else
+                    if not statsPanelGui or not statsPanelGui.Parent then
+                        statsPanelGui = CreateQuantumPanel()
+                    else
+                        statsPanelGui.Enabled = true
+                    end
                     NotifySuccess("Quantum Panel", "Panel Ping & FPS ditampilkan.")
+                else
+                    if statsPanelGui then
+                        pcall(function() statsPanelGui:Destroy() end)
+                        statsPanelGui = nil
+                    end
+                    local existingPanel = (gethui and gethui():FindFirstChild("QuantumPanelV4")) or CoreGui:FindFirstChild("QuantumPanelV4") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("QuantumPanelV4"))
+                    if existingPanel then
+                        pcall(function() existingPanel:Destroy() end)
+                    end
+                    NotifyInfo("Quantum Panel", "Panel Ping & FPS dimatikan.")
                 end
             end
         })
@@ -12144,6 +12366,7 @@ if MiscTab then
         Section_MiscTab_1:AddToggle("Toggle_NoAnimation", {
             Title = "No Animation", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.NoAnimationEnabled = val
                 if val then
                     local char = LocalPlayer.Character; if char then SetupNoAnimation(char) end
@@ -12155,35 +12378,46 @@ if MiscTab then
             end
         })
 
-local renderEnabled = true
+        local renderEnabled = true
+        local renderLoopThread = nil
+        local renderCharConn = nil
 
-function setRender(state)  -- true = nyala, false = mati
-    renderEnabled = state
-    RunService:Set3dRenderingEnabled(state)
-    print(state and "[Render] 3D ENABLED" or "[Render] 3D DISABLED")
-end
-
--- Safety loop
-task.spawn(function()
-    while true do
-        task.wait(3)
-        RunService:Set3dRenderingEnabled(renderEnabled)
-    end
-end)
-
--- Reapply saat respawn
-LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(1)
-    RunService:Set3dRenderingEnabled(renderEnabled)
-end)
+        function setRender(state)
+            renderEnabled = state
+            RunService:Set3dRenderingEnabled(state)
+            print(state and "[Render] 3D ENABLED" or "[Render] 3D DISABLED")
+        end
 
         Section_MiscTab_1:AddToggle("Toggle_Disable3DRendering", {
             Title = "Disable 3D Rendering",
             Description = "Matikan semua tampilan 3D untuk performa ekstrem. UI tetap terlihat (tanpa layar hitam).",
             Default = false,
             Callback = function(state)
-                setRender(not state)   -- panggil fungsi global
+                if not _uiReady then return end
+                if renderLoopThread then
+                    pcall(function() task.cancel(renderLoopThread) end)
+                    renderLoopThread = nil
+                end
+                if renderCharConn then
+                    pcall(function() renderCharConn:Disconnect() end)
+                    renderCharConn = nil
+                end
+                setRender(not state)
                 if state then
+                    renderLoopThread = task.spawn(function()
+                        while not renderEnabled do
+                            task.wait(3)
+                            if not renderEnabled then
+                                RunService:Set3dRenderingEnabled(false)
+                            end
+                        end
+                    end)
+                    renderCharConn = LocalPlayer.CharacterAdded:Connect(function()
+                        task.wait(1)
+                        if not renderEnabled then
+                            RunService:Set3dRenderingEnabled(false)
+                        end
+                    end)
                     NotifySuccess("3D Rendering", "Dimatikan! (layar kosong/abu-abu)")
                 else
                     NotifyInfo("3D Rendering", "Dinyalakan kembali.")
@@ -12194,9 +12428,9 @@ end)
         Section_MiscTab_1:AddToggle("Toggle_UltraBrutalFPSBooster", {
             Title = "Ultra/Brutal FPS Booster", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 _G.UltraFPSActive = val
                 if val then
-                    -- ... kode FPS booster ...
                     NotifySuccess("Ultra FPS", "BRUTAL MODE AKTIF! FPS maksimal!")
                 else
                     NotifyInfo("Ultra FPS", "Dimatikan. Restart game untuk restore visual.")
@@ -12222,9 +12456,6 @@ end)
             return false
         end
 
-        -- =============================================
--- POTATO MODE - DIADAPTASI UNTUK MISCTAB
--- =============================================
 do
     local Terrain = workspace:FindFirstChildOfClass("Terrain")
     local Lighting = game:GetService("Lighting")
@@ -12434,12 +12665,12 @@ do
         _potato.origStates = { lighting = {}, water = {}, camera = {} }
     end
 
-    -- ===== TOGGLE DI MISCTAB =====
     Section_MiscTab_1:AddToggle("Toggle_PotatoMode", {
         Title = "Reduce Map (Potato Mode)",
         Description = "Hapus efek, turunkan kualitas, matikan shadow untuk FPS maksimal",
         Default = false,
         Callback = function(on)
+            if not _uiReady then return end
             _potato.enabled = on
             _potatoCleanup()
             if not on then
@@ -12476,7 +12707,7 @@ do
                     end
                 end
             end)
-            -- Hook untuk player baru dan objek baru
+
             table.insert(_potato.connections, Players.PlayerAdded:Connect(function(plr)
                 table.insert(_potato.connections, plr.CharacterAdded:Connect(function(char)
                     if not _potato.enabled then return end
@@ -12503,6 +12734,7 @@ end
         Section_MiscTab_1:AddToggle("Toggle_CleanScreenToggle", {
             Title = "Clean Screen (Toggle)", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 if val then
                     _cleanScreenActive = true
                     for _, gui in pairs(LocalPlayer.PlayerGui:GetChildren()) do
@@ -12558,6 +12790,7 @@ end
     Title = "Disable Notifications",
     Default = false,
     Callback = function(state)
+        if not _uiReady then return end
         local PlayerGui = LocalPlayer:FindFirstChild("PlayerGui")
         if PlayerGui then
             local NotifyGui = PlayerGui:FindFirstChild("Text Notifications")
@@ -12581,9 +12814,10 @@ end
             Title = "Disable VFX",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 if Controllers.VFX then
                     if val then
-                        -- disable VFX
+
                         if not _backupVFX then _backupVFX = {} end
                         for k, v in pairs(Controllers.VFX) do
                             if type(v) == "function" then
@@ -12603,7 +12837,6 @@ end
             end
         })
 
-        -- Disable Fish Caught (Small Notification)
         local fishNotifConnection = nil
         local function DisableFishCaught()
             local playerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -12621,6 +12854,7 @@ end
             end
             NotifySuccess("Fish Caught", "Notifikasi ikan dinonaktifkan!")
         end
+
         local function EnableFishCaught()
             if fishNotifConnection then fishNotifConnection:Disconnect(); fishNotifConnection = nil end
             NotifySuccess("Fish Caught", "Notifikasi ikan diaktifkan kembali!")
@@ -12630,62 +12864,66 @@ end
             Title = "Disable Fish Caught",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 if val then DisableFishCaught() else EnableFishCaught() end
             end
         })
 
-        -- Skip Cutscene
         local skipCutscene = false
         local replicateConn = nil
         local stopConn = nil
         local originalPlay = nil
         local originalStop = nil
-        local hooked = false
+        local cutsceneCtrlRef = nil
         Section_MiscTab_1:AddToggle("Toggle_SkipCutscene", {
             Title = "Skip Cutscene",
             Default = false,
             Callback = function(state)
+                if not _uiReady then return end
                 skipCutscene = state
-                if not replicateConn then
-                    local RE_ReplicateCutscene = GetServerRemote("RE/ReplicateCutscene") or GetServerRemote("ReplicateCutscene")
-                    if RE_ReplicateCutscene then
-                        replicateConn = RE_ReplicateCutscene.OnClientEvent:Connect(function(...)
-                            if skipCutscene then warn("Blocked ReplicateCutscene event!") end
-                        end)
-                    end
-                end
-                if not stopConn then
-                    local RE_StopCutscene = GetServerRemote("RE/StopCutscene") or GetServerRemote("StopCutscene")
-                    if RE_StopCutscene then
-                        stopConn = RE_StopCutscene.OnClientEvent:Connect(function()
-                            if skipCutscene then warn("Blocked StopCutscene event!") end
-                        end)
-                    end
-                end
-                if hooked then return end
-                hooked = true
-                task.spawn(function()
-                    local ok, CutsceneController = pcall(function()
-                        return require(ReplicatedStorage.Controllers.CutsceneController)
-                    end)
-                    if not ok or not CutsceneController then warn("CutsceneController not found.") return end
-                    originalPlay = originalPlay or CutsceneController.Play
-                    originalStop = originalStop or CutsceneController.Stop
-                    while true do
-                        if skipCutscene then
-                            CutsceneController.Play = function(...) warn("Cutscene skipped (Play).") end
-                            CutsceneController.Stop = function(...) warn("Cutscene skipped (Stop).") end
-                        else
-                            CutsceneController.Play = originalPlay
-                            CutsceneController.Stop = originalStop
+                if state then
+                    if not replicateConn then
+                        local RE_ReplicateCutscene = GetServerRemote("RE/ReplicateCutscene") or GetServerRemote("ReplicateCutscene")
+                        if RE_ReplicateCutscene then
+                            replicateConn = RE_ReplicateCutscene.OnClientEvent:Connect(function()
+                            end)
                         end
-                        task.wait(0.25)
                     end
-                end)
+                    if not stopConn then
+                        local RE_StopCutscene = GetServerRemote("RE/StopCutscene") or GetServerRemote("StopCutscene")
+                        if RE_StopCutscene then
+                            stopConn = RE_StopCutscene.OnClientEvent:Connect(function()
+                            end)
+                        end
+                    end
+                    pcall(function()
+                        if not cutsceneCtrlRef then
+                            cutsceneCtrlRef = require(ReplicatedStorage.Controllers.CutsceneController)
+                        end
+                        if cutsceneCtrlRef then
+                            originalPlay = originalPlay or cutsceneCtrlRef.Play
+                            originalStop = originalStop or cutsceneCtrlRef.Stop
+                            cutsceneCtrlRef.Play = function() end
+                            cutsceneCtrlRef.Stop = function() end
+                        end
+                    end)
+                else
+                    if replicateConn then
+                        pcall(function() replicateConn:Disconnect() end)
+                        replicateConn = nil
+                    end
+                    if stopConn then
+                        pcall(function() stopConn:Disconnect() end)
+                        stopConn = nil
+                    end
+                    if cutsceneCtrlRef then
+                        if originalPlay then cutsceneCtrlRef.Play = originalPlay end
+                        if originalStop then cutsceneCtrlRef.Stop = originalStop end
+                    end
+                end
             end
         })
 
-        -- Disable Fishing Effect
         local delEffects = false
         local effectsConnection = nil
         local effectsLoopThread = nil
@@ -12735,14 +12973,14 @@ end
         Section_MiscTab_1:AddToggle("Toggle_DisableFishingEffect", {
             Title = "Disable Fishing Effect",
             Default = false,
-            Callback = function(val) toggleDisableFishingEffect(val) end
+            Callback = function(val) if not _uiReady then return end; toggleDisableFishingEffect(val) end
         })
 
-        -- Fullbright
         local _fullbrightBackup = {}
         Section_MiscTab_1:AddToggle("Toggle_Fullbright", {
             Title = "Fullbright", Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 pcall(function()
                     if val then
                         _fullbrightBackup.Brightness = Lighting.Brightness
@@ -12771,12 +13009,12 @@ end
             end
         })
 
-                -- Anti-AFK
         local Section_MiscTab_3 = MiscTab:AddSection("Anti-AFK", "rbxassetid://10734963400")
         local _antiAfkConn = nil
         Section_MiscTab_3:AddToggle("Toggle_AntiAFK", {
             Title = "Anti-AFK", Default = false,
             Callback = function(value)
+                if not _uiReady then return end
                 _G.AntiAFKEnabled = value
                 if _antiAfkConn then
                     pcall(function() _antiAfkConn:Disconnect() end)
@@ -12834,8 +13072,8 @@ end
                 end
             end
         })
-    end) -- tutup pcall
-end -- tutup if MiscTab
+    end)
+end
 
 if QuestTab then
     pcall(function()
@@ -12943,7 +13181,7 @@ if QuestTab then
         local GhostfinQuest = {
             Active = false, Phase = "Idle",
             SecretCaught = 0, MythicCaught = 0, RareEpicCaught = 0,
-            Thread = nil, StatusLabel = nil, HooksSetup = false, IsRunning = false,
+            Thread = nil, PollThread = nil, Conns = {}, StatusLabel = nil, HooksSetup = false, IsRunning = false,
         }
 
         local function UpdateGhostfinStatus()
@@ -12964,9 +13202,23 @@ if QuestTab then
             SafeUpdateParagraph(GhostfinQuest.StatusLabel, txt)
         end
 
+        local function CleanupGhostfinHooks()
+            GhostfinQuest.HooksSetup = false
+            if GhostfinQuest.PollThread then
+                pcall(function() task.cancel(GhostfinQuest.PollThread) end)
+                GhostfinQuest.PollThread = nil
+            end
+            for _, conn in ipairs(GhostfinQuest.Conns) do
+                pcall(function() conn:Disconnect() end)
+            end
+            table.clear(GhostfinQuest.Conns)
+            CleanupCatchTrackingHooksIfIdle()
+        end
+
         local function SetupGhostfinHooks()
             if GhostfinQuest.HooksSetup then return end
             GhostfinQuest.HooksSetup = true
+            EnsureCatchTrackingHooks()
 
             local function OnFish(args)
                 if not GhostfinQuest.Active then return end
@@ -12998,10 +13250,10 @@ if QuestTab then
             end
 
             local lastNotifCount = 0
-            task.spawn(function()
-                while true do
+            GhostfinQuest.PollThread = task.spawn(function()
+                while GhostfinQuest.Active do
                     task.wait(1)
-                    if not GhostfinQuest.Active then continue end
+                    if not GhostfinQuest.Active then break end
                     local currentNotif = _G.SavedData and _G.SavedData.FishNotif
                     if currentNotif and #currentNotif > 0 then
                         if #currentNotif ~= lastNotifCount then
@@ -13010,18 +13262,19 @@ if QuestTab then
                         end
                     end
                 end
+                GhostfinQuest.PollThread = nil
             end)
 
             if Events.fishNotif then
-                pcall(function() Events.fishNotif.OnClientEvent:Connect(function(...) OnFish({...}) end) end)
+                pcall(function() table.insert(GhostfinQuest.Conns, Events.fishNotif.OnClientEvent:Connect(function(...) OnFish({...}) end)) end)
             end
             local fishCaughtRemote = GetServerRemote("RE/FishCaught")
             if fishCaughtRemote then
-                pcall(function() fishCaughtRemote.OnClientEvent:Connect(function(...) OnFish({...}) end) end)
+                pcall(function() table.insert(GhostfinQuest.Conns, fishCaughtRemote.OnClientEvent:Connect(function(...) OnFish({...}) end)) end)
             end
             local caughtVisualRemote = GetServerRemote("RE/CaughtFishVisual")
             if caughtVisualRemote then
-                pcall(function() caughtVisualRemote.OnClientEvent:Connect(function(...) OnFish({...}) end) end)
+                pcall(function() table.insert(GhostfinQuest.Conns, caughtVisualRemote.OnClientEvent:Connect(function(...) OnFish({...}) end)) end)
             end
 
             pcall(function()
@@ -13038,7 +13291,8 @@ if QuestTab then
                 if not remotes then return end
                 local Event = remotes:FindFirstChild("Set")
                 if not Event then return end
-                Event.OnClientEvent:Connect(function(...)
+                table.insert(GhostfinQuest.Conns, Event.OnClientEvent:Connect(function(...)
+                    if not GhostfinQuest.Active then return end
                     local Args = {...}
                     if type(Args[2]) == "table" then
                         local category = Args[2][1]
@@ -13049,7 +13303,7 @@ if QuestTab then
                             end
                         end
                     end
-                end)
+                end))
             end)
         end
 
@@ -13104,13 +13358,14 @@ if QuestTab then
 
             GhostfinQuest.IsRunning = false
             if not GhostfinQuest.Active then GhostfinQuest.Phase = "Idle" end
+            CleanupGhostfinHooks()
             UpdateGhostfinStatus()
         end
 
         local ElementQuest = {
             Active = false, Phase = "Idle",
             AncientJungleSecret = 0, SacredTempleSecret = 0,
-            Thread = nil, StatusLabel = nil, HooksSetup = false, IsRunning = false,
+            Thread = nil, PollThread = nil, Conns = {}, StatusLabel = nil, HooksSetup = false, IsRunning = false,
         }
 
         local function UpdateElementStatus()
@@ -13137,9 +13392,23 @@ if QuestTab then
             SafeUpdateParagraph(ElementQuest.StatusLabel, txt)
         end
 
+        local function CleanupElementHooks()
+            ElementQuest.HooksSetup = false
+            if ElementQuest.PollThread then
+                pcall(function() task.cancel(ElementQuest.PollThread) end)
+                ElementQuest.PollThread = nil
+            end
+            for _, conn in ipairs(ElementQuest.Conns) do
+                pcall(function() conn:Disconnect() end)
+            end
+            table.clear(ElementQuest.Conns)
+            CleanupCatchTrackingHooksIfIdle()
+        end
+
         local function SetupElementHooks()
             if ElementQuest.HooksSetup then return end
             ElementQuest.HooksSetup = true
+            EnsureCatchTrackingHooks()
 
             local function OnFish(args)
                 if not ElementQuest.Active then return end
@@ -13161,10 +13430,10 @@ if QuestTab then
             end
 
             local lastNotifCount = 0
-            task.spawn(function()
-                while true do
+            ElementQuest.PollThread = task.spawn(function()
+                while ElementQuest.Active do
                     task.wait(1)
-                    if not ElementQuest.Active then continue end
+                    if not ElementQuest.Active then break end
                     local currentNotif = _G.SavedData and _G.SavedData.FishNotif
                     if currentNotif and #currentNotif > 0 then
                         if #currentNotif ~= lastNotifCount then
@@ -13173,18 +13442,19 @@ if QuestTab then
                         end
                     end
                 end
+                ElementQuest.PollThread = nil
             end)
 
             if Events.fishNotif then
-                pcall(function() Events.fishNotif.OnClientEvent:Connect(function(...) OnFish({...}) end) end)
+                pcall(function() table.insert(ElementQuest.Conns, Events.fishNotif.OnClientEvent:Connect(function(...) OnFish({...}) end)) end)
             end
             local fishCaughtRemote = GetServerRemote("RE/FishCaught")
             if fishCaughtRemote then
-                pcall(function() fishCaughtRemote.OnClientEvent:Connect(function(...) OnFish({...}) end) end)
+                pcall(function() table.insert(ElementQuest.Conns, fishCaughtRemote.OnClientEvent:Connect(function(...) OnFish({...}) end)) end)
             end
             local caughtVisualRemote = GetServerRemote("RE/CaughtFishVisual")
             if caughtVisualRemote then
-                pcall(function() caughtVisualRemote.OnClientEvent:Connect(function(...) OnFish({...}) end) end)
+                pcall(function() table.insert(ElementQuest.Conns, caughtVisualRemote.OnClientEvent:Connect(function(...) OnFish({...}) end)) end)
             end
         end
 
@@ -13280,6 +13550,7 @@ if QuestTab then
 
             ElementQuest.IsRunning = false
             if not ElementQuest.Active then ElementQuest.Phase = "Idle" end
+            CleanupElementHooks()
             UpdateElementStatus()
         end
 
@@ -13310,6 +13581,7 @@ if QuestTab then
             Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 pcall(function()
                     if val then
                         GhostfinQuest.SecretCaught = 0
@@ -13320,6 +13592,7 @@ if QuestTab then
                     else
                         GhostfinQuest.Active = false
                         if GhostfinQuest.Thread then pcall(function() task.cancel(GhostfinQuest.Thread) end); GhostfinQuest.Thread = nil end
+                        CleanupGhostfinHooks()
                         GhostfinQuest.Phase = "Idle"
                         GhostfinQuest.IsRunning = false
                         UpdateGhostfinStatus()
@@ -13370,6 +13643,7 @@ if QuestTab then
             Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
             Default = false,
             Callback = function(val)
+                if not _uiReady then return end
                 pcall(function()
                     if val then
                         ElementQuest.AncientJungleSecret = 0
@@ -13379,6 +13653,7 @@ if QuestTab then
                     else
                         ElementQuest.Active = false
                         if ElementQuest.Thread then pcall(function() task.cancel(ElementQuest.Thread) end); ElementQuest.Thread = nil end
+                        CleanupElementHooks()
                         ElementQuest.Phase = "Idle"
                         ElementQuest.IsRunning = false
                         UpdateElementStatus()
@@ -13422,7 +13697,7 @@ if QuestTab then
             end
         })
 
-        _G.ESP_Master = _G.ESP_Master or false
+        _G.ESP_Master = false
         if _G.ESP_Treasure == nil then _G.ESP_Treasure = true end
         if _G.ESP_Hunt == nil then _G.ESP_Hunt = true end
         if _G.ESP_Veilshard == nil then _G.ESP_Veilshard = true end
@@ -13759,8 +14034,6 @@ if QuestTab then
                 end
             end
 
-
-
             for inst, info in pairs(activeItems) do
                 local entry = ESP_Cache[inst]
                 if not entry or not entry.Billboard or not entry.Billboard.Parent or entry.TargetPart ~= info.TargetPart then
@@ -13782,12 +14055,7 @@ if QuestTab then
             end
         end
 
-        task.spawn(function()
-            while true do
-                task.wait(0.2)
-                pcall(UpdateESPEngine)
-            end
-        end)
+        local espLoopThread = nil
 
         if VisualTab then
             pcall(function()
@@ -13798,8 +14066,24 @@ if QuestTab then
                     Description = "Aktifkan master ESP",
                     Default = false,
                     Callback = function(val)
+                        if not _uiReady then return end
                         _G.ESP_Master = val
-                        if not val then
+                        if val then
+                            if espLoopThread then
+                                pcall(function() task.cancel(espLoopThread) end)
+                            end
+                            espLoopThread = task.spawn(function()
+                                while _G.ESP_Master do
+                                    pcall(UpdateESPEngine)
+                                    task.wait(0.2)
+                                end
+                                espLoopThread = nil
+                            end)
+                        else
+                            if espLoopThread then
+                                pcall(function() task.cancel(espLoopThread) end)
+                                espLoopThread = nil
+                            end
                             ClearAllESP()
                         end
                     end
@@ -13991,42 +14275,20 @@ if QuestTab then
                 })
             end)
         end
-
-        task.spawn(function()
-            while true do
-                task.wait(5)
-                pcall(function()
-                    UpdateGhostfinStatus()
-                    UpdateElementStatus()
-                end)
-            end
-        end)
-
-        task.delay(3, function()
-            pcall(function()
-                UpdateGhostfinStatus()
-                UpdateElementStatus()
-            end)
-        end)
     end)
 end
+
+_uiReady = true
+
 pcall(function()
     Fluent:Notify({
         Title = "Quantum | ID",
         Content = "Loaded! Remotes: " .. loadedCount .. " | Failed: " .. failedCount .. " | Map: " .. (isSupported and supportedMaps["121864768012064"] or mapName),
         Duration = 5,
-        Icon = "rbxassetid://139950445307554"
+        Icon = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
     })
 end)
 
 task.delay(1.5, function()
     _scriptInitialized = true
-end)
-
-pcall(function()
-    task.wait(5)
-    if _G.QH_TreasureHopActive then
-        NotifyInfo("Treasure Hop", "Auto-hop masih aktif! Checking server...")
-        task.spawn(CheckAndHopForTreasure)
-    end
 end)
