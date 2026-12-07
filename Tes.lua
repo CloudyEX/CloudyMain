@@ -1871,7 +1871,6 @@ local function legit_fishing_loop()
 
     while Config.AutoCatch do
         local ok, err = pcall(function()
-            ensureRodEquipped(false)
             local currentTime = tick()
 
             if charge and charge.Parent then
@@ -1989,7 +1988,6 @@ end
 local function ub_loop()
     while Config.UB.Active do
         local ok, err = pcall(function()
-            ensureRodEquipped()
             local currentTime = tick()
             task.wait(GetCastingWait(Config.UB.Settings.CastDelay))
             needCast = false
@@ -2014,7 +2012,6 @@ end
 local function quantum_v1_loop()
     while Config.QuantumV1.Active do
         local ok, err = pcall(function()
-            ensureRodEquipped()
             local currentTime = tick()
             task.wait(GetCastingWait(Config.QuantumV1.CastDelay))
             needCast = false
@@ -2034,7 +2031,6 @@ end
 local function quantum_1n_loop()
     while Config.Quantum1N.Active do
         local ok, err = pcall(function()
-            ensureRodEquipped()
             local currentTime = tick()
             task.wait(GetCastingWait(Config.Quantum1N.CastDelay))
             needCast = false
@@ -9827,7 +9823,6 @@ if ExclusiveTab then
                     Tasks.instantFishingTask = task.spawn(function()
                         while Config.InstantFishing.Active do
                             local ok, err = pcall(function()
-                                ensureRodEquipped()
                                 local currentTime = tick()
                                 task.wait(GetCastingWait(Config.InstantFishing.CastDelay))
                                 needCast = false
@@ -9892,7 +9887,6 @@ local function instantV2_loop()
 
     while cfg.Active do
         local success, err = pcall(function()
-            ensureRodEquipped()
             local t0 = workspace:GetServerTimeNow()
 
             if Charge then
