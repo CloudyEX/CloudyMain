@@ -96,9 +96,56 @@ local a, b = {
     }
 }
 
+local _cloneref = (typeof(cloneref) == "function" and cloneref)
+    or (typeof(clonereference) == "function" and clonereference)
+    or function(obj) return obj end
+
+local function _svc(name)
+    local ok, s = pcall(game.GetService, game, name)
+    if ok and s then
+        return _cloneref(s)
+    end
+    return nil
+end
+
+local _UIState = {
+    ShineEnabled = false,
+    WindowTransparent = false,
+    RefreshOpenDropdownShine = nil,
+    ManagerDropdowns = {},
+    WindowInteracting = false,
+    ButtonGradients = {
+        Background = ColorSequence.new {
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 20, 30)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 16, 24))
+        },
+        Stroke = ColorSequence.new {
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 40, 50)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 20, 30))
+        }
+    }
+}
+
+local function _randomGuiName()
+    local ok, guid = pcall(function()
+        local hs = _svc("HttpService")
+        return hs and hs:GenerateGUID(false)
+    end)
+    if ok and type(guid) == "string" then
+        return guid:gsub("%-", ""):sub(1, 16)
+    end
+    local chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    local out = {}
+    for i = 1, 16 do
+        local idx = math.random(1, #chars)
+        out[i] = chars:sub(idx, idx)
+    end
+    return table.concat(out)
+end
+
 local Animation
 do
-    local _RunService = game:GetService("RunService")
+    local _RunService = _svc("RunService")
     local _conns = {}
     local _shineObjs = {}
     local _strokeObjs = {}
@@ -111,7 +158,7 @@ do
         table.clear(_shineObjs)
         table.clear(_strokeObjs)
 
-        if not theme or not root or getgenv().ShineEnabled ~= true or not theme.ShineEnabled or not theme.Shine then return end
+        if not theme or not root or _UIState.ShineEnabled ~= true or not theme.ShineEnabled or not theme.Shine then return end
         local ShineConfig   = theme.Shine
         local Speed         = ShineConfig.Speed         or 0.5
         local RotationSpeed = ShineConfig.RotationSpeed or 25
@@ -132,7 +179,7 @@ do
 
         local conn
         conn = _RunService.Heartbeat:Connect(function(dt)
-            if getgenv().ShineEnabled ~= true or (#_shineObjs == 0 and #_strokeObjs == 0) then
+            if _UIState.ShineEnabled ~= true or (#_shineObjs == 0 and #_strokeObjs == 0) then
                 if conn then conn:Disconnect() end
                 return
             end
@@ -171,42 +218,36 @@ do
     end
 end
 if not Animation then Animation = {Apply = function() end} end
-getgenv().ShineEnabled = false
-getgenv().WindowTransparent = getgenv().WindowTransparent or false
-getgenv()._FluentProRefreshOpenDropdownShine = nil
-getgenv()._FluentProManagerDropdowns = {}
-getgenv().ButtonGradients = {
-    Background = ColorSequence.new {
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 20, 30)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 16, 24))
-    },
-    Stroke = ColorSequence.new {
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 40, 50)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 20, 30))
-    }
-}
 
 local aa = {
     function()
         local c, d, e, f, g = b(1)
+        local _ws = _svc("Workspace")
+        local _pl = _svc("Players")
         local h, i, j, k, l, m =
-            game:GetService "Lighting",
-            game:GetService "RunService",
-            game:GetService "Players".LocalPlayer,
-            game:GetService "UserInputService",
-            game:GetService "TweenService",
-            game:GetService "Workspace".CurrentCamera
+            _svc("Lighting"),
+            _svc("RunService"),
+            _pl and _pl.LocalPlayer,
+            _svc("UserInputService"),
+            _svc("TweenService"),
+            _ws and _ws.CurrentCamera
         local n, o = j and j:GetMouse() or nil, d
         local p, q, r, s = e(o.Creator), e(o.Elements), e(o.Acrylic), o.Components
         local t, u = e(s.Notification), p.New
         local targetContainer = nil
         local containerType = "Unknown"
 
+        local function _getLocalPlayerGui()
+            local lp = j or (_pl and _pl.LocalPlayer)
+            return lp and lp:FindFirstChildOfClass("PlayerGui")
+        end
+
         pcall(function()
             if typeof(gethui) == "function" then
-                local h = gethui()
-                if typeof(h) == "Instance" then
-                    targetContainer = h
+                local hGui = gethui()
+                local pg = _getLocalPlayerGui()
+                if typeof(hGui) == "Instance" and hGui ~= game and hGui ~= pg then
+                    targetContainer = _cloneref(hGui)
                     containerType = "gethui"
                 end
             end
@@ -214,8 +255,7 @@ local aa = {
 
         if not targetContainer then
             pcall(function()
-                local rawCore = game:GetService("CoreGui")
-                local core = (cloneref and cloneref(rawCore)) or rawCore
+                local core = _svc("CoreGui")
                 if typeof(core) == "Instance" then
                     targetContainer = core
                     containerType = "CoreGui"
@@ -223,20 +263,21 @@ local aa = {
             end)
         end
 
-        if not targetContainer then
+        local function _applyProtectGui(gui)
             pcall(function()
-                local lp = j or game:GetService("Players").LocalPlayer
-                local pg = (lp and lp:FindFirstChildOfClass("PlayerGui")) or (lp and lp:WaitForChild("PlayerGui", 3))
-                if typeof(pg) == "Instance" then
-                    targetContainer = pg
-                    containerType = "PlayerGui"
+                if syn and syn.protect_gui then
+                    syn.protect_gui(gui)
+                elseif protectgui then
+                    protectgui(gui)
+                elseif protect_gui then
+                    protect_gui(gui)
                 end
             end)
         end
 
         local function createProtectedGui(props, defaultName)
             local gui = Instance.new("ScreenGui")
-            gui.Name = defaultName or "QuantumUI"
+            gui.Name = _randomGuiName()
             gui.Enabled = true
             gui.ResetOnSpawn = false
             gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -250,30 +291,73 @@ local aa = {
                 end
             end
 
-            pcall(function()
-                if syn and syn.protect_gui then
-                    syn.protect_gui(gui)
-                elseif protectgui then
-                    protectgui(gui)
-                elseif protect_gui then
-                    protect_gui(gui)
-                end
-            end)
+            local placed = false
 
-            if targetContainer then
-                local ok = pcall(function()
+            if targetContainer and containerType == "gethui" then
+                placed = pcall(function()
                     gui.Parent = targetContainer
                 end)
-                if not ok then
+            end
+
+            if not placed then
+                local core = (containerType == "CoreGui" and targetContainer) or _svc("CoreGui")
+                if typeof(core) == "Instance" then
+                    _applyProtectGui(gui)
+                    placed = pcall(function()
+                        gui.Parent = core
+                    end)
+                    if not placed then
+                        local rbxGui = core:FindFirstChild("RobloxGui")
+                        if typeof(rbxGui) == "Instance" then
+                            placed = pcall(function()
+                                gui.Parent = _cloneref(rbxGui)
+                            end)
+                        end
+                    end
+                    if not placed then
+                        local rawGui = Instance.new("ScreenGui")
+                        rawGui.Name = gui.Name
+                        rawGui.Enabled = gui.Enabled
+                        rawGui.ResetOnSpawn = gui.ResetOnSpawn
+                        rawGui.ZIndexBehavior = gui.ZIndexBehavior
+                        rawGui.IgnoreGuiInset = gui.IgnoreGuiInset
+                        if props then
+                            for k, v in pairs(props) do
+                                if k ~= "Parent" and k ~= "Name" then
+                                    pcall(function() rawGui[k] = v end)
+                                end
+                            end
+                        end
+                        placed = pcall(function()
+                            rawGui.Parent = core
+                        end)
+                        if placed then
+                            pcall(function() gui:Destroy() end)
+                            gui = rawGui
+                            containerType = "CoreGui"
+                        else
+                            pcall(function() rawGui:Destroy() end)
+                        end
+                    end
+                end
+            end
+
+            if not placed then
+                local allowPg = false
+                pcall(function()
+                    allowPg = (typeof(getgenv) == "function" and getgenv().QUANTUM_ALLOW_PLAYERGUI == true)
+                end)
+                if allowPg then
                     pcall(function()
-                        local lp = j or game:GetService("Players").LocalPlayer
-                        local pg = (lp and lp:FindFirstChildOfClass("PlayerGui")) or (lp and lp:WaitForChild("PlayerGui", 3))
+                        local pg = _getLocalPlayerGui() or (j and j:WaitForChild("PlayerGui", 3))
                         if pg then
-                            targetContainer = pg
                             containerType = "PlayerGui"
                             gui.Parent = pg
+                            placed = true
                         end
                     end)
+                else
+                    warn("[UI] gethui/CoreGui unavailable; skipped PlayerGui fallback to prevent FindFirstChild detection.")
                 end
             end
 
@@ -346,7 +430,11 @@ local aa = {
                 t2.Font = Enum.Font.Gotham
                 t2.TextWrapped = true
                 t2.TextXAlignment = Enum.TextXAlignment.Left
-                game:GetService("Debris"):AddItem(sg, 10)
+                task.delay(10, function()
+                    pcall(function()
+                        if sg then sg:Destroy() end
+                    end)
+                end)
             end)
         end
         function x.SafeCallback(y, z, ...)
@@ -582,7 +670,7 @@ local aa = {
         end
 
         local _marqueeConns = {}
-        local _TS_svc = game:GetService("TextService")
+        local _TS_svc = _svc("TextService")
         local function _measureText(label)
             local w = 0
             pcall(function() w = label.TextBounds.X end)
@@ -799,18 +887,18 @@ local aa = {
                 task.spawn(function()
                     local DiscordAPI = "https://discord.com/api/v10/invites/" .. code .. "?with_counts=true&with_expiration=true"
                     local ok, data = pcall(function()
-                        local RS = game:GetService("ReplicatedStorage")
+                        local RS = _svc("ReplicatedStorage")
                         local remote = RS:FindFirstChild("GetDiscordInviteData")
                         if remote then return remote:InvokeServer(code) end
                         local req = (syn and syn.request) or (http and http.request) or http_request or request
                         if req then
                             local res = req({Url=DiscordAPI, Method="GET", Headers={["User-Agent"]="RobloxBot/1.0",["Accept"]="application/json"}})
                             if res and res.Body and #res.Body > 2 then
-                                return game:GetService("HttpService"):JSONDecode(res.Body)
+                                return _svc("HttpService"):JSONDecode(res.Body)
                             end
                         end
-                        local body = game:GetService("HttpService"):GetAsync(DiscordAPI, true)
-                        if body then return game:GetService("HttpService"):JSONDecode(body) end
+                        local body = _svc("HttpService"):GetAsync(DiscordAPI, true)
+                        if body then return _svc("HttpService"):JSONDecode(body) end
                     end)
                     if ok and data and data.guild then
                         local guild = data.guild
@@ -873,7 +961,7 @@ local aa = {
         z.AddViewport = function(C, Config)
             Config = Config or {}
             local lib = x
-            local _UIS = game:GetService("UserInputService")
+            local _UIS = _svc("UserInputService")
             local _Creator = p
 
             local height     = Config.Height      or 200
@@ -1240,7 +1328,7 @@ local aa = {
                     end
                 end)
             end
-            getgenv().WindowTransparent = D and true or false
+            _UIState.WindowTransparent = D and true or false
         end
         local errorHints = {
             {"attempt to index nil",             "Did you forget to define a variable?"},
@@ -1290,7 +1378,7 @@ local aa = {
             return t:New(parseNotifyError(D))
         end
 
-        local httpService = game:GetService("HttpService")
+        local httpService = _svc("HttpService")
         local SaveManager = {}
         SaveManager.Folder = "FluentSettings"
         SaveManager.Ignore = {}
@@ -1576,14 +1664,14 @@ local aa = {
             })
             InterfaceTheme:SetValue(Settings.Theme)
             section:AddToggle("AnimationToggle",{Title="Animated Window",Description="Enables shine/stroke animation on theme.",Icon="solar/stars-bold",Default=Settings.Animated,Callback=function(Value)
-                getgenv().ShineEnabled=Value; Settings.Animated=Value; InterfaceManager:SaveSettings()
+                _UIState.ShineEnabled=Value; Settings.Animated=Value; InterfaceManager:SaveSettings()
                 Library:SetTheme(Library.Theme)
-                if getgenv()._FluentProRefreshOpenDropdownShine then getgenv()._FluentProRefreshOpenDropdownShine() end
+                if _UIState.RefreshOpenDropdownShine then _UIState.RefreshOpenDropdownShine() end
             end})
             section:AddToggle("TransparentToggle",{Title="Transparency",Description="Makes the interface transparent.",Icon="solar/eye-bold",Default=Settings.Transparency,Callback=function(Value)
                 Library:ToggleTransparency(Value); Settings.Transparency=Value; InterfaceManager:SaveSettings()
-                if getgenv()._FluentProManagerDropdowns then
-                    for _, fn in ipairs(getgenv()._FluentProManagerDropdowns) do pcall(fn) end
+                if _UIState.ManagerDropdowns then
+                    for _, fn in ipairs(_UIState.ManagerDropdowns) do pcall(fn) end
                 end
             end})
             section:AddToggle("DisableBGToggle",{Title="Disable Background Images",Description="Hides theme background images.",Icon="solar/eye-closed-bold",Default=Settings.DisableBG or false,Callback=function(Value)
@@ -1801,7 +1889,7 @@ local aa = {
             local cleanPath = src:match("^[^?#]+") or src
             local ext = (cleanPath:match("%.([^%.%/]+)$") or defExt):lower()
             if not exts[ext] then ext = defExt end
-            local hs = game:GetService("HttpService")
+            local hs = _svc("HttpService")
             local mapPath = "bfc_"..sub.."_map.json"
             local map = {}
             pcall(function()
@@ -1855,7 +1943,7 @@ local aa = {
             self:_init("videos")
             local dir = self.Folder.."/videos"
             local mapPath = dir.."/_map.json"
-            local hs = game:GetService("HttpService")
+            local hs = _svc("HttpService")
             local map = {}
             pcall(function()
                 if isfile(mapPath) then
@@ -1917,20 +2005,6 @@ local aa = {
         end
         x.AddCustomTheme = x.RegisterCustomTheme
 
-        if getgenv then
-            pcall(function() getgenv().Fluent_Themes = e(o.Themes) end)
-            getgenv().Fluent = x
-            getgenv().Quantum = x
-            getgenv().QuantumLib = x
-            getgenv().QuantumUI = x
-            pcall(function()
-                getgenv().SaveManager           = x.SaveManager
-                getgenv().InterfaceManager      = x.InterfaceManager
-                getgenv().FloatingButtonManager = x.FloatingButtonManager
-                getgenv().FBM                   = x.FloatingButtonManager
-                getgenv().MediaManager          = x.MediaManager
-            end)
-        end
         return x
     end,
     function()
@@ -2086,9 +2160,9 @@ local aa = {
     [10] = function()
         local c, d, e, f, g = b(10)
         local h, i, j, k =
-            game:GetService "UserInputService",
-            game:GetService "Players".LocalPlayer:GetMouse(),
-            game:GetService "Workspace".CurrentCamera,
+            _svc("UserInputService"),
+            _svc("Players").LocalPlayer:GetMouse(),
+            _svc("Workspace").CurrentCamera,
             d.Parent.Parent
         local l, m = e(k.Packages.Flipper), e(k.Creator)
         local n, o, p, q = l.Spring.new, l.Instant.new, m.New, {Window = nil}
@@ -2237,7 +2311,7 @@ local aa = {
         local h = d.Parent.Parent
         local j = e(h.Creator)
         local k = j.New
-        local _twSvc = game:GetService("TweenService")
+        local _twSvc = _svc("TweenService")
         local _hoverTweenInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         return function(m, n, o, p, q)
             local q_icon = (type(q) == "table") and q or nil
@@ -2576,7 +2650,7 @@ local aa = {
             end
             r.Holder =
                 n("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 200), Parent = o.Holder}, {r.Root})
-            local twSvc = game:GetService("TweenService")
+            local twSvc = _svc("TweenService")
             r.Root.Position = UDim2.new(1, 40, 0, 0)
             local closeConn = r.CloseButton.MouseButton1Click:Connect(function()
                 r:Close()
@@ -2951,7 +3025,7 @@ local aa = {
                     if not newParent then task.defer(_teardown) end
                 end))
                 task.defer(updateScrollbar)
-                local uis = game:GetService("UserInputService")
+                local uis = _svc("UserInputService")
                 local dragging = false
                 local dragStartY, dragStartCanvasY
                 table.insert(_conns, sbBar.InputBegan:Connect(function(inp)
@@ -3103,7 +3177,7 @@ local aa = {
                 local startOpen2 = cfg.Open == true
                 local pad2 = 5
                 local sectionMargin = 12
-                local ts2 = game:GetService("TweenService")
+                local ts2 = _svc("TweenService")
 
                 local outerWrap2 = k("Frame", {
                     Size = UDim2.new(1, 0, 0, 26 + sectionMargin),
@@ -3388,7 +3462,7 @@ local aa = {
                 tabObj._updateScrollbar()
             end
             if r.ContainerHolder then
-                local twSvc = game:GetService("TweenService")
+                local twSvc = _svc("TweenService")
                 local tabW = r.SidebarWidth or r.TabWidth or 150
                 local topH = r.TopbarHeight or 40
                 r.ContainerHolder.Position = UDim2.fromOffset(tabW + 16, topH + 30)
@@ -3429,7 +3503,7 @@ local aa = {
     end,
     [15] = function()
         local c, d, e, f, g = b(15)
-        local h, i = game:GetService "TextService", d.Parent.Parent
+        local h, i = _svc("TextService"), d.Parent.Parent
         local j, k = e(i.Packages.Flipper), e(i.Creator)
         local l = k.New
         return function(m, n)
@@ -3789,8 +3863,8 @@ local aa = {
                 SetCallback = function() end
             }
             do
-                local UIS = game:GetService("UserInputService")
-                local RS  = game:GetService("RunService")
+                local UIS = _svc("UserInputService")
+                local RS  = _svc("RunService")
                 local function _detectDevice()
                     local platform = UIS:GetPlatform()
                     if table.find({Enum.Platform.IOS, Enum.Platform.Android}, platform) then
@@ -3812,7 +3886,7 @@ local aa = {
                             return "console", "rbxassetid://10723395215"
                         end
                         if kbd then
-                            local vp = game:GetService("Workspace").CurrentCamera.ViewportSize
+                            local vp = _svc("Workspace").CurrentCamera.ViewportSize
                             if vp.X > 0 and vp.X <= 1366 then
                                 return "laptop", "rbxassetid://10723423881"
                             end
@@ -3880,9 +3954,9 @@ local aa = {
     [17] = function()
         local c, d, e, f, g = b(17)
         local h, i, j, k =
-            game:GetService "UserInputService",
-            game:GetService "Players".LocalPlayer:GetMouse(),
-            game:GetService "Workspace".CurrentCamera,
+            _svc("UserInputService"),
+            _svc("Players").LocalPlayer:GetMouse(),
+            _svc("Workspace").CurrentCamera,
             d.Parent.Parent
         local l, m, n, o, p = e(k.Packages.Flipper), e(k.Creator), e(k.Acrylic), e(d.Parent.Assets), d.Parent
         local q, r, s = l.Spring.new, l.Instant.new, m.New
@@ -4023,7 +4097,7 @@ local aa = {
             end
 
             if t.UserInfoTop then
-                local lp = game:GetService("Players").LocalPlayer
+                local lp = _svc("Players").LocalPlayer
                 local h = 58
                 local realDisplayName = t.UserInfoTitle or (lp and lp.DisplayName) or "Player"
                 local realUsername    = t.UserInfoSubtitle or (lp and ("@"..lp.Name)) or "@Player"
@@ -4039,7 +4113,7 @@ local aa = {
                 if lp then
                     task.spawn(function()
                         pcall(function()
-                            local av = game:GetService("Players"):GetUserThumbnailAsync(
+                            local av = _svc("Players"):GetUserThumbnailAsync(
                                 lp.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
                             if avatarImgTop and avatarImgTop.Parent then
                                 avatarImgTop.Image = av
@@ -4183,7 +4257,7 @@ local aa = {
             v._tabTopOffset = topOffset
 
             if t.UserInfo then
-                local lp2 = game:GetService("Players").LocalPlayer
+                local lp2 = _svc("Players").LocalPlayer
                 local h2 = 54
                 botOffset = h2 + 4
                 local realDN2 = t.UserInfoTitle or t.UserInfoTitleBottom or (lp2 and lp2.DisplayName) or "Player"
@@ -4200,7 +4274,7 @@ local aa = {
                 if lp2 then
                     task.spawn(function()
                         pcall(function()
-                            local av2 = game:GetService("Players"):GetUserThumbnailAsync(
+                            local av2 = _svc("Players"):GetUserThumbnailAsync(
                                 lp2.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
                             if avatarImgBot and avatarImgBot.Parent then
                                 avatarImgBot.Image = av2
@@ -4424,7 +4498,7 @@ local aa = {
                     end)
                 end)
 
-                game:GetService("UserInputService").InputBegan:Connect(function(inp, gp)
+                _svc("UserInputService").InputBegan:Connect(function(inp, gp)
                     if gp then return end
                     if inp.KeyCode == Enum.KeyCode.Escape and searchBox:IsFocused() then
                         searchBox.Text = ""
@@ -4558,7 +4632,7 @@ local aa = {
 
             local floatGui = (u and (u.PopupGUI or u.GUI)) or t.Parent
             local floatBtn = s("TextButton", {
-                Name = "QuantumFloatingButton",
+                Name = _randomGuiName(),
                 Size = UDim2.fromOffset(floatSize, floatSize),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromOffset(initFloatX, initFloatY),
@@ -4609,8 +4683,8 @@ local aa = {
             v.FloatingButton = floatBtn
             v.FloatingIconImage = floatIconImg
 
-            local rs = game:GetService("RunService")
-            local floatTweenSvc = game:GetService("TweenService")
+            local rs = _svc("RunService")
+            local floatTweenSvc = _svc("TweenService")
             local floatScaleTweenInfo = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
             local floatScaleTween = nil
             local fHovered = false
@@ -4854,7 +4928,7 @@ local aa = {
             end
 
             v._isInteracting = false
-            getgenv()._FluentWindowInteracting = false
+            _UIState.WindowInteracting = false
 
             local I, J = 17, tick()
             local lastSz = 16
@@ -4911,7 +4985,7 @@ local aa = {
                         local curWindowY = v.Root.Position.Y.Scale * vpY + v.Root.Position.Y.Offset
                         _dragOffset = Vector2.new(curPointer.X - curWindowX, curPointer.Y - curWindowY)
                         v._isInteracting = true
-                        getgenv()._FluentWindowInteracting = true
+                        _UIState.WindowInteracting = true
                         startDragLoop()
                     end
                 end
@@ -4934,7 +5008,7 @@ local aa = {
                             (v.Root.AbsoluteSize.Y > 0 and v.Root.AbsoluteSize.Y) or v.Size.Y.Offset
                         )
                         v._isInteracting = true
-                        getgenv()._FluentWindowInteracting = true
+                        _UIState.WindowInteracting = true
                         startDragLoop()
                     end
                 end
@@ -4974,7 +5048,7 @@ local aa = {
                             _dragInput = nil
                             _isTouch = false
                             v._isInteracting = false
-                            getgenv()._FluentWindowInteracting = false
+                            _UIState.WindowInteracting = false
                             stopDragLoop()
                         end
                     end
@@ -4992,7 +5066,7 @@ local aa = {
                             _resizeInput = nil
                             _isTouch = false
                             v._isInteracting = false
-                            getgenv()._FluentWindowInteracting = false
+                            _UIState.WindowInteracting = false
                             stopDragLoop()
                         end
                     end
@@ -5406,17 +5480,17 @@ local aa = {
                 end
             end
             local thm = i[e(h).Theme]
-            local x = getgenv().Fluent
+            local x = e(h)
             if x and x.Window and x.Window.AcrylicPaint then
-                if getgenv().ShineEnabled == true and Animation and Animation.Apply then
+                if _UIState.ShineEnabled == true and Animation and Animation.Apply then
                     Animation.Apply(thm, x.Window.AcrylicPaint.Frame)
                 end
                 task.defer(function()
-                    if getgenv()._FluentProRefreshOpenDropdownShine then
-                        getgenv()._FluentProRefreshOpenDropdownShine()
+                    if _UIState.RefreshOpenDropdownShine then
+                        _UIState.RefreshOpenDropdownShine()
                     end
                 end)
-                if thm and thm.ButtonGradient then getgenv().ButtonGradients = thm.ButtonGradient end
+                if thm and thm.ButtonGradient then _UIState.ButtonGradients = thm.ButtonGradient end
                 local bgParent = x.Window.AcrylicPaint.Frame
                 if bgParent then
                     local bgImg = bgParent:FindFirstChild("__ThemeBG")
@@ -5447,7 +5521,7 @@ local aa = {
                         end
                         bgImg.Image = tostring(bgVal)
                         bgImg.ImageColor3 = Color3.fromRGB(255, 255, 255)
-                        local isTrans = (getgenv().WindowTransparent ~= false)
+                        local isTrans = (_UIState.WindowTransparent ~= false)
                         local themeTrans = thm and thm.BackgroundTransparency
                         bgImg.ImageTransparency = themeTrans or (isTrans and 0.74 or 0.68)
                         local im=x.InterfaceManager
@@ -5592,10 +5666,10 @@ local aa = {
     [21] = function()
         local c, d, e, f, g = b(21)
         local h, i, j, k =
-            game:GetService "UserInputService",
-            game:GetService "TouchInputService",
-            game:GetService "RunService",
-            game:GetService "Players"
+            _svc("UserInputService"),
+            _svc("TouchInputService"),
+            _svc("RunService"),
+            _svc("Players")
         local l, m = j.RenderStepped, k.LocalPlayer
         local n, o = m:GetMouse(), d.Parent.Parent
         local p = e(o.Creator)
@@ -6101,14 +6175,14 @@ local aa = {
     [22] = function()
         local aa, ab, ac, ad, ae = b(22)
         local af, ag, ah, ai, aj =
-            game:GetService "TweenService",
-            game:GetService "UserInputService",
-            game:GetService "Players".LocalPlayer:GetMouse(),
-            game:GetService "Workspace".CurrentCamera,
+            _svc("TweenService"),
+            _svc("UserInputService"),
+            _svc("Players").LocalPlayer:GetMouse(),
+            _svc("Workspace").CurrentCamera,
             ab.Parent.Parent
         local c, d = ac(aj.Creator), ac(aj.Packages.Flipper)
         local e, f, g = c.New, aj.Components, {}
-        local _RS_dd = game:GetService("RunService")
+        local _RS_dd = _svc("RunService")
         local function _clearDropShine(state)
             if state._shineConns then
                 for _, conn in ipairs(state._shineConns) do
@@ -6120,7 +6194,7 @@ local aa = {
         local function _applyDropShine(state, gradObj, strokeObj)
             _clearDropShine(state)
             state._shineConns = {}
-            if getgenv().ShineEnabled ~= true then return end
+            if _UIState.ShineEnabled ~= true then return end
             local shineCfg = c.GetThemeProperty("Shine")
             if not shineCfg then return end
             local Speed = shineCfg.Speed or 0.5
@@ -6137,7 +6211,7 @@ local aa = {
             local accum = 0
             local conn
             conn = _RS_dd.Heartbeat:Connect(function(dt)
-                if getgenv().ShineEnabled ~= true or (#grads == 0 and #strokes == 0) then
+                if _UIState.ShineEnabled ~= true or (#grads == 0 and #strokes == 0) then
                     if conn then conn:Disconnect() end
                     return
                 end
@@ -6200,7 +6274,7 @@ local aa = {
             end)
             c.AddSignal(_sharedOutsideConn)
         end
-        getgenv()._FluentProRefreshOpenDropdownShine = function()
+        _UIState.RefreshOpenDropdownShine = function()
             for state in next, _openDropdowns do
                 if state._refreshShine then state._refreshShine() end
             end
@@ -6377,17 +6451,17 @@ local aa = {
 
                 local function _syncManagerTransparency()
                     local baseTransp = c.GetThemeProperty("DropdownTransparency") or 0
-                    u.BackgroundTransparency = getgenv().WindowTransparent and math.max(baseTransp, 0.35) or baseTransp
+                    u.BackgroundTransparency = _UIState.WindowTransparent and math.max(baseTransp, 0.35) or baseTransp
                 end
                 _syncManagerTransparency()
-                getgenv()._FluentProManagerDropdowns = getgenv()._FluentProManagerDropdowns or {}
-                table.insert(getgenv()._FluentProManagerDropdowns, _syncManagerTransparency)
+                _UIState.ManagerDropdowns = _UIState.ManagerDropdowns or {}
+                table.insert(_UIState.ManagerDropdowns, _syncManagerTransparency)
             end
             local _isOutsideDD = false
             local _isManagerDDAnim = j.IsManagerDropdown == true
             local _themeSupportsShineInit = c.GetThemeProperty("ShineEnabled") == true
             local _initialAnimated = _themeSupportsShineInit and (
-                (_isManagerDDAnim and (getgenv().ShineEnabled == true)) or (j.Animated == true)
+                (_isManagerDDAnim and (_UIState.ShineEnabled == true)) or (j.Animated == true)
             )
             if _initialAnimated then
                 ddGradient.Visible = true
@@ -6494,7 +6568,7 @@ local aa = {
                 local themeSupportsShine = c.GetThemeProperty("ShineEnabled") == true
                 local shouldAnimate
                 if j.IsManagerDropdown then
-                    shouldAnimate = themeSupportsShine and getgenv().ShineEnabled == true
+                    shouldAnimate = themeSupportsShine and _UIState.ShineEnabled == true
                 else
                     shouldAnimate = themeSupportsShine and j.Animated == true
                 end
@@ -7072,7 +7146,7 @@ local aa = {
     end,
     [24] = function()
         local aa, ab, ac, ad, ae = b(24)
-        local af, ag = game:GetService "UserInputService", ab.Parent.Parent
+        local af, ag = _svc("UserInputService"), ab.Parent.Parent
         local ah = ac(ag.Creator)
         local ai, aj, c = ah.New, ag.Components, {}
         c.__index = c
@@ -7332,7 +7406,7 @@ local aa = {
     end,
     [26] = function()
         local aa, ab, ac, ad, ae = b(26)
-        local af, ag = game:GetService "UserInputService", ab.Parent.Parent
+        local af, ag = _svc("UserInputService"), ab.Parent.Parent
         local ah = ac(ag.Creator)
         local ai, aj, c = ah.New, ag.Components, {}
         c.__index = c
@@ -7491,7 +7565,7 @@ local aa = {
     end,
     [27] = function()
         local aa, ab, ac, ad, ae = b(27)
-        local af, ag = game:GetService "TweenService", ab.Parent.Parent
+        local af, ag = _svc("TweenService"), ab.Parent.Parent
         local ah = ac(ag.Creator)
         local ai, aj, c = ah.New, ag.Components, {}
         c.__index = c
@@ -7666,9 +7740,9 @@ local aa = {
             local looped = opts.Looped ~= false
             local vol    = opts.Volume or 0
             local auto   = opts.AutoPlay ~= false
-            local rs2    = game:GetService("RunService")
-            local uis2   = game:GetService("UserInputService")
-            local ts2    = game:GetService("TweenService")
+            local rs2    = _svc("RunService")
+            local uis2   = _svc("UserInputService")
+            local ts2    = _svc("TweenService")
             local function resolveSync(s)
                 if type(s)~="string" or s=="" then return "" end
                 if s:match("^rbxassetid://") or s:match("^rbxasset://") then return s end
@@ -8024,7 +8098,7 @@ local aa = {
             local snd = nil
             local playOutside = (opts.PlayOutsideWindow == true)
             local function _initSound(resolvedId)
-                local sndSvc = game:GetService("SoundService")
+                local sndSvc = _svc("SoundService")
                 for _, _ex in ipairs(sndSvc:GetChildren()) do
                     if _ex:IsA("Sound") and _ex.Name == "BFAudio" and _ex.SoundId == resolvedId then
                         pcall(function() _ex:Stop(); _ex:Destroy() end)
@@ -8042,17 +8116,15 @@ local aa = {
                 s2.Looped = looped
                 if playOutside then
                     s2.RollOffMaxDistance = 10000
-                    s2.Parent = game:GetService("SoundService")
-                else
-                    s2.Parent = workspace
                 end
+                s2.Parent = _svc("SoundService")
                 return s2
             end
             if hasAudio and not pendingDownload then
                 snd = _initSound(resolved)
             end
-            local rs  = game:GetService("RunService")
-            local uis = game:GetService("UserInputService")
+            local rs  = _svc("RunService")
+            local uis = _svc("UserInputService")
             local function fmtTime(s)
                 s = math.max(0, math.floor(s or 0))
                 return string.format("%d:%02d", math.floor(s / 60), s % 60)
@@ -8221,9 +8293,9 @@ local aa = {
                         pcall(function() if wasPlaying then snd:Stop() end end)
                         if playOutside then
                             snd.RollOffMaxDistance = 10000
-                            snd.Parent = game:GetService("SoundService")
+                            snd.Parent = _svc("SoundService")
                         else
-                            snd.Parent = workspace
+                            snd.Parent = _svc("SoundService")
                         end
                         if wasPlaying then pcall(function() snd:Play() end) end
                     end
@@ -8363,9 +8435,9 @@ local aa = {
                     snd.Volume  = vol
                     snd.Looped  = looped
                     if playOutside then
-                        snd.Parent = game:GetService("SoundService")
+                        snd.Parent = _svc("SoundService")
                     else
-                        snd.Parent = workspace
+                        snd.Parent = _svc("SoundService")
                     end
                 end
                 hasAudio = r ~= ""
@@ -8388,9 +8460,9 @@ local aa = {
                     local wasPlaying = playing
                     pcall(function() snd:Stop() end)
                     if enabled then
-                        snd.Parent = game:GetService("SoundService")
+                        snd.Parent = _svc("SoundService")
                     else
-                        snd.Parent = workspace
+                        snd.Parent = _svc("SoundService")
                     end
                     if wasPlaying then
                         pcall(function() pcall(function() snd:Play() end) end)
@@ -9247,7 +9319,7 @@ local aa = {
     end,
     [31] = function()
         local aa, ab, ac, ad, ae = b(31)
-        local af, ag, ah, ai = game:GetService "RunService", ac(ab.Parent.Signal), function()
+        local af, ag, ah, ai = _svc("RunService"), ac(ab.Parent.Signal), function()
             end, {}
         ai.__index = ai
         function ai.new()
