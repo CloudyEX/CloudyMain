@@ -436,7 +436,9 @@ local function EnsureAnimSpeedHook()
         local oldPlay = AnimationController.PlayAnimation
         AnimationController.PlayAnimation = function(self, animName, ...)
             local track, info = oldPlay(self, animName, ...)
-            local speedUp = _G.QHBetaAnimSpeed or Config.InstantFishing.Active or Config.InstantV2.Active
+            local speedUp = (not (Config.YTTA and Config.YTTA.Active))
+                and (not Config.amblatant)
+                and (_G.QHBetaAnimSpeed or (Config.UB and Config.UB.Active) or Config.InstantFishing.Active or Config.InstantV2.Active)
             if speedUp and animName == "FishCaught" and track then
                 pcall(function() track:AdjustSpeed(7) end)
             end
@@ -1159,6 +1161,7 @@ end
 
 local _catchHookConns = {}
 local _catchTrackingActive = false
+local _yttaFishCaughtSignal = false
 
 local function HookRemote(humanName, storageKey)
     if _hookedRemotes[humanName] then return true end
@@ -1171,6 +1174,9 @@ local function HookRemote(humanName, storageKey)
                 if storageKey == "FishCaught" then
                     lastValidFishCaught = deepCopyArr(args)
                     if IsLocalPlayerCatch(args[1]) then
+                        _yttaFishCaughtSignal = true
+                        isCaught = true
+                        lastTimeFishCaught = os.clock()
                         saveCount = saveCount + 1
                         _sessionCatchCount = _sessionCatchCount + 1
                         table.insert(_lastCatchTimestamps, tick())
@@ -1178,6 +1184,9 @@ local function HookRemote(humanName, storageKey)
                     end
                 elseif storageKey == "CaughtVisual" then
                     lastValidCaughtVisual = deepCopyArr(args)
+                    if IsLocalPlayerCatch(args[1]) then
+                        _yttaFishCaughtSignal = true
+                    end
                 elseif storageKey == "FishNotif" then
                     lastValidFishNotif = deepCopyArr(args)
                     _lastRealFishNotifTime = tick()
@@ -1709,7 +1718,12 @@ local function PlayCatchMotion()
             end
         end
         if animCtrl and animCtrl.PlayAnimation then
-            animCtrl:PlayAnimation("FishCaught")
+            local track = animCtrl:PlayAnimation("FishCaught")
+            if (Config.YTTA and Config.YTTA.Active) or Config.amblatant then
+                if track and track.AdjustSpeed then
+                    pcall(function() track:AdjustSpeed(1) end)
+                end
+            end
         else
             local hum = char:FindFirstChildOfClass("Humanoid")
             local animator = hum and (hum:FindFirstChildOfClass("Animator") or hum:FindFirstChild("Animator"))
@@ -2161,7 +2175,6 @@ local function onToggleUB(value)
     end
 end
 
-local _yttaNotifConn = nil
 local _yttaWatchdogThread = nil
 
 local function ytta_loop()
@@ -2191,9 +2204,15 @@ local function ytta_loop()
             task.wait(math.max(completeDelay, 1))
             if not skip then
                 isCaught = false
+                _yttaFishCaughtSignal = false
+                GetNewestFishFromInventory()
+
+                local compOk, compRes = false, nil
                 pcall(function()
                     if Config.UB.Remotes.FishingCompleted and Config.UB.Remotes.FishingCompleted.Parent then
-                        Config.UB.Remotes.FishingCompleted:InvokeServer()
+                        compOk, compRes = pcall(function()
+                            return Config.UB.Remotes.FishingCompleted:InvokeServer()
+                        end)
                     end
                 end)
                 pcall(function()
@@ -2201,20 +2220,37 @@ local function ytta_loop()
                         Config.UB.Remotes.FishingCompletedRE:FireServer()
                     end
                 end)
+
+                local newFishItem = nil
                 local waited = 0
-                while not isCaught and waited < 0.35 do
+                while not _yttaFishCaughtSignal and not newFishItem and waited < 0.35 do
+                    newFishItem = GetNewestFishFromInventory()
+                    if newFishItem then break end
                     task.wait(0.01)
                     waited = waited + 0.01
                 end
-                if isCaught then
+                if not newFishItem then
+                    newFishItem = GetNewestFishFromInventory()
+                end
+
+                local caughtConfirmed = _yttaFishCaughtSignal or (newFishItem ~= nil) or (compOk and compRes ~= nil and compRes ~= false)
+                if caughtConfirmed then
+                    _yttaFishCaughtSignal = false
                     isCaught = false
+                    lastTimeFishCaught = os.clock()
+
                     if #(_G.SavedData.FishCaught or {}) > 0 then lastValidFishCaught = deepCopyArr(_G.SavedData.FishCaught) end
                     if #(_G.SavedData.CaughtVisual or {}) > 0 then lastValidCaughtVisual = deepCopyArr(_G.SavedData.CaughtVisual) end
-                    if #(_G.SavedData.FishNotif or {}) > 0 then lastValidFishNotif = deepCopyArr(_G.SavedData.FishNotif) end
 
-                    local baseNotifData = #lastValidFishNotif > 0 and lastValidFishNotif or nil
-                    if not baseNotifData and #lastValidFishCaught > 0 then
+                    local baseNotifData = nil
+                    if newFishItem and newFishItem.Id then
+                        baseNotifData = {newFishItem.Id, newFishItem.Metadata or {}, newFishItem}
+                        table.insert(_fishNotifHistory, deepCopyArr(baseNotifData))
+                        if #_fishNotifHistory > _maxFishHistory then table.remove(_fishNotifHistory, 1) end
+                    elseif #lastValidFishCaught > 0 then
                         baseNotifData = ExtractFishNotifArgs(lastValidFishCaught)
+                    elseif #lastValidFishNotif > 0 then
+                        baseNotifData = lastValidFishNotif
                     end
 
                     local repeatCount = math.clamp(tonumber(Config.YTTA.NotifCount) or 3, 1, 100)
@@ -2301,28 +2337,13 @@ local function onToggleYTTA(value)
         if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
+        _G.QHBetaAnimSpeed = false
         Config.amblatant = true
         Config.YTTA.Active = true
+        _yttaFishCaughtSignal = false
         EnsureCatchTrackingHooks()
         EnsureFishingCharHook()
         EnsureFishCaughtNotifHook()
-
-        if not _yttaNotifConn then
-            local notifRemote = Events.fishNotif or GetServerRemote("RE/ObtainedNewFishNotification")
-            if notifRemote and notifRemote:IsA("RemoteEvent") then
-                pcall(function()
-                    _yttaNotifConn = notifRemote.OnClientEvent:Connect(function(...)
-                        local args = {...}
-                        _G.SavedData.FishNotif = args
-                        lastValidFishNotif = deepCopyArr(args)
-                        table.insert(_fishNotifHistory, deepCopyArr(args))
-                        if #_fishNotifHistory > _maxFishHistory then table.remove(_fishNotifHistory, 1) end
-                        lastTimeFishCaught = os.clock()
-                        isCaught = true
-                    end)
-                end)
-            end
-        end
 
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION_YTTA
         enableNotifDelay()
@@ -2352,7 +2373,6 @@ local function onToggleYTTA(value)
         _G.NotifQueue = {}; _G.NotifActive = 0
         patchInstantBaitOverrideToCastPosition(false); disableNotifDelay()
         pcall(function() if isMobile and Controllers.Notification and origPlaySmallItemObtained then Controllers.Notification.PlaySmallItemObtained = origPlaySmallItemObtained end end)
-        if _yttaNotifConn then pcall(function() _yttaNotifConn:Disconnect() end); _yttaNotifConn = nil end
         if _yttaWatchdogThread then pcall(function() task.cancel(_yttaWatchdogThread) end); _yttaWatchdogThread = nil end
         if Tasks.yttatask then pcall(function() task.cancel(Tasks.yttatask) end); Tasks.yttatask = nil end
         if not wasActive then return end
