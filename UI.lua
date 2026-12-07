@@ -242,13 +242,23 @@ local aa = {
             return lp and lp:FindFirstChildOfClass("PlayerGui")
         end
 
+        local _rawGetHui = nil
+        local _rawCore = nil
+        pcall(function() _rawCore = game:GetService("CoreGui") end)
+
         pcall(function()
             if typeof(gethui) == "function" then
                 local hGui = gethui()
                 local pg = _getLocalPlayerGui()
                 if typeof(hGui) == "Instance" and hGui ~= game and hGui ~= pg then
-                    targetContainer = _cloneref(hGui)
-                    containerType = "gethui"
+                    if _rawCore and hGui == _rawCore then
+                        targetContainer = _cloneref(hGui)
+                        containerType = "CoreGui"
+                    else
+                        _rawGetHui = hGui
+                        targetContainer = hGui
+                        containerType = "gethui"
+                    end
                 end
             end
         end)
@@ -295,8 +305,13 @@ local aa = {
 
             if targetContainer and containerType == "gethui" then
                 placed = pcall(function()
-                    gui.Parent = targetContainer
+                    gui.Parent = _rawGetHui or targetContainer
                 end)
+                if not placed then
+                    placed = pcall(function()
+                        gui.Parent = _cloneref(targetContainer)
+                    end)
+                end
             end
 
             if not placed then
@@ -356,8 +371,6 @@ local aa = {
                             placed = true
                         end
                     end)
-                else
-                    warn("[UI] gethui/CoreGui unavailable; skipped PlayerGui fallback to prevent FindFirstChild detection.")
                 end
             end
 
