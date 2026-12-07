@@ -520,6 +520,25 @@ local aa = {
             prefix = prefix:lower()
             local lowerName = name:lower()
 
+            local mappedName = IconAliases[lowerName] or lowerName
+            local legacy = e(o.Icons) and e(o.Icons).assets
+            if legacy then
+                local cleanName = mappedName:gsub("%-bold$", ""):gsub("_", "-")
+                local rawClean = lowerName:gsub("%-bold$", ""):gsub("_", "-")
+                local resolved = legacy["lucide-" .. mappedName]
+                    or legacy[mappedName]
+                    or legacy["lucide-" .. cleanName]
+                    or legacy[cleanName]
+                    or legacy["lucide-" .. lowerName]
+                    or legacy[lowerName]
+                    or legacy["lucide-" .. rawClean]
+                    or legacy[rawClean]
+                if resolved then
+                    ResolvedIconCache[rawStr] = resolved
+                    return resolved
+                end
+            end
+
             if prefix ~= "" and prefix ~= "lucide" and IconURLs[prefix] then
                 local src = LoadIconSource(prefix)
                 if src and type(src) == "table" then
@@ -548,25 +567,6 @@ local aa = {
                             return resolvedAsset
                         end
                     end
-                end
-            end
-
-            local mappedName = IconAliases[lowerName] or lowerName
-            local legacy = e(o.Icons) and e(o.Icons).assets
-            if legacy then
-                local cleanName = mappedName:gsub("%-bold$", ""):gsub("_", "-")
-                local rawClean = lowerName:gsub("%-bold$", ""):gsub("_", "-")
-                local resolved = legacy["lucide-" .. mappedName]
-                    or legacy[mappedName]
-                    or legacy["lucide-" .. cleanName]
-                    or legacy[cleanName]
-                    or legacy["lucide-" .. lowerName]
-                    or legacy[lowerName]
-                    or legacy["lucide-" .. rawClean]
-                    or legacy[rawClean]
-                if resolved then
-                    ResolvedIconCache[rawStr] = resolved
-                    return resolved
                 end
             end
 
@@ -1135,6 +1135,7 @@ local aa = {
                     TabLogo = D.Icons or D.TabLogo,
                     TitleIcon = D.TitleIcon,
                     MinimizeIcon = D.MinimizeIcon or D.FloatingIcon,
+                    MinimizeIconSize = D.MinimizeIconSize or D.FloatingIconSize,
                 }
             x.Window = E
             x:SetTheme(D.Theme or "Quantum")
@@ -2234,16 +2235,10 @@ local aa = {
     [11] = function()
         local c, d, e, f, g = b(11)
         local h = d.Parent.Parent
-        local i, j = e(h.Packages.Flipper), e(h.Creator)
-        local k, l = j.New, i.Spring.new
-        local _TS_svc = game:GetService("TextService")
-        local _RS_svc = game:GetService("RunService")
-        local function _startMarquee(label)
-            if not label then return end
-            pcall(function()
-                label.TextTruncate = Enum.TextTruncate.AtEnd
-            end)
-        end
+        local j = e(h.Creator)
+        local k = j.New
+        local _twSvc = game:GetService("TweenService")
+        local _hoverTweenInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         return function(m, n, o, p, q)
             local q_icon = (type(q) == "table") and q or nil
             local q = {}
@@ -2262,6 +2257,7 @@ local aa = {
                     TextColor3 = Color3.fromRGB(240, 240, 240),
                     TextSize = 13,
                     TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
                     Size = UDim2.new(1, 0, 0, 14),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     BackgroundTransparency = 1,
@@ -2335,7 +2331,6 @@ local aa = {
             function q.SetTitle(r, s)
                 q.TitleLabel.RichText = true
                 q.TitleLabel.Text = s
-                _startMarquee(q.TitleLabel)
             end
             function q.SetDesc(r, s)
                 if s == nil then
@@ -2356,37 +2351,35 @@ local aa = {
             q:SetDesc(n)
 
             if p then
-                local r, s, t =
-                    h.Themes,
-                    j.SpringMotor(
-                        j.GetThemeProperty "ElementTransparency",
-                        q.Frame,
-                        "BackgroundTransparency",
-                        false,
-                        true
-                    )
+                local activeTween = nil
+                local function tweenTransp(target)
+                    if e(h).DialogOpen then return end
+                    if activeTween then pcall(function() activeTween:Cancel() end) end
+                    activeTween = _twSvc:Create(q.Frame, _hoverTweenInfo, {BackgroundTransparency = target})
+                    activeTween:Play()
+                end
                 j.AddSignal(
                     q.Frame.MouseEnter,
                     function()
-                        t(j.GetThemeProperty "ElementTransparency" - j.GetThemeProperty "HoverChange")
+                        tweenTransp((j.GetThemeProperty("ElementTransparency") or 0.4) - (j.GetThemeProperty("HoverChange") or 0.05))
                     end
                 )
                 j.AddSignal(
                     q.Frame.MouseLeave,
                     function()
-                        t(j.GetThemeProperty "ElementTransparency")
+                        tweenTransp(j.GetThemeProperty("ElementTransparency") or 0.4)
                     end
                 )
                 j.AddSignal(
                     q.Frame.MouseButton1Down,
                     function()
-                        t(j.GetThemeProperty "ElementTransparency" + j.GetThemeProperty "HoverChange")
+                        tweenTransp((j.GetThemeProperty("ElementTransparency") or 0.4) + (j.GetThemeProperty("HoverChange") or 0.05))
                     end
                 )
                 j.AddSignal(
                     q.Frame.MouseButton1Up,
                     function()
-                        t(j.GetThemeProperty "ElementTransparency" - j.GetThemeProperty "HoverChange")
+                        tweenTransp((j.GetThemeProperty("ElementTransparency") or 0.4) - (j.GetThemeProperty("HoverChange") or 0.05))
                     end
                 )
             end
@@ -2397,7 +2390,8 @@ local aa = {
         local c, d, e, f, g = b(12)
         local h = d.Parent.Parent
         local i, j, k = e(h.Packages.Flipper), e(h.Creator), e(h.Acrylic)
-        local l, m, n, o = i.Spring.new, i.Instant.new, j.New, {}
+        local l, m, n, o = i.Spring.new, i.Instant.new, j.New, { _active = {} }
+        local MAX_NOTIFS = 5
         function o.Init(p, q)
             o.Holder =
                 n(
@@ -2546,7 +2540,7 @@ local aa = {
                     ThemeTag={ImageColor3="SubText"},
                 })
             })
-            j.AddSignal(notifCopyBtn.MouseButton1Click,function()
+            local copyConn = notifCopyBtn.MouseButton1Click:Connect(function()
                 pcall(function()
                     local txt = tostring(q.Content or "")
                     if tostring(q.SubContent or "")~="" then txt = txt.."\n"..q.SubContent end
@@ -2584,14 +2578,19 @@ local aa = {
                 n("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 200), Parent = o.Holder}, {r.Root})
             local twSvc = game:GetService("TweenService")
             r.Root.Position = UDim2.new(1, 40, 0, 0)
-            j.AddSignal(
-                r.CloseButton.MouseButton1Click,
-                function()
-                    r:Close()
+            local closeConn = r.CloseButton.MouseButton1Click:Connect(function()
+                r:Close()
+            end)
+            table.insert(o._active, r)
+            while #o._active > MAX_NOTIFS do
+                local oldest = table.remove(o._active, 1)
+                if oldest and oldest ~= r and oldest.Close then
+                    pcall(function() oldest:Close() end)
                 end
-            )
+            end
             function r.Open(t)
                 task.defer(function()
+                    if r.Closed or not r.Holder or not r.Holder.Parent then return end
                     local u = r.LabelHolder.AbsoluteSize.Y
                     if u <= 0 then u = 24 end
                     r.Holder.Size = UDim2.new(1, 0, 0, 58 + u)
@@ -2604,6 +2603,14 @@ local aa = {
             function r.Close(t)
                 if not r.Closed then
                     r.Closed = true
+                    for idx, item in ipairs(o._active) do
+                        if item == r then
+                            table.remove(o._active, idx)
+                            break
+                        end
+                    end
+                    if closeConn then pcall(function() closeConn:Disconnect() end) closeConn = nil end
+                    if copyConn then pcall(function() copyConn:Disconnect() end) copyConn = nil end
                     local tw = twSvc:Create(r.Root, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
                         Position = UDim2.new(1, 40, 0, 0)
                     })
@@ -3176,6 +3183,7 @@ local aa = {
                     Position = UDim2.fromOffset(0, 26),
                     BackgroundTransparency = 1,
                     ClipsDescendants = true,
+                    Visible = startOpen2,
                     LayoutOrder = 2,
                     Parent = outerWrap2,
                 })
@@ -3296,22 +3304,25 @@ local aa = {
                 innerLayout2:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
                     local newH = innerLayout2.AbsoluteContentSize.Y
                     if newH > 0 then innerH2 = newH end
-                    if isOpen2 and not _animating then
-                        local ch = (newH > 0 and newH or calcContentH()) + pad2 * 2
-                        contentBg2.Size = UDim2.new(1, 0, 0, ch)
-                        outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
-                        syncTabCanvas()
-                    end
+                    if not isOpen2 or _animating then return end
+                    local ch = (newH > 0 and newH or calcContentH()) + pad2 * 2
+                    contentBg2.Size = UDim2.new(1, 0, 0, ch)
+                    outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
+                    syncTabCanvas()
                 end)
 
                 header2.MouseButton1Click:Connect(function()
                     setOpen2(not isOpen2, true)
                 end)
-                task.defer(function()
-                    local initH = calcContentH()
-                    if initH > 0 then innerH2 = initH end
-                    setOpen2(startOpen2, false)
-                end)
+                if startOpen2 then
+                    task.defer(function()
+                        local initH = calcContentH()
+                        if initH > 0 then innerH2 = initH end
+                        setOpen2(true, false)
+                    end)
+                else
+                    applyArrow2(false, false)
+                end
                 local colMod2 = {
                     Type = "Section",
                     Container = contentBg2,
@@ -4359,26 +4370,30 @@ local aa = {
                     end
                 end
 
+                local _searchGen = 0
                 searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+                    _searchGen = _searchGen + 1
+                    local myGen = _searchGen
                     local q = (searchBox.Text or ""):lower():gsub("^%s+",""):gsub("%s+$","")
                     local blank = q == ""
 
-                    for _, tabBtn in pairs(v.TabListContainer:GetChildren()) do
-                        if tabBtn:IsA("TextButton") then
-                            local txt = ""
-                            local txtLbl = tabBtn:FindFirstChildWhichIsA("TextLabel")
-                            if txtLbl then txt = txtLbl.Text end
-                            tabBtn.Visible = blank or txt:lower():find(q, 1, true) ~= nil
+                    task.delay(0.06, function()
+                        if myGen ~= _searchGen then return end
+                        for _, tabBtn in pairs(v.TabListContainer:GetChildren()) do
+                            if tabBtn:IsA("TextButton") then
+                                local txt = ""
+                                local txtLbl = tabBtn:FindFirstChildWhichIsA("TextLabel")
+                                if txtLbl then txt = txtLbl.Text end
+                                tabBtn.Visible = blank or txt:lower():find(q, 1, true) ~= nil
+                            end
                         end
-                    end
 
-                    for el, label in pairs(allElements) do
-                        if el and el.Parent then
-                            el.Visible = blank or label:lower():find(q, 1, true) ~= nil
+                        for el, label in pairs(allElements) do
+                            if el and el.Parent then
+                                el.Visible = blank or label:lower():find(q, 1, true) ~= nil
+                            end
                         end
-                    end
 
-                    task.delay(0.03, function()
                         local chRoot = v.ContainerClip or v.ContainerHolder
                         for _, cf in pairs(chRoot and chRoot:GetChildren() or {}) do
                             if cf:IsA("ScrollingFrame") then
@@ -4504,7 +4519,10 @@ local aa = {
                 return vx, vy
             end
 
-            local function resolveFloatIconUrl(rawIcon)
+            local function resolveFloatIcon(rawIcon)
+                if type(rawIcon) == "table" and rawIcon.Image then
+                    return rawIcon
+                end
                 local str = tostring(rawIcon or "126397329085771")
                 if str:match("^rbxthumb://") or str:match("^rbxasset://") or str:match("^https?://") then
                     return str
@@ -4516,54 +4534,104 @@ local aa = {
                     end
                     return "rbxassetid://" .. numId
                 end
+                if u and u.GetIcon then
+                    local resolved = u:GetIcon(str)
+                    if resolved then
+                        return resolved
+                    end
+                end
                 return "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
             end
 
-            v.MinimizeIcon = resolveFloatIconUrl(t.MinimizeIcon or t.FloatingIcon or "126397329085771")
+            v.MinimizeIcon = resolveFloatIcon(t.MinimizeIcon or t.FloatingIcon or "126397329085771")
+
+            local floatSize = math.clamp(tonumber(t.MinimizeIconSize or t.FloatingIconSize) or 64, 48, 128)
+            local halfFloat = math.ceil(floatSize / 2)
 
             local initVpX, initVpY = getSafeViewportSize()
-            local initFloatX = math.clamp(math.floor(initVpX * 0.88), 32, math.max(32, initVpX - 32))
-            local initFloatY = math.clamp(math.floor(initVpY * 0.22), 54, math.max(54, initVpY - 32))
+            local minInitX = halfFloat + 8
+            local maxInitX = math.max(minInitX, initVpX - halfFloat - 8)
+            local minInitY = math.max(halfFloat + 8, 54)
+            local maxInitY = math.max(minInitY, initVpY - halfFloat - 8)
+            local initFloatX = math.clamp(math.floor(initVpX * 0.88), minInitX, maxInitX)
+            local initFloatY = math.clamp(math.floor(initVpY * 0.22), minInitY, maxInitY)
 
             local floatGui = (u and (u.PopupGUI or u.GUI)) or t.Parent
             local floatBtn = s("TextButton", {
                 Name = "QuantumFloatingButton",
-                Size = UDim2.fromOffset(48, 48),
+                Size = UDim2.fromOffset(floatSize, floatSize),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromOffset(initFloatX, initFloatY),
-                BackgroundColor3 = Color3.fromRGB(14, 18, 26),
-                BackgroundTransparency = 0.15,
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
                 AutoButtonColor = false,
                 Active = true,
+                Selectable = false,
+                ClipsDescendants = false,
                 Text = "",
                 ZIndex = 1000,
                 Visible = true,
                 Parent = floatGui,
-            }, {
-                s("UICorner", {CornerRadius = UDim.new(0, 12)}),
-                s("UIStroke", {
-                    Color = Color3.fromRGB(0, 210, 255),
-                    Transparency = 0.45,
-                    Thickness = 1.2,
-                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                }),
             })
 
             local floatIconImg = s("ImageLabel", {
-                Size = UDim2.new(1, -6, 1, -6),
+                Name = "Icon",
+                Size = UDim2.fromScale(1, 1),
                 Position = UDim2.fromScale(0.5, 0.5),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 BackgroundTransparency = 1,
-                Image = v.MinimizeIcon,
+                BorderSizePixel = 0,
+                Image = "",
                 ImageColor3 = Color3.fromRGB(255, 255, 255),
                 ScaleType = Enum.ScaleType.Fit,
                 ZIndex = 1001,
-                Parent = floatBtn
-            }, {
-                s("UICorner", {CornerRadius = UDim.new(0, 9)}),
+                Parent = floatBtn,
             })
 
+            local floatIconScale = s("UIScale", {
+                Scale = 1,
+                Parent = floatIconImg,
+            })
+
+            local function applyFloatIcon(iconData)
+                if type(iconData) == "table" then
+                    floatIconImg.Image = iconData.Image or ""
+                    floatIconImg.ImageRectOffset = iconData.ImageRectOffset or Vector2.new()
+                    floatIconImg.ImageRectSize = iconData.ImageRectSize or Vector2.new()
+                else
+                    floatIconImg.Image = tostring(iconData or "")
+                    floatIconImg.ImageRectOffset = Vector2.new()
+                    floatIconImg.ImageRectSize = Vector2.new()
+                end
+            end
+            applyFloatIcon(v.MinimizeIcon)
+
+            v.FloatingButton = floatBtn
+            v.FloatingIconImage = floatIconImg
+
             local rs = game:GetService("RunService")
+            local floatTweenSvc = game:GetService("TweenService")
+            local floatScaleTweenInfo = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            local floatScaleTween = nil
+            local fHovered = false
+
+            local function tweenFloatIconScale(targetScale)
+                if floatScaleTween then
+                    pcall(function() floatScaleTween:Cancel() end)
+                end
+                floatScaleTween = floatTweenSvc:Create(floatIconScale, floatScaleTweenInfo, {Scale = targetScale})
+                floatScaleTween:Play()
+            end
+
+            local function clampFloatPos(rawX, rawY)
+                local vpX, vpY = getSafeViewportSize()
+                local pad = halfFloat + 4
+                local minX = pad
+                local maxX = math.max(minX, vpX - pad)
+                local minY = pad
+                local maxY = math.max(minY, vpY - pad)
+                return math.clamp(rawX, minX, maxX), math.clamp(rawY, minY, maxY)
+            end
 
             local fDragging = false
             local fDragMoved = false
@@ -4573,28 +4641,8 @@ local aa = {
             local fDragOffset = Vector2.new()
             local fDragStartMouse = Vector2.new()
             local fDragConn = nil
-
-            local function startFloatDragLoop()
-                if fDragConn then return end
-                fDragConn = rs.RenderStepped:Connect(function()
-                    if not fDragging then
-                        if fDragConn then
-                            fDragConn:Disconnect()
-                            fDragConn = nil
-                        end
-                        return
-                    end
-                    local curPointer = fIsTouch and fTouchPos or h:GetMouseLocation()
-                    local rawX = curPointer.X - fDragOffset.X
-                    local rawY = curPointer.Y - fDragOffset.Y
-
-                    local vpX, vpY = getSafeViewportSize()
-                    local newX = math.clamp(rawX, 0, vpX)
-                    local newY = math.clamp(rawY, 0, vpY)
-
-                    floatBtn.Position = UDim2.fromOffset(math.floor(newX), math.floor(newY))
-                end)
-            end
+            local _lastFloatTapTick = 0
+            local _lastFloatDragEndTick = 0
 
             local function stopFloatDragLoop()
                 if fDragConn then
@@ -4602,6 +4650,43 @@ local aa = {
                     fDragConn = nil
                 end
             end
+
+            local function startFloatDragLoop()
+                if fDragConn then return end
+                fDragConn = rs.RenderStepped:Connect(function()
+                    if not fDragging or not floatBtn or not floatBtn.Parent then
+                        stopFloatDragLoop()
+                        return
+                    end
+                    local curPointer = fIsTouch and fTouchPos or h:GetMouseLocation()
+                    local dragThreshold = fIsTouch and 10 or 6
+                    if not fDragMoved then
+                        if (curPointer - fDragStartMouse).Magnitude > dragThreshold then
+                            fDragMoved = true
+                        else
+                            return
+                        end
+                    end
+
+                    local rawX = curPointer.X - fDragOffset.X
+                    local rawY = curPointer.Y - fDragOffset.Y
+                    local newX, newY = clampFloatPos(rawX, rawY)
+                    floatBtn.Position = UDim2.fromOffset(math.floor(newX), math.floor(newY))
+                end)
+            end
+
+            m.AddSignal(floatBtn.MouseEnter, function()
+                fHovered = true
+                if not fDragging then
+                    tweenFloatIconScale(1.06)
+                end
+            end)
+            m.AddSignal(floatBtn.MouseLeave, function()
+                fHovered = false
+                if not fDragging then
+                    tweenFloatIconScale(1)
+                end
+            end)
 
             m.AddSignal(floatBtn.InputBegan, function(M)
                 if (M.UserInputType == Enum.UserInputType.MouseButton1 or M.UserInputType == Enum.UserInputType.Touch) and not fDragging then
@@ -4618,18 +4703,21 @@ local aa = {
                     local curCenterY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
                     fDragOffset = Vector2.new(curPointer.X - curCenterX, curPointer.Y - curCenterY)
                     fDragStartMouse = curPointer
+                    tweenFloatIconScale(0.90)
                     startFloatDragLoop()
                 end
             end)
             m.AddSignal(h.InputChanged, function(M)
                 if not fDragging then return end
-                if fIsTouch and (M == fDragInput or M.UserInputType == Enum.UserInputType.Touch) then
+                if fIsTouch then
+                    if M ~= fDragInput then return end
                     fTouchPos = Vector2.new(M.Position.X, M.Position.Y)
+                elseif M.UserInputType ~= Enum.UserInputType.MouseMovement then
+                    return
                 end
                 local curPointer = fIsTouch and fTouchPos or h:GetMouseLocation()
-                local deltaX = curPointer.X - fDragStartMouse.X
-                local deltaY = curPointer.Y - fDragStartMouse.Y
-                if math.abs(deltaX) > 5 or math.abs(deltaY) > 5 then
+                local dragThreshold = fIsTouch and 10 or 6
+                if (curPointer - fDragStartMouse).Magnitude > dragThreshold then
                     fDragMoved = true
                 end
             end)
@@ -4637,30 +4725,54 @@ local aa = {
                 if not fDragging then return end
                 local isEnd = false
                 if fIsTouch then
-                    isEnd = (M == fDragInput or M.UserInputType == Enum.UserInputType.Touch)
+                    isEnd = (M == fDragInput)
                 else
                     isEnd = (M.UserInputType == Enum.UserInputType.MouseButton1 or M == fDragInput)
                 end
 
                 if isEnd then
+                    local wasMoved = fDragMoved
                     fDragging = false
                     fDragInput = nil
                     fIsTouch = false
                     stopFloatDragLoop()
+                    tweenFloatIconScale((not wasMoved and fHovered) and 1.06 or 1)
+                    if wasMoved then
+                        _lastFloatDragEndTick = tick()
+                    else
+                        _lastFloatTapTick = tick()
+                        v:Minimize()
+                    end
+                    fDragMoved = false
                 end
             end)
 
             m.AddSignal(floatBtn.MouseButton1Click, function()
-                if not fDragMoved then
+                if not fDragMoved and (tick() - _lastFloatTapTick > 0.2) and (tick() - _lastFloatDragEndTick > 0.2) then
+                    _lastFloatTapTick = tick()
                     v:Minimize()
                 end
                 fDragMoved = false
             end)
 
+            local _floatVpConn = nil
+            local _floatCam = workspace.CurrentCamera or j
+            if _floatCam then
+                _floatVpConn = _floatCam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+                    if not floatBtn or not floatBtn.Parent then return end
+                    local vpX, vpY = getSafeViewportSize()
+                    local curX = floatBtn.Position.X.Scale * vpX + floatBtn.Position.X.Offset
+                    local curY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
+                    local clampedX, clampedY = clampFloatPos(curX, curY)
+                    floatBtn.Position = UDim2.fromOffset(math.floor(clampedX), math.floor(clampedY))
+                end)
+                m.AddSignal(_floatVpConn)
+            end
+
             function v.SetMinimizeIcon(self, iconId)
-                local resolved = resolveFloatIconUrl(iconId)
+                local resolved = resolveFloatIcon(iconId)
                 v.MinimizeIcon = resolved
-                floatIconImg.Image = resolved
+                applyFloatIcon(resolved)
             end
             v.SetFloatingIcon = v.SetMinimizeIcon
             if e(k).UseAcrylic then
@@ -4841,7 +4953,7 @@ local aa = {
                 h.InputChanged,
                 function(M)
                     if not _isDragging and not _isResizing then return end
-                    if _isTouch and (M == _dragInput or M == _resizeInput or M.UserInputType == Enum.UserInputType.Touch) then
+                    if _isTouch and (M == _dragInput or M == _resizeInput) then
                         _touchPos = Vector2.new(M.Position.X, M.Position.Y)
                     end
                 end
@@ -4964,6 +5076,14 @@ local aa = {
                 end
             end
             function v.Destroy(M)
+                stopFloatDragLoop()
+                if _floatVpConn then
+                    pcall(function() _floatVpConn:Disconnect() end)
+                    _floatVpConn = nil
+                end
+                if floatBtn then
+                    pcall(function() floatBtn:Destroy() end)
+                end
                 if _winRenderConn then
                     pcall(function() _winRenderConn:Disconnect() end)
                 end
@@ -5188,11 +5308,15 @@ local aa = {
             end
         end
         local _noInheritFallbackKeys = {ShineEnabled = true, StrokeShine = true}
-        function k.GetThemeProperty(m)
-            local currentThemeName = e(h).Theme
-            local t = i[currentThemeName]
+        local _fallbackThemes = { "Quantum", "Emerald", "HUT RI 81", "Blood Red", "Rimuru Tempest", "Solar", "Neko" }
+        local _cachedThemeKey, _cachedThemeTbl = nil, nil
+        local function resolveThemeTable(themeName)
+            if themeName == _cachedThemeKey and _cachedThemeTbl then
+                return _cachedThemeTbl
+            end
+            local t = i[themeName]
             if not t then
-                local lower = tostring(currentThemeName):lower():gsub("[%s_%-]+", "")
+                local lower = tostring(themeName):lower():gsub("[%s_%-]+", "")
                 if lower:find("quantum") then
                     t = i["Quantum"]
                 elseif lower:find("hut") or lower:find("81") or lower:find("ri") then
@@ -5209,6 +5333,13 @@ local aa = {
                     t = i["Neko"]
                 end
             end
+            _cachedThemeKey = themeName
+            _cachedThemeTbl = t
+            return t
+        end
+        function k.GetThemeProperty(m)
+            local currentThemeName = e(h).Theme
+            local t = resolveThemeTable(currentThemeName)
             if t and t[m] ~= nil then
                 return t[m]
             end
@@ -5233,8 +5364,7 @@ local aa = {
             if _noInheritFallbackKeys[m] then
                 return false
             end
-            local fallbacks = { "Quantum", "Emerald", "HUT RI 81", "Blood Red", "Rimuru Tempest", "Solar", "Neko" }
-            for _, fbName in ipairs(fallbacks) do
+            for _, fbName in ipairs(_fallbackThemes) do
                 local fb = i[fbName]
                 if fb and fb[m] ~= nil then
                     return fb[m]
@@ -5242,26 +5372,36 @@ local aa = {
             end
             return nil
         end
+        local _NIL_SENTINEL = {}
+        local function _setProp(inst, prop, val)
+            inst[prop] = val
+        end
         function k.UpdateTheme()
+            _cachedThemeKey = nil
+            _cachedThemeTbl = nil
+            local propCache = {}
             for m, n in next, k.Registry do
                 if m and m.Parent then
                     for o, p in next, n.Properties do
-                        local val = k.GetThemeProperty(p)
-                        if val ~= nil then
-                            pcall(function()
-                                m[o] = val
-                            end)
+                        local val = propCache[p]
+                        if val == nil then
+                            val = k.GetThemeProperty(p)
+                            propCache[p] = (val == nil) and _NIL_SENTINEL or val
+                        end
+                        if val ~= _NIL_SENTINEL then
+                            pcall(_setProp, m, o, val)
                         end
                     end
                 else
                     k.Registry[m] = nil
                 end
             end
-            for o, p in next, k.TransparencyMotors do
-                local val = k.GetThemeProperty("ElementTransparency")
-                if val ~= nil then
+            local elemTransp = propCache["ElementTransparency"]
+            if elemTransp == nil then elemTransp = k.GetThemeProperty("ElementTransparency") end
+            if elemTransp ~= nil and elemTransp ~= _NIL_SENTINEL then
+                for o, p in next, k.TransparencyMotors do
                     pcall(function()
-                        p:setGoal(j.Instant.new(val))
+                        p:setGoal(j.Instant.new(elemTransp))
                     end)
                 end
             end
@@ -5977,10 +6117,10 @@ local aa = {
                 table.clear(state._shineConns)
             end
         end
-        local function _applyDropShine(state, root, elementAnimated)
+        local function _applyDropShine(state, gradObj, strokeObj)
             _clearDropShine(state)
             state._shineConns = {}
-            if getgenv().ShineEnabled ~= true or not root then return end
+            if getgenv().ShineEnabled ~= true then return end
             local shineCfg = c.GetThemeProperty("Shine")
             if not shineCfg then return end
             local Speed = shineCfg.Speed or 0.5
@@ -5990,17 +6130,9 @@ local aa = {
             local accent = c.GetThemeProperty("Accent")
             local strokeShine = c.GetThemeProperty("StrokeShine")
 
-            local grads = {}
-            local strokes = {}
-            pcall(function()
-                for _, obj in ipairs(root:GetDescendants()) do
-                    if obj:IsA("UIGradient") then
-                        table.insert(grads, obj)
-                    elseif obj:IsA("UIStroke") and strokeShine then
-                        table.insert(strokes, obj)
-                    end
-                end
-            end)
+            local grads = gradObj and { gradObj } or {}
+            local strokes = (strokeShine and strokeObj) and { strokeObj } or {}
+            if #grads == 0 and #strokes == 0 then return end
 
             local accum = 0
             local conn
@@ -6048,6 +6180,26 @@ local aa = {
         local _outsideSideOwner = {left = nil, right = nil, top = nil, bottom = nil}
 
         local _openDropdowns = setmetatable({}, {__mode = "k"})
+        local _sharedOutsideConn = nil
+        local function _ensureSharedOutsideListener(lib)
+            if _sharedOutsideConn then return end
+            _sharedOutsideConn = ag.InputBegan:Connect(function(A)
+                if not next(_openDropdowns) then return end
+                if A.UserInputType ~= Enum.UserInputType.MouseButton1 and A.UserInputType ~= Enum.UserInputType.Touch then
+                    return
+                end
+                local toClose = {}
+                for openDD in next, _openDropdowns do
+                    if openDD.Opened and openDD._checkOutsideClick and openDD._checkOutsideClick() then
+                        table.insert(toClose, openDD)
+                    end
+                end
+                for _, dd in ipairs(toClose) do
+                    dd:Close()
+                end
+            end)
+            c.AddSignal(_sharedOutsideConn)
+        end
         getgenv()._FluentProRefreshOpenDropdownShine = function()
             for state in next, _openDropdowns do
                 if state._refreshShine then state._refreshShine() end
@@ -6201,6 +6353,7 @@ local aa = {
                 _ddBgChild = e("ImageLabel",{BackgroundTransparency=1,Image="http://www.roblox.com/asset/?id=5554236805",ScaleType=Enum.ScaleType.Slice,SliceCenter=Rect.new(23,23,277,277),Size=UDim2.fromScale(1,1)+UDim2.fromOffset(30,30),Position=UDim2.fromOffset(-15,-15),ImageColor3=Color3.fromRGB(0,0,0),ImageTransparency=0.1,Visible=false})
             end
             local ddStroke = e("UIStroke", {ApplyStrokeMode = Enum.ApplyStrokeMode.Border, ThemeTag = {Color = "DropdownBorder"}})
+            local ddGradInst = e("UIGradient", {Rotation = 90, ThemeTag = {Color = "AcrylicGradient"}})
             local ddGradient = e("Frame", {
                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BackgroundTransparency = 0.4,
@@ -6209,7 +6362,7 @@ local aa = {
                 Visible = false,
             }, {
                 e("UICorner", {CornerRadius = UDim.new(0, 7)}),
-                e("UIGradient", {Rotation = 90, ThemeTag = {Color = "AcrylicGradient"}}),
+                ddGradInst,
             })
 
             local uChildren = {t, e("UICorner", {CornerRadius = UDim.new(0, 7)}),
@@ -6291,8 +6444,9 @@ local aa = {
                     l:Close()
                 end
             end)
+            _ensureSharedOutsideListener(k)
             table.insert(k.OpenFrames, v)
-            local w, x = function()
+            local w = function()
                     local winFrame = _winFrame()
                     if not winFrame then return end
 
@@ -6308,43 +6462,33 @@ local aa = {
 
                     v.Size = UDim2.new(0, popW, 1, 0)
                     v.Position = UDim2.new(1, -popW, 0, 0)
-                end, 0
+                end
             local y, z = function()
                     w()
                 end, function()
                     t.CanvasSize = UDim2.fromOffset(0, s.AbsoluteContentSize.Y + 10)
                 end
-            y()
-            w()
-            c.AddSignal(p:GetPropertyChangedSignal "AbsolutePosition", w)
-            c.AddSignal(p:GetPropertyChangedSignal "AbsoluteSize", function() y() w() end)
             c.AddSignal(
                 p.MouseButton1Click,
                 function()
                     l:Open()
                 end
             )
-            c.AddSignal(
-                ag.InputBegan,
-                function(A)
-                    if not l.Opened then return end
-                    if A.UserInputType == Enum.UserInputType.MouseButton1 or A.UserInputType == Enum.UserInputType.Touch then
-                        local B, C = u.AbsolutePosition, u.AbsoluteSize
-                        local insideDropdown = ah.X >= B.X and ah.X <= B.X + C.X and ah.Y >= (B.Y - 20 - 1) and ah.Y <= B.Y + C.Y
-                        if insideDropdown then return end
-                        if j.OutsideWindow or j.DropdownOutsideWindow then
-                            local winGui = h.Library.GUI or h.Library.PopupGUI
-                            local winFrame = winGui and winGui:FindFirstChildWhichIsA("Frame", true)
-                            if winFrame then
-                                local wp, ws = winFrame.AbsolutePosition, winFrame.AbsoluteSize
-                                local insideWindow = ah.X >= wp.X and ah.X <= wp.X + ws.X and ah.Y >= wp.Y and ah.Y <= wp.Y + ws.Y
-                                if insideWindow then return end
-                            end
-                        end
-                        l:Close()
+            l._checkOutsideClick = function()
+                local B, C = u.AbsolutePosition, u.AbsoluteSize
+                local insideDropdown = ah.X >= B.X and ah.X <= B.X + C.X and ah.Y >= (B.Y - 20 - 1) and ah.Y <= B.Y + C.Y
+                if insideDropdown then return false end
+                if j.OutsideWindow or j.DropdownOutsideWindow then
+                    local winGui = h.Library.GUI or h.Library.PopupGUI
+                    local winFrame = winGui and winGui:FindFirstChildWhichIsA("Frame", true)
+                    if winFrame then
+                        local wp, ws = winFrame.AbsolutePosition, winFrame.AbsoluteSize
+                        local insideWindow = ah.X >= wp.X and ah.X <= wp.X + ws.X and ah.Y >= wp.Y and ah.Y <= wp.Y + ws.Y
+                        if insideWindow then return false end
                     end
                 end
-            )
+                return true
+            end
             local A = h.ScrollFrame
             l._refreshShine = function()
                 local themeSupportsShine = c.GetThemeProperty("ShineEnabled") == true
@@ -6359,16 +6503,27 @@ local aa = {
                 if shouldAnimate then
                     local acrylicBorder = c.GetThemeProperty("AcrylicBorder")
                     if acrylicBorder then ddStroke.Color = acrylicBorder end
+                    _applyDropShine(l, ddGradInst, ddStroke)
                 else
                     local dropBorder = c.GetThemeProperty("DropdownBorder")
                     if dropBorder then ddStroke.Color = dropBorder end
+                    _clearDropShine(l)
                 end
-                _applyDropShine(l, u, shouldAnimate)
             end
+            l._listBuilt = false
+            l._listDirty = true
+            l._optConns = {}
             function l.Open(B)
                 for openDD, _ in pairs(_openDropdowns) do
                     if openDD ~= l and openDD.Close then
                         pcall(function() openDD:Close() end)
+                    end
+                end
+
+                if l._listDirty or not l._listBuilt then
+                    l:BuildDropdownList()
+                    if ddSearchBox and ddSearchBox.Text ~= "" then
+                        updateDropdownFilter()
                     end
                 end
 
@@ -6458,10 +6613,24 @@ local aa = {
             end
 
             function l.BuildDropdownList(B)
-                local C, D = l.Values, {}
+                local C, D = l.Values or {}, {}
+                l._listBuilt = true
+                l._listDirty = false
+                if l._optConns then
+                    for _, conn in ipairs(l._optConns) do
+                        pcall(function() conn:Disconnect() end)
+                    end
+                    table.clear(l._optConns)
+                else
+                    l._optConns = {}
+                end
                 l.Buttons = {}
                 for E, F in next, t:GetChildren() do
                     if not F:IsA "UIListLayout" then
+                        c.Registry[F] = nil
+                        for _, desc in ipairs(F:GetDescendants()) do
+                            c.Registry[desc] = nil
+                        end
                         F:Destroy()
                     end
                 end
@@ -6489,10 +6658,10 @@ local aa = {
                                 TextColor3 = Color3.fromRGB(200, 200, 200),
                                 TextSize = 13,
                                 TextXAlignment = Enum.TextXAlignment.Left,
+                                TextTruncate = Enum.TextTruncate.AtEnd,
                                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-                                AutomaticSize = Enum.AutomaticSize.Y,
                                 BackgroundTransparency = 1,
-                                Size = UDim2.fromScale(1, 1),
+                                Size = UDim2.new(1, -14, 1, 0),
                                 Position = UDim2.fromOffset(10, 0),
                                 Name = "ButtonLabel",
                                 ThemeTag = {TextColor3 = "Text"}
@@ -6564,47 +6733,32 @@ local aa = {
                     ))
 
                     if j.Multi then
-                        N = l.Value[I]
+                        N = type(l.Value) == "table" and l.Value[I] or false
                     else
                         N = l.Value == I
                     end
 
-                    local O, P = c.SpringMotor(1, M, "BackgroundTransparency")
-                    local Q, R = c.SpringMotor(1, K, "BackgroundTransparency")
-                    local S = d.SingleMotor.new(6)
+                    local function setOptVisual(bgTransp, barHeight, barTransp)
+                        M.BackgroundTransparency = bgTransp
+                        K.Size = UDim2.new(0, 4, 0, barHeight)
+                        K.BackgroundTransparency = barTransp
+                    end
 
-                    S:onStep(
-                        function(T)
-                            K.Size = UDim2.new(0, 4, 0, T)
-                        end
-                    )
+                    table.insert(l._optConns, M.MouseEnter:Connect(function()
+                        M.BackgroundTransparency = N and 0.85 or 0.89
+                    end))
 
-                    c.AddSignal(
-                        M.MouseEnter,
-                        function()
-                            P(N and 0.85 or 0.89)
-                        end
-                    )
-
-                    c.AddSignal(
-                        M.MouseLeave,
-                        function()
-                            P(N and 0.89 or 1)
-                        end
-                    )
+                    table.insert(l._optConns, M.MouseLeave:Connect(function()
+                        M.BackgroundTransparency = N and 0.89 or 1
+                    end))
 
                     function J.UpdateButton(T)
                         if j.Multi then
-                            N = l.Value[I]
-                            if N then
-                                P(0.89)
-                            end
+                            N = type(l.Value) == "table" and l.Value[I] or false
                         else
                             N = l.Value == I
-                            P(N and 0.89 or 1)
                         end
-                        S:setGoal(d.Spring.new(N and 14 or 6, {frequency = 6}))
-                        R(N and 0 or 1)
+                        setOptVisual(N and 0.89 or 1, N and 14 or 6, N and 0 or 1)
                     end
 
                     local function triggerSelect()
@@ -6614,6 +6768,7 @@ local aa = {
                         end
 
                         if j.Multi then
+                            if type(l.Value) ~= "table" then l.Value = {} end
                             N = U
                             l.Value[I] = N and true or nil
                         else
@@ -6668,21 +6823,21 @@ local aa = {
                         startTime = os.clock()
                         isDragging = false
 
-                        P(0.92)
+                        M.BackgroundTransparency = 0.92
 
                         canvasConn = t:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
                             if math.abs(t.CanvasPosition.Y - startCanvasY) > 2 then
                                 isDragging = true
-                                P(N and 0.89 or 1)
+                                M.BackgroundTransparency = N and 0.89 or 1
                             end
                         end)
 
                         moveConn = ag.InputChanged:Connect(function(moveInput)
-                            if moveInput == activeInput or moveInput.UserInputType == Enum.UserInputType.MouseMovement or moveInput.UserInputType == Enum.UserInputType.Touch then
+                            if moveInput == activeInput or moveInput.UserInputType == Enum.UserInputType.MouseMovement then
                                 local currentPos = Vector2.new(moveInput.Position.X, moveInput.Position.Y)
                                 if (currentPos - startPos).Magnitude > 7 then
                                     isDragging = true
-                                    P(N and 0.89 or 1)
+                                    M.BackgroundTransparency = N and 0.89 or 1
                                 end
                             end
                         end)
@@ -6704,7 +6859,7 @@ local aa = {
 
                                 cleanupGesture()
 
-                                P(N and 0.85 or (N and 0.89 or 1))
+                                M.BackgroundTransparency = N and 0.89 or 1
 
                                 if wasDragging or duration > 0.85 then
                                     return
@@ -6724,55 +6879,26 @@ local aa = {
                         end)
                     end
 
-                    c.AddSignal(M.InputBegan, onItemInputBegan)
-                    M.Destroying:Connect(cleanupGesture)
+                    table.insert(l._optConns, M.InputBegan:Connect(onItemInputBegan))
+                    table.insert(l._optConns, M.Destroying:Connect(cleanupGesture))
 
                     J:UpdateButton()
-                    l:Display()
                     D[M] = J
                     l.Buttons[M] = J
                 end
-                x = 0
-                for J, K in next, D do
-                    local lbl = J:FindFirstChild("ButtonLabel")
-                    if lbl and lbl.TextBounds.X > x then
-                        x = lbl.TextBounds.X
-                    end
-                end
-                if j.IsThemeSelector then
-                    x = math.max(x + 30, 210)
-                else
-                    x = x + 30
-                end
-
-                if x < 60 then
-                    x = p.AbsoluteSize.X > 0 and p.AbsoluteSize.X or 170
-                end
                 z()
-                task.defer(function()
-
-                    local mx = 0
-                    for J2, K2 in next, D do
-                        local lbl2 = J2:FindFirstChild("ButtonLabel")
-                        if lbl2 and lbl2.TextBounds.X > mx then
-                            mx = lbl2.TextBounds.X
-                        end
-                    end
-                    if mx > 0 then
-                        if j.IsThemeSelector then
-                            x = math.max(mx + 30, 210)
-                        else
-                            x = mx + 30
-                        end
-                    end
-                    y()
-                end)
+                l:Display()
             end
             function l.SetValues(B, C)
                 if C then
                     l.Values = C
                 end
-                l:BuildDropdownList()
+                if l.Opened then
+                    l:BuildDropdownList()
+                else
+                    l._listDirty = true
+                    l:Display()
+                end
             end
             function l.OnChanged(B, C)
                 l.Changed = C
@@ -6781,9 +6907,11 @@ local aa = {
             function l.SetValue(B, C)
                 if l.Multi then
                     local D = {}
-                    for E, F in next, C do
-                        if table.find(l.Values, E) then
-                            D[E] = true
+                    if type(C) == "table" then
+                        for E, F in next, C do
+                            if F and table.find(l.Values, E) then
+                                D[E] = true
+                            end
                         end
                     end
                     l.Value = D
@@ -6794,16 +6922,40 @@ local aa = {
                         l.Value = C
                     end
                 end
-                l:BuildDropdownList()
+                if l.Opened and not l._listDirty then
+                    for _, btnObj in next, l.Buttons do
+                        btnObj:UpdateButton()
+                    end
+                else
+                    l._listDirty = true
+                end
+                l:Display()
                 k:SafeCallback(l.Callback, l.Value)
                 k:SafeCallback(l.Changed, l.Value)
             end
             function l.Destroy(B)
+                _clearDropShine(l)
+                _openDropdowns[l] = nil
+                if l._optConns then
+                    for _, conn in ipairs(l._optConns) do
+                        pcall(function() conn:Disconnect() end)
+                    end
+                    table.clear(l._optConns)
+                end
+                for idx = #k.OpenFrames, 1, -1 do
+                    if k.OpenFrames[idx] == v then
+                        table.remove(k.OpenFrames, idx)
+                        break
+                    end
+                end
+                pcall(function() v:Destroy() end)
+                pcall(function() dimOverlay:Destroy() end)
                 m:Destroy()
                 k.Options[i] = nil
             end
-            l:BuildDropdownList()
-            l:Display()
+            if j.Multi and type(l.Value) ~= "table" then
+                l.Value = {}
+            end
             local B = {}
             if type(j.Default) == "string" then
                 local C = table.find(l.Values, j.Default)
@@ -6832,9 +6984,8 @@ local aa = {
                         break
                     end
                 end
-                l:BuildDropdownList()
-                l:Display()
             end
+            l:Display()
             k.Options[i] = l
             return l
         end
@@ -7073,6 +7224,8 @@ local aa = {
                                 elseif o.UserInputType == Enum.UserInputType.MouseButton2 then
                                     p = "MouseRight"
                                 end
+                                if not p then return end
+                                if n then n:Disconnect(); n = nil end
                                 s =
                                     af.InputEnded:Connect(
                                     function(t)
@@ -7086,8 +7239,7 @@ local aa = {
                                             h.Value = p
                                             g:SafeCallback(h.ChangedCallback, t.KeyCode or t.UserInputType)
                                             g:SafeCallback(h.Changed, t.KeyCode or t.UserInputType)
-                                            if n then n:Disconnect() end
-                                            if s then s:Disconnect() end
+                                            if s then s:Disconnect(); s = nil end
                                         end
                                     end
                                 )
@@ -7270,7 +7422,9 @@ local aa = {
                 }
             )
             local function updateSliderFromInput(p)
-                local s = math.clamp((p.Position.X - l.AbsolutePosition.X) / l.AbsoluteSize.X, 0, 1)
+                local w = l.AbsoluteSize.X
+                if w <= 0 then return end
+                local s = math.clamp((p.Position.X - l.AbsolutePosition.X) / w, 0, 1)
                 h:SetValue(h.Min + ((h.Max - h.Min) * s))
             end
             ah.AddSignal(
@@ -7317,8 +7471,10 @@ local aa = {
             end
             function h.SetValue(p, s)
                 p.Value = g:Round(math.clamp(s, h.Min, h.Max), h.Rounding)
-                k.Position = UDim2.new((p.Value - h.Min) / (h.Max - h.Min), 0, 0.5, 0)
-                m.Size = UDim2.fromScale((p.Value - h.Min) / (h.Max - h.Min), 1)
+                local span = h.Max - h.Min
+                local pct = (span ~= 0) and ((p.Value - h.Min) / span) or 0
+                k.Position = UDim2.new(pct, 0, 0.5, 0)
+                m.Size = UDim2.fromScale(pct, 1)
                 n.Text = tostring(p.Value)
                 g:SafeCallback(h.Callback, p.Value)
                 g:SafeCallback(h.Changed, p.Value)
@@ -7381,6 +7537,7 @@ local aa = {
                 {ai("UICorner", {CornerRadius = UDim.new(0, 9)}), k, j}
             )
             local _lastToggleTick = 0
+            local _toggleInitDone = false
             function h.OnChanged(m, n)
                 h.Changed = n
                 n(h.Value)
@@ -7391,18 +7548,25 @@ local aa = {
                 local borderCol = ah.GetThemeProperty("InElementBorder") or Color3.fromRGB(80, 80, 80)
                 k.Color = borderCol
                 j.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-                af:Create(
-                    j,
-                    TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                    {Position = UDim2.new(0, h.Value and 20 or 2, 0.5, 0)}
-                ):Play()
                 local activeBg = ah.GetThemeProperty("ToggleToggled") or ah.GetThemeProperty("Accent") or Color3.fromRGB(16, 160, 95)
                 local inactiveBg = ah.GetThemeProperty("ToggleSlider") or Color3.fromRGB(30, 30, 35)
-                af:Create(
-                    l,
-                    TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                    {BackgroundColor3 = h.Value and activeBg or inactiveBg}
-                ):Play()
+                local targetPos = UDim2.new(0, h.Value and 20 or 2, 0.5, 0)
+                local targetCol = h.Value and activeBg or inactiveBg
+                if _toggleInitDone then
+                    af:Create(
+                        j,
+                        TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                        {Position = targetPos}
+                    ):Play()
+                    af:Create(
+                        l,
+                        TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                        {BackgroundColor3 = targetCol}
+                    ):Play()
+                else
+                    j.Position = targetPos
+                    l.BackgroundColor3 = targetCol
+                end
                 g:SafeCallback(h.Callback, h.Value)
                 g:SafeCallback(h.Changed, h.Value)
             end
@@ -7419,6 +7583,7 @@ local aa = {
                 end
             )
             h:SetValue(h.Value)
+            _toggleInitDone = true
             g.Options[e] = h
             return h
         end
@@ -7632,6 +7797,7 @@ local aa = {
             local function vidSeek(posX)
                 resetFade()
                 local rx=seekRail.AbsolutePosition.X; local rw=seekRail.AbsoluteSize.X
+                if rw<=0 then return end
                 local pct=math.clamp((posX-rx)/rw,0,1)
                 seekFill.Size=UDim2.new(pct,0,1,0); seekKnob.Position=UDim2.new(pct,0,0.5,0)
                 if vid and vid.TimeLength and vid.TimeLength>0 then
