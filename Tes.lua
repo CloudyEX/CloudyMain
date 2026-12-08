@@ -1442,6 +1442,8 @@ local LOCATIONS = {
     ["Hydra Throne - Storm Area"]=CFrame.new(-1318.4458, -855.8404, 5642.5874, 0.873372, 0.000000, -0.487054, -0.000000, 1.000000, 0.000000, 0.487054, 0.000000, 0.873372),
     ["Highwind Lighthouse"]=CFrame.new(-1028.5485, 85.9526, 3997.8562, 0.283421, -0.000000, 0.958996, 0.000000, 1.000000, 0.000000, -0.958996, -0.000000, 0.283421),
     ["Highwind Isles"]=CFrame.new(774.3691, 1887.6031, -5801.5801, 0.469253, -0.000000, -0.883064, 0.000000, 1.000000, -0.000000, 0.883064, -0.000000, 0.469253),
+    ["Air Ship Dock"]=CFrame.new(794.0125, 1887.6383, -5839.6484, 0.469639, -0.000000, -0.882859, 0.000000, 1.000000, -0.000000, 0.882859, -0.000000, 0.469639),
+    ["Air Ship"]=CFrame.new(-5767.9912, 2203.9575, 10209.7578, -0.015632, 0.000000, 0.999878, 0.000000, 1.000000, -0.000000, -0.999878, 0.000000, -0.015632),
 }
 
 local function NormalizeTargetCFrame(targetCFrame)
@@ -9512,9 +9514,174 @@ if MainTab then
             end
         })
 
+        local Section_MainTab_Lighthouse = MainTab:AddSection("Lighthouse Puzzle", "rbxassetid://10723376114")
+        local _lighthousePuzzleRunning = false
+
+        local LIGHTHOUSE_STEPS = {
+            {
+                label = "Lens 1 (Anchor)",
+                cf = CFrame.new(-1034.3160, 85.9526, 4002.7964, 0.662763, 0.000000, 0.748829, -0.000000, 1.000000, -0.000000, -0.748829, -0.000000, 0.662763),
+                keyCode = Enum.KeyCode.E,
+                vk = 0x45,
+                clicks = 2
+            },
+            {
+                label = "Lens 2 (Star)",
+                cf = CFrame.new(-1030.8333, 85.9526, 3996.0513, 0.233034, -0.000000, 0.972469, 0.000000, 1.000000, -0.000000, -0.972469, 0.000000, 0.233034),
+                keyCode = Enum.KeyCode.E,
+                vk = 0x45,
+                clicks = 2
+            },
+            {
+                label = "Lens 3 (Moon)",
+                cf = CFrame.new(-1028.8956, 85.9526, 3989.0833, -0.283795, 0.000000, 0.958885, 0.000000, 1.000000, 0.000000, -0.958885, 0.000000, -0.283795),
+                keyCode = Enum.KeyCode.E,
+                vk = 0x45,
+                clicks = 2
+            },
+            {
+                label = "Activate Lighthouse",
+                cf = CFrame.new(-1028.5485, 85.9526, 3997.8562, 0.283421, -0.000000, 0.958996, 0.000000, 1.000000, 0.000000, -0.958996, -0.000000, 0.283421),
+                keyCode = Enum.KeyCode.F,
+                vk = 0x46,
+                clicks = 1
+            }
+        }
+
+        local function getLighthousePromptWorldPos(prompt)
+            local parent = prompt and prompt.Parent
+            if not parent then return nil end
+            if parent:IsA("Attachment") then return parent.WorldPosition end
+            if parent:IsA("BasePart") then return parent.Position end
+            if parent:IsA("Model") then return parent:GetPivot().Position end
+            local ancPart = parent:FindFirstAncestorWhichIsA("BasePart")
+            if ancPart then return ancPart.Position end
+            return nil
+        end
+
+        local function findNearestLighthousePrompt(refPos, keyCode)
+            local bestExact, bestExactDist = nil, 20
+            local bestAny, bestAnyDist = nil, 10
+            for _, desc in ipairs(workspace:GetDescendants()) do
+                if desc:IsA("ProximityPrompt") and desc.Enabled then
+                    local pos = getLighthousePromptWorldPos(desc)
+                    if pos then
+                        local dist = (pos - refPos).Magnitude
+                        if desc.KeyboardKeyCode == keyCode and dist < bestExactDist then
+                            bestExact = desc
+                            bestExactDist = dist
+                        end
+                        if dist < bestAnyDist then
+                            bestAny = desc
+                            bestAnyDist = dist
+                        end
+                    end
+                end
+            end
+            return bestExact or bestAny
+        end
+
+        local function triggerLighthouseInteraction(step)
+            local prompt = findNearestLighthousePrompt(step.cf.Position, step.keyCode)
+            if prompt then
+                pcall(function()
+                    prompt.RequiresLineOfSight = false
+                    prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance or 10, 25)
+                end)
+                if typeof(fireproximityprompt) == "function" then
+                    pcall(function() fireproximityprompt(prompt) end)
+                else
+                    local hold = (prompt.HoldDuration and prompt.HoldDuration > 0) and prompt.HoldDuration or 0.08
+                    pcall(function() prompt:InputHoldBegin() end)
+                    task.wait(hold + 0.05)
+                    pcall(function() prompt:InputHoldEnd() end)
+                end
+                return true
+            end
+
+            local bestClick, bestClickDist = nil, 15
+            for _, desc in ipairs(workspace:GetDescendants()) do
+                if desc:IsA("ClickDetector") then
+                    local parent = desc.Parent
+                    local pos = (parent and parent:IsA("BasePart") and parent.Position)
+                        or (parent and parent:IsA("Model") and parent:GetPivot().Position)
+                    if pos then
+                        local dist = (pos - step.cf.Position).Magnitude
+                        if dist < bestClickDist then
+                            bestClick = desc
+                            bestClickDist = dist
+                        end
+                    end
+                end
+            end
+            if bestClick then
+                if typeof(fireclickdetector) == "function" then
+                    pcall(function() fireclickdetector(bestClick) end)
+                else
+                    pcall(function() bestClick:MouseClick() end)
+                end
+                return true
+            end
+
+            if typeof(keypress) == "function" and typeof(keyrelease) == "function" and step.vk then
+                pcall(function()
+                    keypress(step.vk)
+                    task.wait(0.08)
+                    keyrelease(step.vk)
+                end)
+                return true
+            end
+            return false
+        end
+
+        Section_MainTab_Lighthouse:AddButton({
+            Title = "Auto Lighthouse Puzzle",
+            Callback = function()
+                if _lighthousePuzzleRunning then
+                    NotifyWarning("Lighthouse", "Already running!")
+                    return
+                end
+                _lighthousePuzzleRunning = true
+                task.spawn(function()
+                    local ok, err = pcall(function()
+                        NotifyInfo("Lighthouse", "Solving Lighthouse Puzzle...")
+                        for _, step in ipairs(LIGHTHOUSE_STEPS) do
+                            if not TeleportTo(step.cf) then
+                                NotifyError("Lighthouse", "Teleport failed at " .. step.label)
+                                return
+                            end
+                            task.wait(0.4)
+                            for i = 1, step.clicks do
+                                triggerLighthouseInteraction(step)
+                                task.wait(0.35)
+                            end
+                        end
+                        NotifySuccess("Lighthouse", "Lighthouse activated!")
+                    end)
+                    _lighthousePuzzleRunning = false
+                    if not ok then
+                        NotifyError("Lighthouse", tostring(err))
+                    end
+                end)
+            end
+        })
+
+        Section_MainTab_Lighthouse:AddButton({
+            Title = "TP Lighthouse",
+            Callback = function()
+                TeleportTo(LIGHTHOUSE_STEPS[4].cf)
+                NotifySuccess("Lighthouse", "Teleported to Highwind Lighthouse!")
+            end
+        })
+
         local Section_MainTab_AirShip = MainTab:AddSection("Air Ship", "rbxassetid://10723376114")
         local airShipWatchActive = false
+        local airShipAutoBoardActive = false
+        local airShipBoardRunning = false
         local airShipWatchThread = nil
+
+        local AIRSHIP_BOARD_CF = CFrame.new(794.0125, 1887.6383, -5839.6484, 0.469639, -0.000000, -0.882859, 0.000000, 1.000000, -0.000000, 0.882859, -0.000000, 0.469639)
+        local AIRSHIP_EDGE_CF  = CFrame.new(-5767.9912, 2203.9575, 10209.7578, -0.015632, 0.000000, 0.999878, 0.000000, 1.000000, -0.000000, -0.999878, 0.000000, -0.015632)
 
         local AirShipParagraph = Section_MainTab_AirShip:AddParagraph({
             Title = "Air Ship Status",
@@ -9587,13 +9754,187 @@ if MainTab then
             local totalSecs, isActive = parseAirShipTimer(raw)
             local stateText = isActive and "<font color='#39FF14'>ACTIVE / BOARDING</font>" or "<font color='#FFD700'>WAITING</font>"
             local text = string.format(
-                "State: %s\nBoard: %s\nWatcher: %s",
+                "State: %s\nBoard: %s\nWatcher: %s | Auto Board: %s",
                 stateText,
                 raw ~= "" and raw or "N/A",
-                airShipWatchActive and "ON" or "OFF"
+                airShipWatchActive and "ON" or "OFF",
+                airShipAutoBoardActive and "ON" or "OFF"
             )
             SafeUpdateParagraph(AirShipParagraph, text)
             return raw, totalSecs, isActive
+        end
+
+        local function findAirShipBoardPrompt(refPos)
+            local bestExact, bestExactDist = nil, 25
+            local bestAny, bestAnyDist = nil, 15
+            for _, desc in ipairs(workspace:GetDescendants()) do
+                if desc:IsA("ProximityPrompt") and desc.Enabled then
+                    local parent = desc.Parent
+                    local pos = (parent and parent:IsA("Attachment") and parent.WorldPosition)
+                        or (parent and parent:IsA("BasePart") and parent.Position)
+                        or (parent and parent:IsA("Model") and parent:GetPivot().Position)
+                        or (parent and parent:FindFirstAncestorWhichIsA("BasePart") and parent:FindFirstAncestorWhichIsA("BasePart").Position)
+                    if pos then
+                        local dist = (pos - refPos).Magnitude
+                        if desc.KeyboardKeyCode == Enum.KeyCode.E and dist < bestExactDist then
+                            bestExact = desc
+                            bestExactDist = dist
+                        end
+                        if dist < bestAnyDist then
+                            bestAny = desc
+                            bestAnyDist = dist
+                        end
+                    end
+                end
+            end
+            return bestExact or bestAny
+        end
+
+        local function isOnAirShipZone()
+            local hrp = getHRP()
+            if not hrp then return false end
+            return (hrp.Position - AIRSHIP_EDGE_CF.Position).Magnitude < 500
+        end
+
+        local function boardAirShipAndMoveToEdge()
+            if airShipBoardRunning then
+                NotifyWarning("Air Ship", "Already boarding Air Ship!")
+                return false
+            end
+            airShipBoardRunning = true
+            local ok, res = pcall(function()
+                if isOnAirShipZone() then
+                    TeleportTo(AIRSHIP_EDGE_CF)
+                    task.wait(0.25)
+                    TeleportTo(AIRSHIP_EDGE_CF)
+                    NotifySuccess("Air Ship", "Teleported to Air Ship edge!")
+                    return true
+                end
+
+                NotifyInfo("Air Ship", "Going to Air Ship dock...")
+                if not TeleportTo(AIRSHIP_BOARD_CF) then
+                    NotifyError("Air Ship", "Failed to teleport to dock!")
+                    return false
+                end
+                task.wait(0.5)
+
+                local prompt = findAirShipBoardPrompt(AIRSHIP_BOARD_CF.Position)
+                if prompt then
+                    pcall(function()
+                        prompt.RequiresLineOfSight = false
+                        prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance or 10, 30)
+                    end)
+                    local holdDur = (prompt.HoldDuration and prompt.HoldDuration > 0) and prompt.HoldDuration or 1.2
+                    pcall(function() prompt:InputHoldBegin() end)
+                    local holdStart = tick()
+                    while tick() - holdStart < (holdDur + 0.45) do
+                        if isOnAirShipZone() then break end
+                        local hrp = getHRP()
+                        if hrp and (hrp.Position - AIRSHIP_BOARD_CF.Position).Magnitude > 300 then break end
+                        task.wait(0.08)
+                    end
+                    pcall(function() prompt:InputHoldEnd() end)
+
+                    local hrpAfterHold = getHRP()
+                    if not isOnAirShipZone() and (not hrpAfterHold or (hrpAfterHold.Position - AIRSHIP_BOARD_CF.Position).Magnitude <= 300) then
+                        if typeof(fireproximityprompt) == "function" then
+                            pcall(function() fireproximityprompt(prompt, 0) end)
+                            pcall(function() fireproximityprompt(prompt, holdDur) end)
+                            pcall(function() fireproximityprompt(prompt) end)
+                        end
+                    end
+                elseif typeof(keypress) == "function" and typeof(keyrelease) == "function" then
+                    pcall(function() keypress(0x45) end)
+                    local holdStart = tick()
+                    while tick() - holdStart < 2.0 do
+                        if isOnAirShipZone() then break end
+                        local hrp = getHRP()
+                        if hrp and (hrp.Position - AIRSHIP_BOARD_CF.Position).Magnitude > 300 then break end
+                        task.wait(0.08)
+                    end
+                    pcall(function() keyrelease(0x45) end)
+                else
+                    NotifyWarning("Air Ship", "Boarding prompt not found at dock!")
+                    return false
+                end
+
+                local warped = false
+                for _ = 1, 80 do
+                    if isOnAirShipZone() then
+                        warped = true
+                        break
+                    end
+                    local hrp = getHRP()
+                    if hrp and (hrp.Position - AIRSHIP_BOARD_CF.Position).Magnitude > 300 then
+                        warped = true
+                        break
+                    end
+                    task.wait(0.1)
+                end
+
+                if not warped then
+                    NotifyWarning("Air Ship", "Boarded prompt did not warp yet. Try clicking Board again!")
+                    return false
+                end
+
+                task.wait(0.55)
+                TeleportTo(AIRSHIP_EDGE_CF)
+                task.wait(0.25)
+                TeleportTo(AIRSHIP_EDGE_CF)
+                NotifySuccess("Air Ship", "Boarded & moved to Air Ship edge!")
+                return true
+            end)
+            airShipBoardRunning = false
+            if not ok then
+                NotifyError("Air Ship", tostring(res))
+                return false
+            end
+            return res
+        end
+
+        local function startAirShipWatchLoop()
+            if airShipWatchThread then
+                pcall(function() task.cancel(airShipWatchThread) end)
+                airShipWatchThread = nil
+            end
+            if not airShipWatchActive and not airShipAutoBoardActive then
+                updateAirShipStatusUI()
+                return
+            end
+
+            local warned5m, warned1m, notifiedActive, boardedThisCycle = false, false, false, false
+            airShipWatchThread = task.spawn(function()
+                while airShipWatchActive or airShipAutoBoardActive do
+                    local _, totalSecs, isActive = updateAirShipStatusUI()
+                    if isActive then
+                        if not notifiedActive then
+                            notifiedActive = true
+                            warned5m, warned1m = false, false
+                            NotifySuccess("Air Ship", "Air Ship is active now at Highwind Isles!")
+                        end
+                        if airShipAutoBoardActive and not boardedThisCycle and not isOnAirShipZone() then
+                            boardedThisCycle = true
+                            boardAirShipAndMoveToEdge()
+                        end
+                    else
+                        notifiedActive = false
+                        boardedThisCycle = false
+                        if totalSecs then
+                            if totalSecs <= 300 and totalSecs > 60 and not warned5m then
+                                warned5m = true
+                                NotifyInfo("Air Ship", "Next Air Ship in ~5 minutes!")
+                            elseif totalSecs <= 60 and totalSecs > 0 and not warned1m then
+                                warned1m = true
+                                NotifyWarning("Air Ship", "Next Air Ship in < 1 minute!")
+                            elseif totalSecs > 310 then
+                                warned5m, warned1m = false, false
+                            end
+                        end
+                    end
+                    task.wait(1)
+                end
+                airShipWatchThread = nil
+            end)
         end
 
         Section_MainTab_AirShip:AddToggle("Toggle_WatchAirShip", {
@@ -9602,45 +9943,42 @@ if MainTab then
             Callback = function(state)
                 if not _uiReady then return end
                 airShipWatchActive = state
-                if airShipWatchThread then
-                    pcall(function() task.cancel(airShipWatchThread) end)
-                    airShipWatchThread = nil
-                end
-
+                startAirShipWatchLoop()
                 if state then
-                    local warned5m, warned1m, notifiedActive = false, false, false
-                    airShipWatchThread = task.spawn(function()
-                        while airShipWatchActive do
-                            local _, totalSecs, isActive = updateAirShipStatusUI()
-                            if isActive then
-                                if not notifiedActive then
-                                    notifiedActive = true
-                                    warned5m, warned1m = false, false
-                                    NotifySuccess("Air Ship", "Air Ship is active now at Highwind Isles!")
-                                end
-                            else
-                                notifiedActive = false
-                                if totalSecs then
-                                    if totalSecs <= 300 and totalSecs > 60 and not warned5m then
-                                        warned5m = true
-                                        NotifyInfo("Air Ship", "Next Air Ship in ~5 minutes!")
-                                    elseif totalSecs <= 60 and totalSecs > 0 and not warned1m then
-                                        warned1m = true
-                                        NotifyWarning("Air Ship", "Next Air Ship in < 1 minute!")
-                                    elseif totalSecs > 310 then
-                                        warned5m, warned1m = false, false
-                                    end
-                                end
-                            end
-                            task.wait(1)
-                        end
-                        airShipWatchThread = nil
-                    end)
                     NotifySuccess("Air Ship", "Watching Air Ship timer!")
                 else
-                    updateAirShipStatusUI()
                     NotifyInfo("Air Ship", "Stopped watching Air Ship.")
                 end
+            end
+        })
+
+        Section_MainTab_AirShip:AddToggle("Toggle_AutoBoardAirShip", {
+            Title = "Auto Board Ship",
+            Default = false,
+            Callback = function(state)
+                if not _uiReady then return end
+                airShipAutoBoardActive = state
+                startAirShipWatchLoop()
+                if state then
+                    NotifySuccess("Air Ship", "Auto Board Air Ship ON!")
+                else
+                    NotifyInfo("Air Ship", "Auto Board Air Ship OFF.")
+                end
+            end
+        })
+
+        Section_MainTab_AirShip:AddButton({
+            Title = "Board Air Ship",
+            Callback = function()
+                task.spawn(boardAirShipAndMoveToEdge)
+            end
+        })
+
+        Section_MainTab_AirShip:AddButton({
+            Title = "TP Ship Edge",
+            Callback = function()
+                TeleportTo(AIRSHIP_EDGE_CF)
+                NotifySuccess("Air Ship", "Teleported to Air Ship edge!")
             end
         })
 
@@ -9659,14 +9997,25 @@ if MainTab then
         Section_MainTab_AirShip:AddButton({
             Title = "TP Cartographer",
             Callback = function()
-                local npcFolder = workspace:FindFirstChild("NPC")
-                local carto = npcFolder and npcFolder:FindFirstChild("Sky Cartographer")
-                if carto then
-                    TeleportTo(carto:GetPivot() * CFrame.new(0, 0, -4))
-                    NotifySuccess("Air Ship", "Teleported to Sky Cartographer!")
-                else
-                    NotifyWarning("Air Ship", "Sky Cartographer not found!")
-                end
+                task.spawn(function()
+                    local npcFolder = workspace:FindFirstChild("NPC")
+                    local carto = npcFolder and npcFolder:FindFirstChild("Sky Cartographer")
+                    if not carto and LOCATIONS["Highwind Isles"] then
+                        TeleportTo(LOCATIONS["Highwind Isles"])
+                        for _ = 1, 25 do
+                            task.wait(0.1)
+                            npcFolder = workspace:FindFirstChild("NPC")
+                            carto = npcFolder and npcFolder:FindFirstChild("Sky Cartographer")
+                            if carto then break end
+                        end
+                    end
+                    if carto then
+                        TeleportTo(carto:GetPivot() * CFrame.new(0, 0, -4))
+                        NotifySuccess("Air Ship", "Teleported to Sky Cartographer!")
+                    else
+                        NotifyWarning("Air Ship", "Sky Cartographer not found!")
+                    end
+                end)
             end
         })
 
@@ -14021,157 +14370,164 @@ if QuestTab then
             end
         })
 
-        local Section_QuestTab_Lighthouse = QuestTab:AddSection("Lighthouse Puzzle", "rbxassetid://10723367380")
-        local _lighthousePuzzleRunning = false
-
-        local LIGHTHOUSE_STEPS = {
-            {
-                label = "Lens 1 (Anchor)",
-                cf = CFrame.new(-1034.3160, 85.9526, 4002.7964, 0.662763, 0.000000, 0.748829, -0.000000, 1.000000, -0.000000, -0.748829, -0.000000, 0.662763),
-                keyCode = Enum.KeyCode.E,
-                vk = 0x45,
-                clicks = 2
-            },
-            {
-                label = "Lens 2 (Star)",
-                cf = CFrame.new(-1030.8333, 85.9526, 3996.0513, 0.233034, -0.000000, 0.972469, 0.000000, 1.000000, -0.000000, -0.972469, 0.000000, 0.233034),
-                keyCode = Enum.KeyCode.E,
-                vk = 0x45,
-                clicks = 2
-            },
-            {
-                label = "Lens 3 (Moon)",
-                cf = CFrame.new(-1028.8956, 85.9526, 3989.0833, -0.283795, 0.000000, 0.958885, 0.000000, 1.000000, 0.000000, -0.958885, 0.000000, -0.283795),
-                keyCode = Enum.KeyCode.E,
-                vk = 0x45,
-                clicks = 2
-            },
-            {
-                label = "Activate Lighthouse",
-                cf = CFrame.new(-1028.5485, 85.9526, 3997.8562, 0.283421, -0.000000, 0.958996, 0.000000, 1.000000, 0.000000, -0.958996, -0.000000, 0.283421),
-                keyCode = Enum.KeyCode.F,
-                vk = 0x46,
-                clicks = 1
-            }
+        local Section_QuestTab_LostOverboard = QuestTab:AddSection("Lost Overboard", "rbxassetid://10723367380")
+        local LOST_OVERBOARD_ITEMS = {
+            { id = 1391, name = "Brass Spyglass" },
+            { id = 1392, name = "Drawing Compass" },
+            { id = 1393, name = "Astrolabe" },
         }
+        local lostOverboardAutoActive = false
+        local lostOverboardThread = nil
+        local lostOverboardTeleported = false
 
-        local function getPromptWorldPos(prompt)
-            local parent = prompt and prompt.Parent
-            if not parent then return nil end
-            if parent:IsA("Attachment") then return parent.WorldPosition end
-            if parent:IsA("BasePart") then return parent.Position end
-            if parent:IsA("Model") then return parent:GetPivot().Position end
-            local ancPart = parent:FindFirstAncestorWhichIsA("BasePart")
-            if ancPart then return ancPart.Position end
-            return nil
-        end
+        local LostOverboardStatusLabel = Section_QuestTab_LostOverboard:AddParagraph({
+            Title = "Lost Overboard Status",
+            Content = "Brass Spyglass : 0/1\nDrawing Compass : 0/1\nAstrolabe : 0/1\nAuto TP : OFF"
+        })
 
-        local function findNearestLighthousePrompt(refPos, keyCode)
-            local bestExact, bestExactDist = nil, 20
-            local bestAny, bestAnyDist = nil, 10
-            for _, desc in ipairs(workspace:GetDescendants()) do
-                if desc:IsA("ProximityPrompt") and desc.Enabled then
-                    local pos = getPromptWorldPos(desc)
-                    if pos then
-                        local dist = (pos - refPos).Magnitude
-                        if desc.KeyboardKeyCode == keyCode and dist < bestExactDist then
-                            bestExact = desc
-                            bestExactDist = dist
-                        end
-                        if dist < bestAnyDist then
-                            bestAny = desc
-                            bestAnyDist = dist
-                        end
-                    end
-                end
-            end
-            return bestExact or bestAny
-        end
-
-        local function triggerLighthouseInteraction(step)
-            local prompt = findNearestLighthousePrompt(step.cf.Position, step.keyCode)
-            if prompt then
-                pcall(function()
-                    prompt.RequiresLineOfSight = false
-                    prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance or 10, 25)
-                end)
-                if typeof(fireproximityprompt) == "function" then
-                    pcall(function() fireproximityprompt(prompt) end)
-                else
-                    local hold = (prompt.HoldDuration and prompt.HoldDuration > 0) and prompt.HoldDuration or 0.08
-                    pcall(function() prompt:InputHoldBegin() end)
-                    task.wait(hold + 0.05)
-                    pcall(function() prompt:InputHoldEnd() end)
-                end
-                return true
-            end
-
-            local bestClick, bestClickDist = nil, 15
-            for _, desc in ipairs(workspace:GetDescendants()) do
-                if desc:IsA("ClickDetector") then
-                    local parent = desc.Parent
-                    local pos = (parent and parent:IsA("BasePart") and parent.Position)
-                        or (parent and parent:IsA("Model") and parent:GetPivot().Position)
-                    if pos then
-                        local dist = (pos - step.cf.Position).Magnitude
-                        if dist < bestClickDist then
-                            bestClick = desc
-                            bestClickDist = dist
+        local function getLostOverboardCounts()
+            local counts = { [1391] = 0, [1392] = 0, [1393] = 0 }
+            pcall(function()
+                local replion = GetPlayerDataReplion()
+                if replion then
+                    local inv = replion:GetExpect("Inventory")
+                    if type(inv) == "table" then
+                        for _, bucket in pairs(inv) do
+                            if type(bucket) == "table" then
+                                for _, entry in pairs(bucket) do
+                                    if type(entry) == "table" and entry.Id then
+                                        local idNum = tonumber(entry.Id)
+                                        if idNum and counts[idNum] ~= nil then
+                                            counts[idNum] = counts[idNum] + (tonumber(entry.Quantity) or 1)
+                                        end
+                                    end
+                                end
+                            end
                         end
                     end
                 end
-            end
-            if bestClick then
-                if typeof(fireclickdetector) == "function" then
-                    pcall(function() fireclickdetector(bestClick) end)
-                else
-                    pcall(function() bestClick:MouseClick() end)
-                end
-                return true
-            end
+            end)
 
-            if typeof(keypress) == "function" and typeof(keyrelease) == "function" and step.vk then
-                pcall(function()
-                    keypress(step.vk)
-                    task.wait(0.08)
-                    keyrelease(step.vk)
-                end)
+            pcall(function()
+                local containers = { LocalPlayer and LocalPlayer:FindFirstChild("Backpack"), LocalPlayer and LocalPlayer.Character }
+                for _, container in ipairs(containers) do
+                    if container then
+                        for _, tool in ipairs(container:GetChildren()) do
+                            if tool:IsA("Tool") then
+                                local idNum = tonumber(tool:GetAttribute("ItemId") or tool:GetAttribute("Id"))
+                                if idNum and counts[idNum] ~= nil and counts[idNum] == 0 then
+                                    counts[idNum] = 1
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+            return counts
+        end
+
+        local function teleportToSkyCartographer()
+            local npcFolder = workspace:FindFirstChild("NPC")
+            local carto = npcFolder and npcFolder:FindFirstChild("Sky Cartographer")
+            if not carto and LOCATIONS["Highwind Isles"] then
+                TeleportTo(LOCATIONS["Highwind Isles"])
+                for _ = 1, 25 do
+                    task.wait(0.1)
+                    npcFolder = workspace:FindFirstChild("NPC")
+                    carto = npcFolder and npcFolder:FindFirstChild("Sky Cartographer")
+                    if carto then break end
+                end
+            end
+            if carto then
+                TeleportTo(carto:GetPivot() * CFrame.new(0, 0, -4))
+                task.wait(0.15)
+                TeleportTo(carto:GetPivot() * CFrame.new(0, 0, -4))
                 return true
             end
             return false
         end
 
-        Section_QuestTab_Lighthouse:AddButton({
-            Title = "Auto Lighthouse Puzzle",
-            Callback = function()
-                if _lighthousePuzzleRunning then
-                    NotifyWarning("Lighthouse", "Already running!")
-                    return
+        local function updateLostOverboardUI()
+            local counts = getLostOverboardCounts()
+            local lines = {}
+            local doneCount = 0
+            for _, item in ipairs(LOST_OVERBOARD_ITEMS) do
+                local owned = counts[item.id] or 0
+                local capped = owned > 0 and 1 or 0
+                if capped == 1 then doneCount = doneCount + 1 end
+                local color = capped == 1 and "#39FF14" or "#FFD700"
+                table.insert(lines, string.format("%s : <font color='%s'>%d/1</font>", item.name, color, capped))
+            end
+            table.insert(lines, string.format("Auto TP : %s", lostOverboardAutoActive and "<font color='#39FF14'>ON</font>" or "<font color='#B4B4B4'>OFF</font>"))
+            SafeUpdateParagraph(LostOverboardStatusLabel, table.concat(lines, "\n"))
+            return doneCount == #LOST_OVERBOARD_ITEMS, counts
+        end
+
+        Section_QuestTab_LostOverboard:AddToggle("Toggle_AutoLostOverboard", {
+            Title = "Auto Lost Overboard",
+            Default = false,
+            Callback = function(state)
+                if not _uiReady then return end
+                lostOverboardAutoActive = state
+                if lostOverboardThread then
+                    pcall(function() task.cancel(lostOverboardThread) end)
+                    lostOverboardThread = nil
                 end
-                _lighthousePuzzleRunning = true
-                task.spawn(function()
-                    local ok, err = pcall(function()
-                        NotifyInfo("Lighthouse", "Solving Lighthouse Puzzle...")
-                        for _, step in ipairs(LIGHTHOUSE_STEPS) do
-                            if not TeleportTo(step.cf) then
-                                NotifyError("Lighthouse", "Teleport failed at " .. step.label)
-                                return
+
+                if state then
+                    lostOverboardTeleported = false
+                    lostOverboardThread = task.spawn(function()
+                        while lostOverboardAutoActive do
+                            local isComplete = updateLostOverboardUI()
+                            if isComplete and not lostOverboardTeleported then
+                                lostOverboardTeleported = true
+                                NotifySuccess("Lost Overboard", "All 3 items collected! Teleporting to Sky Cartographer...")
+                                if teleportToSkyCartographer() then
+                                    NotifySuccess("Lost Overboard", "Teleported to Sky Cartographer!")
+                                else
+                                    NotifyWarning("Lost Overboard", "Sky Cartographer not found!")
+                                end
+                            elseif not isComplete then
+                                lostOverboardTeleported = false
                             end
-                            task.wait(0.4)
-                            for i = 1, step.clicks do
-                                triggerLighthouseInteraction(step)
-                                task.wait(0.35)
-                            end
+                            task.wait(0.8)
                         end
-                        NotifySuccess("Lighthouse", "Lighthouse activated!")
+                        lostOverboardThread = nil
                     end)
-                    _lighthousePuzzleRunning = false
-                    if not ok then
-                        NotifyError("Lighthouse", tostring(err))
+                    NotifySuccess("Lost Overboard", "Tracking 3 quest items!")
+                else
+                    updateLostOverboardUI()
+                    NotifyInfo("Lost Overboard", "Stopped tracking.")
+                end
+            end
+        })
+
+        Section_QuestTab_LostOverboard:AddButton({
+            Title = "Check Items",
+            Callback = function()
+                local isComplete = updateLostOverboardUI()
+                if isComplete then
+                    NotifySuccess("Lost Overboard", "All 3 items complete (1/1)!")
+                else
+                    NotifyInfo("Lost Overboard", "Item counts refreshed.")
+                end
+            end
+        })
+
+        Section_QuestTab_LostOverboard:AddButton({
+            Title = "TP Cartographer",
+            Callback = function()
+                task.spawn(function()
+                    if teleportToSkyCartographer() then
+                        NotifySuccess("Lost Overboard", "Teleported to Sky Cartographer!")
+                    else
+                        NotifyWarning("Lost Overboard", "Sky Cartographer not found!")
                     end
                 end)
             end
         })
+
+        task.defer(updateLostOverboardUI)
 
         _G.ESP_Master = false
         if _G.ESP_Treasure == nil then _G.ESP_Treasure = true end
