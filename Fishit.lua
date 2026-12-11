@@ -314,9 +314,6 @@ local loadedCount, failedCount = loadRemotes()
 local Config = {
     AutoCatch = false, CatchDelay = 0.7,
     UB = {Active = false, UseCastMode = true, CastMode = "Perfect", Settings = {CastDelay = 0.3, HookDelay = 0.3}, Remotes = {}, Stats = {castCount = 0, startTime = 0.0}},
-    QuantumV1 = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 2.8671},
-    Quantum1N = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 2.8671},
-    InstantFishing = {Active = false, UseCastMode = true, CastMode = "Perfect", CastDelay = 0.3, HookDelay = 0.05},
     amblatant = false, antiOKOK = false, autoFishing = false, PerfectionEnchant = false,
     AutoSellState = false, AutoSellMethod = "Delay", AutoSellValue = 50,
     AutoFavoriteState = false, AutoUnfavoriteState = false,
@@ -438,7 +435,7 @@ local function EnsureAnimSpeedHook()
             local track, info = oldPlay(self, animName, ...)
             local speedUp = (not (Config.YTTA and Config.YTTA.Active))
                 and (not Config.amblatant)
-                and (_G.QHBetaAnimSpeed or (Config.UB and Config.UB.Active) or Config.InstantFishing.Active or Config.InstantV2.Active)
+                and (_G.QHBetaAnimSpeed or (Config.UB and Config.UB.Active) or (Config.InstantV2 and Config.InstantV2.Active))
             if speedUp and animName == "FishCaught" and track then
                 pcall(function() track:AdjustSpeed(7) end)
             end
@@ -1054,9 +1051,6 @@ local _fishingCharConn = nil
 local function IsAnyFishingModeActive()
     return Config.AutoCatch
         or (Config.UB and Config.UB.Active)
-        or (Config.QuantumV1 and Config.QuantumV1.Active)
-        or (Config.Quantum1N and Config.Quantum1N.Active)
-        or (Config.InstantFishing and Config.InstantFishing.Active)
         or (Config.InstantV2 and Config.InstantV2.Active)
         or (Config.YTTA and Config.YTTA.Active)
         or (_G.Kaitun and _G.Kaitun.Active)
@@ -1602,11 +1596,8 @@ local function UB_init()
 end
 
 local NOTIF_DELAY_DURATION        = 8
-local NOTIF_DELAY_DURATION_V1     = 8
 local NOTIF_DELAY_DURATION_YTTA   = 18
-local NOTIF_DELAY_DURATION_INST   = 6
 local NOTIF_DELAY_DURATION_INSTV2 = 8
-local NOTIF_DELAY_DURATION_1N     = 1
 local _currentNotifDelayDuration  = 8
 local _notifDelayActive = false
 local _notifHooksApplied = false
@@ -1794,13 +1785,12 @@ end
 
 local function replayAmblatantNotif()
     if _G.QH_EnableFishNotif == false then return end
-    local isQuantum1N = (Config.Quantum1N and Config.Quantum1N.Active == true)
     local isYTTA = (Config.amblatant == true)
-    if not isQuantum1N and not isYTTA then return end
+    if not isYTTA then return end
 
     task.spawn(function()
         if _G.QH_EnableFishNotif == false then return end
-        if not isQuantum1N and not isYTTA then return end
+        if not isYTTA then return end
 
         local xr_visual = GetServerRemote("RE/CaughtFishVisual")
 
@@ -1822,22 +1812,12 @@ local function replayAmblatantNotif()
         if notifData then
             pcall(function() triggerRainbowGoldenUpdate(notifData) end)
 
-            local repeatCount = 3
-            local repeatDelay = 0.05
-            local notifDur = 1
-
-            if isQuantum1N then
-                repeatCount = 3
-                repeatDelay = 0.05
-                notifDur = 1
-            elseif isYTTA then
-                repeatCount = math.clamp(tonumber(Config.YTTA.NotifCount) or 3, 1, 100)
-                repeatDelay = math.clamp(tonumber(Config.YTTA.NotifDelay) or 0.1, 0, 10)
-                notifDur = _currentNotifDelayDuration or 3.5
-            end
+            local repeatCount = math.clamp(tonumber(Config.YTTA.NotifCount) or 3, 1, 100)
+            local repeatDelay = math.clamp(tonumber(Config.YTTA.NotifDelay) or 0.1, 0, 10)
+            local notifDur = _currentNotifDelayDuration or 3.5
 
             for i = 1, repeatCount do
-                if not isQuantum1N and not isYTTA then break end
+                if not isYTTA then break end
                 local nd = notifData
                 if #_fishNotifHistory > 0 then
                     nd = _fishNotifHistory[((i - 1) % #_fishNotifHistory) + 1]
@@ -1933,9 +1913,6 @@ local function onToggleLegitFishing(val)
         if Config.AutoCatch then return end
         if Config.UB.Active then onToggleUB(false) end
         if Config.amblatant then onToggleYTTA(false) end
-        if Config.QuantumV1.Active then onToggleQuantumV1(false) end
-        if Config.Quantum1N.Active then onToggleQuantum1N(false) end
-        if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
         Config.AutoCatch = true
@@ -2029,53 +2006,14 @@ local function ub_loop()
     end
 end
 
-local function quantum_v1_loop()
-    while Config.QuantumV1.Active do
-        local ok, err = pcall(function()
-            local currentTime = tick()
-            task.wait(GetCastingWait(Config.QuantumV1.CastDelay))
-            needCast = false
-            pcall(function() if Config.UB.Remotes.ChargeFishingRod and Config.UB.Remotes.ChargeFishingRod.Parent then Config.UB.Remotes.ChargeFishingRod:InvokeServer({[1] = currentTime}) end end)
-            local qualityParam = GetCastingQualityParam(Config.QuantumV1.UseCastMode, Config.QuantumV1.CastMode)
-            pcall(function() if Config.UB.Remotes.RequestMinigame and Config.UB.Remotes.RequestMinigame.Parent then Config.UB.Remotes.RequestMinigame:InvokeServer(1, qualityParam, currentTime) end end)
-            task.wait(math.max(Config.QuantumV1.HookDelay, 0.001))
-            Config.CatchQuality = GetCatchQuality(Config.QuantumV1.CastMode or Config.CastMode)
-            CompleteFishing(Config.CatchQuality)
-            blatantFishCycleCount = blatantFishCycleCount + 1
-            task.wait(0.2)
-        end)
-        if not ok then warn("[QH] Quantum V1 error: " .. tostring(err)); task.wait(0.05) end
-    end
-end
-
-local function quantum_1n_loop()
-    while Config.Quantum1N.Active do
-        local ok, err = pcall(function()
-            local currentTime = tick()
-            task.wait(GetCastingWait(Config.Quantum1N.CastDelay))
-            needCast = false
-            pcall(function() if Config.UB.Remotes.ChargeFishingRod and Config.UB.Remotes.ChargeFishingRod.Parent then Config.UB.Remotes.ChargeFishingRod:InvokeServer({[1] = currentTime}) end end)
-            local qualityParam = GetCastingQualityParam(Config.Quantum1N.UseCastMode, Config.Quantum1N.CastMode)
-            pcall(function() if Config.UB.Remotes.RequestMinigame and Config.UB.Remotes.RequestMinigame.Parent then Config.UB.Remotes.RequestMinigame:InvokeServer(1, qualityParam, currentTime) end end)
-            task.wait(math.max(Config.Quantum1N.HookDelay, 0.001))
-            Config.CatchQuality = GetCatchQuality(Config.Quantum1N.CastMode or Config.CastMode)
-            CompleteFishing(Config.CatchQuality)
-            replayAmblatantNotif()
-            task.wait(0.2)
-        end)
-        if not ok then warn("[QH] Quantum 1N error: " .. tostring(err)); task.wait(0.05) end
-    end
-end
-
 local _ubWatchdogThread = nil
 
 local function StartUBWatchdog()
     if _ubWatchdogThread then return end
     _ubWatchdogThread = task.spawn(function()
-        while Config.UB.Active or Config.QuantumV1.Active do
+        while Config.UB.Active do
             task.wait(5)
-            local anyActive = Config.UB.Active or Config.QuantumV1.Active
-            if anyActive and lastTimeFishCaught ~= nil and os.clock() - lastTimeFishCaught >= 20 and blatantFishCycleCount > 1 then
+            if Config.UB.Active and lastTimeFishCaught ~= nil and os.clock() - lastTimeFishCaught >= 20 and blatantFishCycleCount > 1 then
                 needCast = true; saveCount = 0; blatantFishCycleCount = 1; lastTimeFishCaught = os.clock()
                 safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
                 task.wait(0.3)
@@ -2087,51 +2025,9 @@ local function StartUBWatchdog()
 end
 
 local function StopUBWatchdogIfIdle()
-    if not Config.UB.Active and not Config.QuantumV1.Active and _ubWatchdogThread then
+    if not Config.UB.Active and _ubWatchdogThread then
         pcall(function() task.cancel(_ubWatchdogThread) end)
         _ubWatchdogThread = nil
-    end
-end
-
-local function onToggleQuantum1N(value)
-    if value then
-        if Config.AutoCatch then onToggleLegitFishing(false) end
-        if Config.UB.Active then onToggleUB(false) end
-        if Config.amblatant then onToggleYTTA(false) end
-        if Config.QuantumV1.Active then onToggleQuantumV1(false) end
-        if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
-        if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
-
-        _currentNotifDelayDuration = NOTIF_DELAY_DURATION_1N
-        enableNotifDelay()
-        patchInstantBaitOverrideToCastPosition(false)
-        _G.QHBetaAnimSpeed = false
-        EnsureCatchTrackingHooks()
-        EnsureFishingCharHook()
-        EnsureFishCaughtNotifHook()
-        equipRod()
-        task.wait(0.5)
-        UB_init()
-        Config.Quantum1N.Active = true
-        needCast = true
-        _G.NotifQueue = {}
-        _G.NotifActive = 0
-        isCaught = false
-        Config.UB.Stats.startTime = tick()
-        Tasks.quantum1ntask = task.spawn(quantum_1n_loop)
-        NotifySuccess("Quantum 1N", "Aktif!")
-    else
-        local wasActive = Config.Quantum1N.Active or Tasks.quantum1ntask ~= nil
-        Config.Quantum1N.Active = false
-        _G.NotifQueue = {}
-        _G.NotifActive = 0
-        _currentNotifDelayDuration = NOTIF_DELAY_DURATION
-        disableNotifDelay()
-        if Tasks.quantum1ntask then pcall(function() task.cancel(Tasks.quantum1ntask) end); Tasks.quantum1ntask = nil end
-        if not wasActive then return end
-        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-        CleanupFishingSystemsIfIdle()
-        NotifyWarning("Quantum 1N", "Dimatikan.")
     end
 end
 
@@ -2166,10 +2062,7 @@ end
 local function onToggleUB(value)
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
-        if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
         if Config.amblatant then onToggleYTTA(false) end
-        if Config.QuantumV1 and Config.QuantumV1.Active then onToggleQuantumV1(false) end
-        if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
         _currentNotifDelayDuration = NOTIF_DELAY_DURATION
@@ -2337,9 +2230,6 @@ local function onToggleYTTA(value)
     if value then
         if Config.AutoCatch then onToggleLegitFishing(false) end
         if Config.UB.Active then onToggleUB(false) end
-        if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
-        if Config.QuantumV1 and Config.QuantumV1.Active then onToggleQuantumV1(false) end
-        if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
         if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
 
         _G.QHBetaAnimSpeed = false
@@ -2384,48 +2274,6 @@ local function onToggleYTTA(value)
         safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
         CleanupFishingSystemsIfIdle()
         NotifyWarning("Quantum Max", "Dimatikan.")
-    end
-end
-
-local function onToggleQuantumV1(value)
-    if value then
-        if Config.AutoCatch then onToggleLegitFishing(false) end
-        if Config.UB.Active then onToggleUB(false) end
-        if Config.amblatant then onToggleYTTA(false) end
-        if Config.Quantum1N and Config.Quantum1N.Active then onToggleQuantum1N(false) end
-        if Config.InstantFishing and Config.InstantFishing.Active then Config.InstantFishing.Active = false end
-        if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
-
-        _currentNotifDelayDuration = NOTIF_DELAY_DURATION_V1
-        enableNotifDelay()
-        EnsureCatchTrackingHooks()
-        EnsureFishingCharHook()
-        EnsureFishCaughtNotifHook()
-        equipRod()
-        task.wait(0.5)
-        UB_init()
-        Config.QuantumV1.Active = true
-        needCast = true
-        _G.NotifQueue = {}
-        _G.NotifActive = 0
-        isCaught = false
-        Config.UB.Stats.startTime = tick()
-        Tasks.quantumv1task = task.spawn(quantum_v1_loop)
-        StartUBWatchdog()
-        NotifySuccess("Quantum V1", "Aktif!")
-    else
-        local wasActive = Config.QuantumV1.Active or Tasks.quantumv1task ~= nil
-        Config.QuantumV1.Active = false
-        _G.NotifQueue = {}
-        _G.NotifActive = 0
-        _currentNotifDelayDuration = NOTIF_DELAY_DURATION
-        disableNotifDelay()
-        if Tasks.quantumv1task then pcall(function() task.cancel(Tasks.quantumv1task) end); Tasks.quantumv1task = nil end
-        StopUBWatchdogIfIdle()
-        if not wasActive then return end
-        safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-        CleanupFishingSystemsIfIdle()
-        NotifyWarning("Quantum V1", "Dimatikan.")
     end
 end
 
@@ -4011,6 +3859,19 @@ local HideStatsEnabled = false
 local OriginalTexts = {}
 local ActiveGradientThreads = {}
 
+local function getLocalOverhead()
+    local character = LocalPlayer.Character
+    if not character then return nil end
+    local head = character:FindFirstChild("Head")
+    local overhead = (head and head:FindFirstChild("Overhead"))
+        or (character:FindFirstChild("HumanoidRootPart") and character.HumanoidRootPart:FindFirstChild("Overhead"))
+        or character:FindFirstChild("Overhead", true)
+    if overhead and overhead:IsA("BillboardGui") then
+        return overhead
+    end
+    return nil
+end
+
 local function createMovingGradient(label)
     if not label or not label:IsA("TextLabel") then return end
     local oldGradient = label:FindFirstChild("ShimmerGradient")
@@ -4038,7 +3899,7 @@ local function createMovingGradient(label)
     gradient.Color = ColorSequence.new(colorKeypoints)
     local threadId = tostring(label)
     ActiveGradientThreads[threadId] = true
-    spawn(function()
+    task.spawn(function()
         local offset = 0
         while label and label.Parent and ActiveGradientThreads[threadId] do
             offset = offset + 0.015
@@ -4046,6 +3907,7 @@ local function createMovingGradient(label)
             gradient.Offset = Vector2.new(offset, 0)
             task.wait(0.02)
         end
+        ActiveGradientThreads[threadId] = nil
     end)
     return gradient
 end
@@ -4056,57 +3918,46 @@ local function createScriptNameLabel(nameLabel, billboard)
     if existingFrame then return existingFrame end
     local nameFrame = nameLabel.Parent
     if not nameFrame or not nameFrame:IsA("Frame") then return end
-    local originalNamePos = nameFrame.Position
-    nameFrame.Position = UDim2.new(
-        originalNamePos.X.Scale,
-        originalNamePos.X.Offset,
-        originalNamePos.Y.Scale + 0.25,
-        originalNamePos.Y.Offset
-    )
-    local voraFrame = Instance.new("Frame")
-    voraFrame.Name = "NodeXFrame"
-    voraFrame.Size = nameFrame.Size
-    voraFrame.Position = originalNamePos
-    voraFrame.BackgroundTransparency = 1
-    voraFrame.Parent = billboard
+
+    local tagFrame = Instance.new("Frame")
+    tagFrame.Name = "NodeXFrame"
+    tagFrame.Size = nameFrame.Size
+    tagFrame.BackgroundTransparency = 1
+    if billboard:FindFirstChildWhichIsA("UIListLayout") then
+        tagFrame.LayoutOrder = -10
+    else
+        local origPos = nameFrame.Position
+        tagFrame.Position = UDim2.new(origPos.X.Scale, origPos.X.Offset, origPos.Y.Scale - 0.25, origPos.Y.Offset)
+    end
+    tagFrame.Parent = billboard
+
     local scriptLabel = nameLabel:Clone()
     scriptLabel.Name = "NodeXLabel"
+    for _, child in ipairs(scriptLabel:GetChildren()) do
+        if child.Name == "Badges" or child:IsA("TextLabel") then
+            child:Destroy()
+        end
+    end
+    scriptLabel.RichText = false
     scriptLabel.Text = ScriptName
     scriptLabel.TextScaled = true
     scriptLabel.Font = Enum.Font.GothamBold
     scriptLabel.TextStrokeTransparency = 0.5
     scriptLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    scriptLabel.Parent = voraFrame
+    scriptLabel.Parent = tagFrame
     createMovingGradient(scriptLabel)
-    return voraFrame
+    return tagFrame
 end
 
 local function removeAllScriptNames()
-    local character = LocalPlayer.Character
-    if not character then return end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
-    local overhead = hrp:FindFirstChild("Overhead")
+    for threadId, _ in pairs(ActiveGradientThreads) do
+        ActiveGradientThreads[threadId] = nil
+    end
+    local overhead = getLocalOverhead()
     if not overhead then return end
-    local voraFrame = overhead:FindFirstChild("NodeXFrame")
-    if voraFrame then
-        for threadId, _ in pairs(ActiveGradientThreads) do
-            ActiveGradientThreads[threadId] = nil
-        end
-        local nameLabel = overhead:FindFirstChild("Header", true)
-        if nameLabel then
-            local nameFrame = nameLabel.Parent
-            if nameFrame and nameFrame:IsA("Frame") then
-                local currentPos = nameFrame.Position
-                nameFrame.Position = UDim2.new(
-                    currentPos.X.Scale,
-                    currentPos.X.Offset,
-                    currentPos.Y.Scale - 0.25,
-                    currentPos.Y.Offset
-                )
-            end
-        end
-        voraFrame:Destroy()
+    local tagFrame = overhead:FindFirstChild("NodeXFrame")
+    if tagFrame then
+        tagFrame:Destroy()
     end
 end
 
@@ -4115,14 +3966,11 @@ local function updateStats()
         removeAllScriptNames()
         return
     end
-    local character = LocalPlayer.Character
-    if not character then return end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
-    local overhead = hrp:FindFirstChild("Overhead")
-    if not overhead or not overhead:IsA("BillboardGui") then return end
-    for _, obj in pairs(overhead:GetDescendants()) do
-        if obj:IsA("TextLabel") then
+    local overhead = getLocalOverhead()
+    if not overhead then return end
+
+    for _, obj in ipairs(overhead:GetDescendants()) do
+        if obj:IsA("TextLabel") and obj.Name ~= "NodeXLabel" then
             local fullPath = obj:GetFullName()
             if not OriginalTexts[fullPath] then
                 OriginalTexts[fullPath] = obj.Text
@@ -4134,8 +3982,28 @@ local function updateStats()
                         createScriptNameLabel(obj, overhead)
                     end
                     obj.Text = FakeName
-                elseif string.find(string.lower(originalText), "lvl") then
-                    obj.Text = string.gsub(originalText, "%d+", FakeLevel)
+                    local badges = obj:FindFirstChild("Badges")
+                    if badges and badges:IsA("TextLabel") then
+                        local bPath = badges:GetFullName()
+                        if not OriginalTexts[bPath] then
+                            OriginalTexts[bPath] = badges.Text
+                        end
+                        local origBadge = OriginalTexts[bPath]
+                        if origBadge and origBadge ~= "" then
+                            badges.Text = string.gsub(origBadge, "(<font[^>]*>)(.-)(</font>)", "%1" .. FakeName .. "%3")
+                        end
+                    end
+                elseif obj.Name == "Badges" and obj.Parent and obj.Parent.Name == "Header" then
+                    obj.Text = string.gsub(originalText, "(<font[^>]*>)(.-)(</font>)", "%1" .. FakeName .. "%3")
+                elseif string.find(string.lower(originalText), "lvl")
+                    or (obj.Parent and obj.Parent.Name == "LevelContainer") then
+                    if string.find(string.lower(FakeLevel), "lvl") then
+                        obj.Text = FakeLevel
+                    elseif string.find(originalText, "[%d,]+") then
+                        obj.Text = string.gsub(originalText, "[%d,]+", FakeLevel, 1)
+                    else
+                        obj.Text = "Lvl: " .. FakeLevel
+                    end
                 end
             end
         end
@@ -4147,7 +4015,7 @@ local hideIdentityCharConn = nil
 local function startUpdateLoop()
     if updateLoopActive then return end
     updateLoopActive = true
-    spawn(function()
+    task.spawn(function()
         while updateLoopActive and HideStatsEnabled and task.wait(0.2) do
             updateStats()
         end
@@ -4182,7 +4050,7 @@ Section_PlayersTab_3:AddInput("HideNameInput", {
 
 Section_PlayersTab_3:AddInput("HideLevelInput", {
     Title = "Hide Level",
-    Description = "Level samaran (contoh: 'Lvl. 100' atau 'Max').",
+    Description = "Level samaran (contoh: '100' atau 'Max').",
     Placeholder = "Input Level",
     Default = FakeLevel,
     Callback = function(value)
@@ -4200,6 +4068,7 @@ Section_PlayersTab_3:AddToggle("HideIdentityToggle", {
         if not _uiReady then return end
         HideStatsEnabled = state
         if state then
+            OriginalTexts = {}
             if not hideIdentityCharConn then
                 hideIdentityCharConn = LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
             end
@@ -4207,16 +4076,18 @@ Section_PlayersTab_3:AddToggle("HideIdentityToggle", {
             updateStats()
         else
             stopUpdateLoop()
-            for path, originalText in pairs(OriginalTexts) do
-                local obj = game
-                for part in string.gmatch(path, "[^.]+") do
-                    obj = obj:FindFirstChild(part)
-                    if not obj then break end
-                end
-                if obj and obj:IsA("TextLabel") then
-                    obj.Text = originalText
+            local overhead = getLocalOverhead()
+            if overhead then
+                for _, obj in ipairs(overhead:GetDescendants()) do
+                    if obj:IsA("TextLabel") then
+                        local orig = OriginalTexts[obj:GetFullName()]
+                        if orig then
+                            obj.Text = orig
+                        end
+                    end
                 end
             end
+            OriginalTexts = {}
             removeAllScriptNames()
         end
     end
@@ -9133,7 +9004,15 @@ if MainTab then
         local autoJoinLochnessActive = false
         local LOCHNESS_POS = Vector3.new(6063.347, -585.925, 4713.696)
         local LOCHNESS_LOOK = Vector3.new(-0.376, -0.000, -0.927)
+        local LOCHNESS_BOARD_CF = CFrame.new(6095.56, -585.92, 4656.59)
         local LochnessSyncThread = nil
+        local lochnessCache = {
+            StartAt = nil,
+            EndAt = nil,
+            Quantity = "N/A",
+            Odds = "N/A",
+            LastSyncTick = 0,
+        }
 
         local LochnessMonitorParagraph = Section_MainTab_Lochness:AddParagraph({
             Title = "Lochness Status",
@@ -9169,22 +9048,40 @@ if MainTab then
                 end
 
                 local eventTracker = nil
-                local searchRoots = {
-                    workspace:FindFirstChild("!!! MENU RINGS"),
-                    workspace:FindFirstChild("MENU RINGS"),
-                    workspace:FindFirstChild("Menu Rings"),
-                    workspace,
-                }
-                for _, root in ipairs(searchRoots) do
-                    if root then
-                        eventTracker = root:FindFirstChild("Event Tracker")
-                            or root:FindFirstChild("EventTracker")
-                            or root:FindFirstChild("event tracker")
-                        if eventTracker then break end
-
-                        eventTracker = deepFind(root, "Event Tracker", 3)
-                            or deepFind(root, "EventTracker", 3)
-                        if eventTracker then break end
+                local deps = workspace:FindFirstChild("!!! DEPENDENCIES")
+                if deps then
+                    for _, ch in ipairs(deps:GetChildren()) do
+                        if ch.Name == "Event Tracker" then
+                            local infoLbl = ch:FindFirstChild("Label", true)
+                            local topInfo = ch:FindFirstChild("Top", true)
+                            local topLbl = topInfo and topInfo:FindFirstChild("Label")
+                            local topTxt = topLbl and ((topLbl.ContentText ~= "" and topLbl.ContentText) or topLbl.Text or "") or ""
+                            if topTxt:lower():find("lochness", 1, true) or topTxt == "" then
+                                eventTracker = ch
+                                break
+                            end
+                        end
+                    end
+                    if not eventTracker then
+                        eventTracker = deps:FindFirstChild("Event Tracker")
+                    end
+                end
+                if not eventTracker then
+                    local searchRoots = {
+                        workspace:FindFirstChild("!!! MENU RINGS"),
+                        workspace:FindFirstChild("MENU RINGS"),
+                        workspace:FindFirstChild("Menu Rings"),
+                        workspace,
+                    }
+                    for _, root in ipairs(searchRoots) do
+                        if root then
+                            eventTracker = root:FindFirstChild("Event Tracker")
+                                or root:FindFirstChild("EventTracker")
+                                or root:FindFirstChild("event tracker")
+                                or deepFind(root, "Event Tracker", 3)
+                                or deepFind(root, "EventTracker", 3)
+                            if eventTracker then break end
+                        end
                     end
                 end
                 if not eventTracker then return end
@@ -9338,18 +9235,61 @@ if MainTab then
             return formatted, totalSecs, hours, mins, secs
         end
 
-        local function UpdateLochnessStatsUI()
+        local function UpdateLochnessStatsUI(fromPeek)
             local gui = GetEventGUI()
+            local nowSec = os.time()
+
             if not gui then
+                if lochnessCache.StartAt or lochnessCache.EndAt then
+                    local isCachedActive = lochnessCache.EndAt and nowSec < lochnessCache.EndAt
+                    local cdLeft = lochnessCache.StartAt and math.max(0, lochnessCache.StartAt - nowSec) or nil
+                    local endLeft = lochnessCache.EndAt and math.max(0, lochnessCache.EndAt - nowSec) or 0
+
+                    local function fmtSec(sec)
+                        local h = math.floor(sec / 3600)
+                        local m = math.floor((sec % 3600) / 60)
+                        local s = sec % 60
+                        if h > 0 then return string.format("%d Jam %d Menit %d Detik", h, m, s) end
+                        if m > 0 then return string.format("%d Menit %d Detik", m, s) end
+                        return string.format("%d Detik", s)
+                    end
+
+                    local statusStr = isCachedActive
+                        and "<font color='#39FF14'><b>EVENT SEDANG BERLANGSUNG 🔥</b></font>"
+                        or "<font color='#00BFFF'><b>MENUNGGU EVENT (Synced) ⏳</b></font>"
+                    local countdownDisplay = isCachedActive
+                        and "<font color='#39FF14'><b>EVENT AKTIF SEKARANG</b></font>"
+                        or (cdLeft and string.format("<font color='#FFD700'><b>%s lagi</b></font>", fmtSec(cdLeft)) or "N/A")
+                    local timerDisplay = isCachedActive
+                        and string.format("<font color='#00FFFF'><b>Sisa: %s</b></font>", fmtSec(endLeft))
+                        or "<font color='#84B4B4'>Menunggu Event</font>"
+
+                    local content = string.format(
+                        "Status Event: %s\n" ..
+                        "• <b>Mulai Dalam (Countdown):</b> %s\n" ..
+                        "• <b>Sisa Waktu Event:</b> %s\n" ..
+                        "• <b>Total Ikan Tertangkap:</b> <font color='#39FF14'>%s</font>\n" ..
+                        "• <b>Peluang (Odds):</b> <font color='#FFA500'>%s</font>\n" ..
+                        "• <b>Auto Join:</b> %s",
+                        statusStr,
+                        countdownDisplay,
+                        timerDisplay,
+                        lochnessCache.Quantity or "N/A",
+                        lochnessCache.Odds or "N/A",
+                        autoJoinLochnessActive and "<font color='#39FF14'>AKTIF (Auto TP & Balik 15s)</font>" or "<font color='#B4B4B4'>NONAKTIF</font>"
+                    )
+                    SafeUpdateParagraph(LochnessMonitorParagraph, content)
+                    return isCachedActive == true, cdLeft, endLeft, false
+                end
+
                 local content = string.format(
-                    "Status: <font color='#FFA500'>Event Tracker Belum Terdeteksi ⏳</font>\n" ..
-                    "• Keterangan: Script mencari GUI di workspace secara otomatis.\n" ..
-                    "• Pastikan berada di server yang sama dengan event board.\n" ..
+                    "Status: <font color='#FFA500'>Board Belum Terbaca ⏳</font>\n" ..
+                    "• Tekan 'Check Timer' untuk sinkronisasi timer Ancient Lochness.\n" ..
                     "• Auto Join: %s",
-                    autoJoinLochnessActive and "<font color='#39FF14'>AKTIF (Standby)</font>" or "<font color='#B4B4B4'>NONAKTIF</font>"
+                    autoJoinLochnessActive and "<font color='#39FF14'>AKTIF (Auto Sync & TP)</font>" or "<font color='#B4B4B4'>NONAKTIF</font>"
                 )
                 SafeUpdateParagraph(LochnessMonitorParagraph, content)
-                return false
+                return false, nil, 0, false
             end
 
             local countdownText = ReadText(gui.Countdown)
@@ -9357,19 +9297,26 @@ if MainTab then
             local quantityText  = ReadText(gui.Quantity)
             local oddsText      = ReadText(gui.Odds)
 
-            local countdownFormatted, cdSecs, cdH, cdM, cdS = FormatEventTime(countdownText)
+            local countdownFormatted, cdSecs = FormatEventTime(countdownText)
             local timerFormatted, timerSecs = FormatEventTime(timerText)
 
-            local isEventActive = false
-            if timerText and timerText ~= "N/A" and timerText ~= "" then
-
-                isEventActive = (timerSecs and timerSecs > 0)
-                    and not timerText:match("^%s*0+%s*[Mm]%s*0+%s*[Ss]%s*$")
-                    and not timerText:match("^%s*0+%s*:%s*0+%s*$")
+            local isEventActive = (timerSecs ~= nil and timerSecs > 0)
+            if not isEventActive and cdSecs == 0 and countdownText ~= "N/A" then
+                local lowCd = countdownText:lower()
+                if lowCd:find("active", 1, true) or lowCd:find("now", 1, true) or lowCd:find("ongoing", 1, true) then
+                    isEventActive = true
+                end
             end
 
-            if not isEventActive and cdSecs and cdSecs == 0 and countdownText ~= "N/A" then
-                isEventActive = true
+            lochnessCache.Quantity = quantityText
+            lochnessCache.Odds = oddsText
+            lochnessCache.LastSyncTick = tick()
+            if isEventActive and timerSecs and timerSecs > 0 then
+                lochnessCache.EndAt = nowSec + timerSecs
+                lochnessCache.StartAt = nil
+            elseif cdSecs and cdSecs > 0 then
+                lochnessCache.StartAt = nowSec + cdSecs
+                lochnessCache.EndAt = nil
             end
 
             local statusStr, countdownDisplay, timerDisplay
@@ -9407,7 +9354,7 @@ if MainTab then
                     countdownDisplay = "<font color='#B4B4B4'>Tidak terdeteksi</font>"
                 end
 
-                timerDisplay = string.format("<font color='#84B4B4'>Menunggu Event (raw: %s)</font>", timerText)
+                timerDisplay = string.format("<font color='#84B4B4'>Menunggu Event (%s)</font>", timerText)
             end
 
             local content = string.format(
@@ -9426,7 +9373,25 @@ if MainTab then
             )
 
             SafeUpdateParagraph(LochnessMonitorParagraph, content)
-            return isEventActive
+            return isEventActive, cdSecs, timerSecs or 0, true
+        end
+
+        local function peekLochnessBoardAndSync()
+            if GetEventGUI() then
+                return UpdateLochnessStatsUI(false)
+            end
+            local hrp = getHRP()
+            local savedCF = hrp and hrp.CFrame or nil
+            TeleportTo(LOCHNESS_BOARD_CF)
+            for _ = 1, 25 do
+                task.wait(0.12)
+                if GetEventGUI() then break end
+            end
+            local isActive, cdLeft, endLeft, liveRead = UpdateLochnessStatsUI(true)
+            if savedCF and not isActive then
+                TeleportTo(savedCF)
+            end
+            return isActive, cdLeft, endLeft, liveRead
         end
 
         local function RunLochnessSyncLoop()
@@ -9437,14 +9402,23 @@ if MainTab then
 
             LochnessSyncThread = task.spawn(function()
                 local isTeleportedToEvent = false
+                local sawLiveActive = false
+                local arrivedTick = 0
+                local endedChecks = 0
+
+                if not GetEventGUI() and not lochnessCache.StartAt and not lochnessCache.EndAt then
+                    pcall(peekLochnessBoardAndSync)
+                end
 
                 while autoJoinLochnessActive do
-                    local isEventActive = false
+                    local isEventActive, cdLeft, _, liveRead = false, nil, 0, false
                     pcall(function()
-                        isEventActive = UpdateLochnessStatsUI()
+                        isEventActive, cdLeft, _, liveRead = UpdateLochnessStatsUI()
                     end)
 
-                    if isEventActive and not isTeleportedToEvent then
+                    local shouldPreEnter = (not isEventActive) and cdLeft ~= nil and cdLeft <= 2
+
+                    if (isEventActive or shouldPreEnter) and not isTeleportedToEvent then
                         local hrp = getHRP()
                         if hrp and lastPositionBeforeLochness == nil then
                             lastPositionBeforeLochness = { Pos = hrp.Position, Look = hrp.CFrame.LookVector }
@@ -9454,22 +9428,37 @@ if MainTab then
                         local targetCF = CFrame.new(LOCHNESS_POS, LOCHNESS_POS + LOCHNESS_LOOK) * CFrame.new(0, 0.5, 0)
                         TeleportTo(targetCF)
                         isTeleportedToEvent = true
+                        sawLiveActive = isEventActive
+                        arrivedTick = tick()
+                        endedChecks = 0
                         NotifySuccess("Lochness Event", "Event aktif! Teleport ke Ancient Lochness.")
 
-                    elseif isTeleportedToEvent and not isEventActive and lastPositionBeforeLochness ~= nil then
-                        NotifyInfo("Lochness Event", "Event selesai! Menunggu 15 detik sebelum kembali...")
-                        task.wait(15)
+                    elseif isTeleportedToEvent then
+                        if isEventActive then
+                            sawLiveActive = true
+                            endedChecks = 0
+                        elseif liveRead and (sawLiveActive or (tick() - arrivedTick >= 15)) then
+                            endedChecks = endedChecks + 1
+                            if endedChecks >= 3 then
+                                NotifyInfo("Lochness Event", "Event selesai! Menunggu 15 detik sebelum kembali...")
+                                task.wait(15)
 
-                        if lastPositionBeforeLochness then
-                            local targetCF = CFrame.new(lastPositionBeforeLochness.Pos, lastPositionBeforeLochness.Pos + lastPositionBeforeLochness.Look) * CFrame.new(0, 0.5, 0)
-                            TeleportTo(targetCF)
-                            lastPositionBeforeLochness = nil
+                                if lastPositionBeforeLochness then
+                                    local targetCF = CFrame.new(lastPositionBeforeLochness.Pos, lastPositionBeforeLochness.Pos + lastPositionBeforeLochness.Look) * CFrame.new(0, 0.5, 0)
+                                    TeleportTo(targetCF)
+                                    lastPositionBeforeLochness = nil
+                                end
+                                isTeleportedToEvent = false
+                                sawLiveActive = false
+                                endedChecks = 0
+                                lochnessCache.EndAt = nil
+                                pcall(UpdateLochnessStatsUI)
+                                NotifySuccess("Lochness Event", "Kembali ke posisi semula.")
+                            end
                         end
-                        isTeleportedToEvent = false
-                        NotifySuccess("Lochness Event", "Kembali ke posisi semula.")
                     end
 
-                    task.wait(0.5)
+                    task.wait(1)
                 end
                 LochnessSyncThread = nil
             end)
@@ -9497,11 +9486,13 @@ if MainTab then
         })
 
         Section_MainTab_Lochness:AddButton({
-            Title = "Refresh Status",
-            Description = "Periksa status event Ancient Lochness saat ini",
+            Title = "Check Timer",
+            Description = "Sinkronisasi timer Event Tracker (otomatis peek jika jauh)",
             Callback = function()
-                UpdateLochnessStatsUI()
-                NotifyInfo("Lochness Event", "Status Lochness diperbarui.")
+                task.spawn(function()
+                    peekLochnessBoardAndSync()
+                    NotifyInfo("Lochness Event", "Status Lochness diperbarui.")
+                end)
             end
         })
 
@@ -10650,6 +10641,9 @@ if MainTab then
             if not mg or not mg.Enabled then return false end
 
             local mainFrame = mg:FindFirstChild("MainFrame")
+            if mainFrame and (seaMineState.AutoMine or seaMineState.AutoDefuse) then
+                mainFrame.Visible = false
+            end
             local cellContainer = mainFrame and mainFrame:FindFirstChild("CellContainer")
             local bg = mainFrame and mainFrame:FindFirstChild("BG")
             local hiddenTreasures = bg and bg:FindFirstChild("HiddenTreasures")
@@ -10682,8 +10676,10 @@ if MainTab then
                     else
                         pcall(function() btn:Activate() end)
                     end
-                    task.wait(0.06)
-                    if getActiveToolName() == name then return true end
+                    for _ = 1, 8 do
+                        task.wait(0.015)
+                        if getActiveToolName() == name then return true end
+                    end
                 end
                 return getActiveToolName() == name
             end
@@ -10727,12 +10723,18 @@ if MainTab then
                 return true, tier, estHits, cell
             end
 
+            local lastDigTick = 0
             local function clickCell(idx, toolName)
                 local covered, _, _, cell = getCellState(idx)
                 if not covered or not cell then return false end
+                local elapsed = os.clock() - lastDigTick
+                if elapsed < 0.085 then
+                    task.wait(0.085 - elapsed)
+                end
                 local prevOffset = barGrad and barGrad.Offset.X or 0
                 local toolReady = pickTool(toolName)
 
+                lastDigTick = os.clock()
                 if toolReady and typeof(firesignal) == "function" then
                     pcall(function() firesignal(cell.Activated) end)
                 elseif rfDig then
@@ -10742,14 +10744,13 @@ if MainTab then
                 end
 
                 local t0 = os.clock()
-                while os.clock() - t0 < 2.0 do
+                while os.clock() - t0 < 0.45 do
                     if not mg.Enabled then break end
                     if barGrad and barGrad.Offset.X < (prevOffset - 0.001) then
                         break
                     end
-                    task.wait(0.04)
+                    task.wait(0.015)
                 end
-                task.wait(0.12)
                 return true
             end
 
@@ -10931,13 +10932,15 @@ if MainTab then
                         local playerGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
                         local mg = playerGui and playerGui:FindFirstChild("MiningGame")
                         if mg and mg.Enabled then
+                            local mf = mg:FindFirstChild("MainFrame")
+                            if mf then mf.Visible = false end
                             updateSeaMineStatusUI("Auto Defusing...")
                             solveMiningGameBoard()
                             updateSeaMineStatusUI("Idle")
-                            task.wait(0.8)
+                            task.wait(0.25)
                         end
                     end
-                    task.wait(0.25)
+                    task.wait(0.08)
                 end
                 seaMineState.DefuseThread = nil
             end)
@@ -10971,15 +10974,37 @@ if MainTab then
             end
             if not seaMineState.AutoMine then return end
 
+            local DEPTHS_CENTER = Vector3.new(1202.56, 740.65, -5941.76)
+            local function captureFishingSpotIfOutside()
+                local hrpNow = getHRP()
+                if hrpNow and (hrpNow.Position - DEPTHS_CENTER).Magnitude > 350 then
+                    seaMineState.ReturnCF = hrpNow.CFrame
+                end
+            end
+
+            local function returnToFishingSpot()
+                if not seaMineState.ReturnCF then return end
+                local hrpNow = getHRP()
+                if hrpNow and (hrpNow.Position - DEPTHS_CENTER).Magnitude <= 350 then
+                    TeleportTo(seaMineState.ReturnCF)
+                    task.wait(0.2)
+                    NotifyInfo("Sea Mine", "Finished mining! Returned to fishing spot.")
+                end
+            end
+
+            captureFishingSpotIfOutside()
+
             seaMineState.MineThread = task.spawn(function()
                 ensureHighwindMinesHook()
                 while seaMineState.AutoMine do
+                    captureFishingSpotIfOutside()
                     local safeList, anyKnown, data = getRemainingSafeMineIndices()
                     local charges = data and tonumber(data.RadarCharges) or 0
                     local lockedUntil = data and tonumber(data.LockedUntil) or 0
                     local lockLeft = math.max(0, math.ceil(lockedUntil - workspace:GetServerTimeNow()))
 
                     if lockLeft > 0 then
+                        returnToFishingSpot()
                         updateSeaMineStatusUI("Waiting Cave-In (" .. tostring(lockLeft) .. "s)")
                         task.wait(1)
                         continue
@@ -10987,25 +11012,28 @@ if MainTab then
 
                     local minesFolder = workspace:FindFirstChild("HighwindMinesLocal")
                     if not minesFolder or #minesFolder:GetChildren() == 0 then
+                        captureFishingSpotIfOutside()
                         updateSeaMineStatusUI("Going to Cloudstone Depths...")
                         TeleportTo(CFrame.new(1195.67, 662.4, -5995.68))
-                        task.wait(1.5)
+                        task.wait(0.8)
                         minesFolder = workspace:FindFirstChild("HighwindMinesLocal")
                     end
 
                     safeList, anyKnown, data = getRemainingSafeMineIndices()
                     charges = data and tonumber(data.RadarCharges) or 0
 
-                    if not anyKnown or #safeList == 0 then
+                    if not anyKnown then
                         if charges <= 0 then
                             if seaMineState.AutoCharge then
                                 local okCharge = chargeRadarRoutine(true)
                                 if not okCharge then
+                                    returnToFishingSpot()
                                     updateSeaMineStatusUI("Need Essence to Charge Radar")
                                     task.wait(5)
                                     continue
                                 end
                             else
+                                returnToFishingSpot()
                                 updateSeaMineStatusUI("0 Radar Charges (Need Recharge)")
                                 task.wait(3)
                                 continue
@@ -11013,11 +11041,12 @@ if MainTab then
                         end
                         updateSeaMineStatusUI("Sweeping Radar...")
                         triggerRadarSweep()
-                        task.wait(0.8)
+                        task.wait(0.45)
                         safeList = getRemainingSafeMineIndices()
                     end
 
                     if #safeList == 0 then
+                        returnToFishingSpot()
                         updateSeaMineStatusUI("No Safe Mines Available")
                         task.wait(2)
                         continue
@@ -11042,6 +11071,7 @@ if MainTab then
                     end
 
                     if not nearestModel then
+                        returnToFishingSpot()
                         updateSeaMineStatusUI("Waiting Mines to Spawn...")
                         task.wait(1.5)
                         continue
@@ -11050,7 +11080,7 @@ if MainTab then
                     updateSeaMineStatusUI("Opening Mine #" .. tostring(nearestIdx))
                     local targetCF = nearestModel:IsA("PVInstance") and nearestModel:GetPivot() or nearestModel.CFrame
                     TeleportTo(targetCF * CFrame.new(0, 3.5, 0))
-                    task.wait(0.35)
+                    task.wait(0.12)
 
                     local prompt = nearestModel:FindFirstChildWhichIsA("ProximityPrompt", true)
                     if prompt then
@@ -11062,7 +11092,7 @@ if MainTab then
                             pcall(function() fireproximityprompt(prompt) end)
                         else
                             pcall(function() prompt:InputHoldBegin() end)
-                            task.wait(0.1)
+                            task.wait(0.06)
                             pcall(function() prompt:InputHoldEnd() end)
                         end
                     else
@@ -11074,12 +11104,14 @@ if MainTab then
 
                     local mg = LocalPlayer.PlayerGui:FindFirstChild("MiningGame")
                     local opened = false
-                    for _ = 1, 30 do
+                    for _ = 1, 60 do
                         if mg and mg.Enabled then
+                            local mf = mg:FindFirstChild("MainFrame")
+                            if mf then mf.Visible = false end
                             opened = true
                             break
                         end
-                        task.wait(0.1)
+                        task.wait(0.03)
                     end
 
                     if opened then
@@ -11087,7 +11119,7 @@ if MainTab then
                         solveMiningGameBoard()
                         for _ = 1, 50 do
                             if not mg.Enabled or not seaMineState.AutoMine then break end
-                            task.wait(0.1)
+                            task.wait(0.03)
                         end
                     else
                         seaMineState.KnownSafe[nearestIdx] = nil
@@ -11095,7 +11127,7 @@ if MainTab then
 
                     syncSafeMineESP()
                     updateSeaMineStatusUI("Idle")
-                    task.wait(0.5)
+                    task.wait(0.12)
                 end
                 seaMineState.MineThread = nil
             end)
@@ -11115,6 +11147,18 @@ if MainTab then
                         pcall(function() task.cancel(seaMineState.MineThread) end)
                         seaMineState.MineThread = nil
                     end
+                    if not seaMineState.AutoDefuse then
+                        local mg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("MiningGame")
+                        local mf = mg and mg:FindFirstChild("MainFrame")
+                        if mf then mf.Visible = true end
+                    end
+                    if seaMineState.ReturnCF then
+                        local hrpNow = getHRP()
+                        if hrpNow and (hrpNow.Position - Vector3.new(1202.56, 740.65, -5941.76)).Magnitude <= 350 then
+                            TeleportTo(seaMineState.ReturnCF)
+                        end
+                        seaMineState.ReturnCF = nil
+                    end
                     updateSeaMineStatusUI("Idle")
                     NotifyInfo("Sea Mine", "Auto Sea Mine OFF.")
                 end
@@ -11128,6 +11172,11 @@ if MainTab then
                 if not _uiReady then return end
                 seaMineState.AutoDefuse = state
                 startAutoDefuseWatcher()
+                if not state and not seaMineState.AutoMine then
+                    local mg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("MiningGame")
+                    local mf = mg and mg:FindFirstChild("MainFrame")
+                    if mf then mf.Visible = true end
+                end
                 NotifyInfo("Sea Mine", state and "Auto Defuse ON!" or "Auto Defuse OFF.")
             end
         })
@@ -12396,172 +12445,6 @@ if ExclusiveTab then
             end
         })
 
-        local Section_ExclusiveTab_4 = ExclusiveTab:AddSection("Quantum V1", "rbxassetid://10747376931")
-        Section_ExclusiveTab_4:AddToggle("Toggle_UseCastMode_2", {
-            Title = "Use Cast Mode",
-            Description = "Enable Perfect/Normal catch quality",
-            Default = true,
-            Callback = function(val) Config.QuantumV1.UseCastMode = val end
-        })
-        Section_ExclusiveTab_4:AddDropdown("Dropdown_CastMode_3", {
-            Title = "Cast Mode",
-            Values = {"Perfect", "Normal"},
-            Default = "Perfect",
-            Callback = function(val) Config.QuantumV1.CastMode = val end, Multi = false
-        })
-        Section_ExclusiveTab_4:AddInput("Input_HookDelaydetik_2", {
-            Title = "Hook Delay", Placeholder = "0.3", Default = "0.3",
-            Callback = function(text)
-                local num = tonumber(text); if not num or num < 0 then return end
-                Config.QuantumV1.HookDelay = num
-            end, Finished = true
-        })
-        Section_ExclusiveTab_4:AddInput("Input_CastDelaydetik_3", {
-            Title = "Cast Delay", Placeholder = "0.3", Default = "0.3",
-            Callback = function(text)
-                local num = tonumber(text); if not num or num < 0 then return end
-                Config.QuantumV1.CastDelay = num
-            end, Finished = true
-        })
-        Section_ExclusiveTab_4:AddToggle("Toggle_QuantumV1NEW", { Title = "Quantum V1", Default = false, Callback = function(val) if not _uiReady then return end; needCast = true; onToggleQuantumV1(val) end })
-
-        local Section_ExclusiveTab_5 = ExclusiveTab:AddSection("Quantum 1N", "rbxassetid://10747376931")
-        Section_ExclusiveTab_5:AddToggle("Toggle_UseCastMode_3", {
-            Title = "Use Cast Mode",
-            Description = "Enable Perfect/Normal catch quality",
-            Default = true,
-            Callback = function(val) Config.Quantum1N.UseCastMode = val end
-        })
-        Section_ExclusiveTab_5:AddDropdown("Dropdown_CastMode_4", {
-            Title = "Cast Mode",
-            Values = {"Perfect", "Normal"},
-            Default = "Perfect",
-            Callback = function(val) Config.Quantum1N.CastMode = val end, Multi = false
-        })
-        Section_ExclusiveTab_5:AddInput("Input_HookDelaydetik_3", {
-            Title = "Hook Delay", Placeholder = "0.3", Default = "0.3",
-            Callback = function(text)
-                local num = tonumber(text); if not num or num < 0 then return end
-                Config.Quantum1N.HookDelay = num
-            end, Finished = true
-        })
-        Section_ExclusiveTab_5:AddInput("Input_CastDelaydetik_4", {
-            Title = "Cast Delay", Placeholder = "0.3", Default = "0.3",
-            Callback = function(text)
-                local num = tonumber(text); if not num or num < 0 then return end
-                Config.Quantum1N.CastDelay = num
-            end, Finished = true
-        })
-        Section_ExclusiveTab_5:AddToggle("Toggle_Quantum1NNEW", {
-            Title = "Quantum 1N",
-            Default = false,
-            Callback = function(val)
-                if not _uiReady then return end
-                needCast = true
-                onToggleQuantum1N(val)
-            end
-        })
-
-        local Section_ExclusiveTab_Instant = ExclusiveTab:AddSection("Instant Fishing", "rbxassetid://10747376931")
-        Section_ExclusiveTab_Instant:AddToggle("Toggle_UseCastMode_4", {
-            Title = "Use Cast Mode",
-            Description = "Enable Perfect/Normal catch quality",
-            Default = true,
-            Callback = function(val) Config.InstantFishing.UseCastMode = val end
-        })
-        Section_ExclusiveTab_Instant:AddDropdown("Dropdown_CastMode_5", {
-            Title = "Cast Mode",
-            Values = {"Perfect", "Normal"},
-            Default = "Perfect",
-            Callback = function(val) Config.InstantFishing.CastMode = val end, Multi = false
-        })
-        Section_ExclusiveTab_Instant:AddInput("Input_CastDelay", {
-            Title = "Cast Delay",
-            Placeholder = "0.3", Default = "0.3",
-            Callback = function(text)
-                local num = tonumber(text)
-                if not num or num < 0 then return end
-                Config.InstantFishing.CastDelay = num
-            end, Finished = true
-        })
-        Section_ExclusiveTab_Instant:AddInput("Input_HookDelay", {
-            Title = "Hook Delay",
-            Placeholder = "0.05", Default = "0.05",
-            Callback = function(text)
-                local num = tonumber(text)
-                if not num or num < 0 then return end
-                Config.InstantFishing.HookDelay = num
-            end, Finished = true
-        })
-        Section_ExclusiveTab_Instant:AddToggle("Toggle_InstantFishing", {
-            Title = "Instant Fishing",
-            Default = false,
-            Callback = function(val)
-                if not _uiReady then return end
-                if val then
-                    if Config.AutoCatch then onToggleLegitFishing(false) end
-                    if Config.UB.Active then onToggleUB(false) end
-                    if Config.amblatant then onToggleYTTA(false) end
-                    if Config.QuantumV1.Active then onToggleQuantumV1(false) end
-                    if Config.Quantum1N.Active then onToggleQuantum1N(false) end
-                    if Config.InstantV2 and Config.InstantV2.Active then stopInstantV2() end
-                    _G.QHBetaAnimSpeed = false
-                    patchInstantBaitOverrideToCastPosition(false)
-                    _currentNotifDelayDuration = NOTIF_DELAY_DURATION_INST
-                    enableNotifDelay()
-                    disableBlockNotif()
-                    EnsureAnimSpeedHook()
-                    EnsureCatchTrackingHooks()
-                    EnsureFishingCharHook()
-                    EnsureFishCaughtNotifHook()
-                    UB_init()
-                    equipRod()
-                    task.wait(0.3)
-                    Config.InstantFishing.Active = true
-                    needCast = true
-                    isCaught = false
-                    _G.NotifQueue = {}
-                    _G.NotifActive = 0
-                    NotifySuccess("Instant Fishing", "Aktif!")
-                    Tasks.instantFishingTask = task.spawn(function()
-                        while Config.InstantFishing.Active do
-                            local ok, err = pcall(function()
-                                local currentTime = tick()
-                                task.wait(GetCastingWait(Config.InstantFishing.CastDelay))
-                                needCast = false
-                                if Config.UB.Remotes.ChargeFishingRod then
-                                    pcall(function() Config.UB.Remotes.ChargeFishingRod:InvokeServer({[1] = currentTime}) end)
-                                end
-                                local qualityParam = GetCastingQualityParam(Config.InstantFishing.UseCastMode, Config.InstantFishing.CastMode)
-                                if Config.UB.Remotes.RequestMinigame then
-                                    pcall(function() Config.UB.Remotes.RequestMinigame:InvokeServer(1, qualityParam, currentTime) end)
-                                end
-                                task.wait(math.max(Config.InstantFishing.HookDelay, 0.001))
-                                Config.CatchQuality = GetCatchQuality(Config.InstantFishing.CastMode or Config.CastMode)
-                                CompleteFishing(Config.CatchQuality)
-                                task.wait(0.2)
-                            end)
-                            if not ok then warn("[QH] InstantFishing error: " .. tostring(err)); task.wait(0.05) end
-                        end
-                    end)
-                else
-                    local wasActive = Config.InstantFishing.Active or Tasks.instantFishingTask ~= nil
-                    Config.InstantFishing.Active = false
-                    _G.NotifQueue = {}
-                    _G.NotifActive = 0
-                    disableNotifDelay()
-                    if Tasks.instantFishingTask then
-                        pcall(function() task.cancel(Tasks.instantFishingTask) end)
-                        Tasks.instantFishingTask = nil
-                    end
-                    if not wasActive then return end
-                    safeFire(function() if Config.UB.Remotes.CancelFishingInputs then CallRemote(Config.UB.Remotes.CancelFishingInputs) end end)
-                    CleanupFishingSystemsIfIdle()
-                    NotifyWarning("Instant Fishing", "Dimatikan.")
-                end
-            end
-        })
-
 Config.InstantV2 = {
     Active = false,
     CastMode = "Fast",
@@ -12627,6 +12510,9 @@ end
 
 function startInstantV2()
     if Config.InstantV2.Active then return end
+    if Config.AutoCatch then onToggleLegitFishing(false) end
+    if Config.UB.Active then onToggleUB(false) end
+    if Config.amblatant then onToggleYTTA(false) end
     _currentNotifDelayDuration = NOTIF_DELAY_DURATION_INSTV2
     enableNotifDelay()
     enableBlockNotif()
