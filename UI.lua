@@ -1396,116 +1396,194 @@ local aa = {
         SaveManager.Folder = "FluentSettings"
         SaveManager.Ignore = {}
         SaveManager.Parser = {
-            Toggle    = { Save=function(idx,o) return{type="Toggle",idx=idx,value=o.Value} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.value) end end },
-            Slider    = { Save=function(idx,o) return{type="Slider",idx=idx,value=tostring(o.Value)} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.value) end end },
-            Dropdown  = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,mutli=o.Multi} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.value) end end },
-            Colorpicker={ Save=function(idx,o) return{type="Colorpicker",idx=idx,value=o.Value:ToHex(),transparency=o.Transparency} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValueRGB(Color3.fromHex(d.value),d.transparency) end end },
-            Keybind   = { Save=function(idx,o) return{type="Keybind",idx=idx,mode=o.Mode,key=o.Value} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.key,d.mode) end end },
-            Input     = { Save=function(idx,o) return{type="Input",idx=idx,text=o.Value} end, Load=function(idx,d) if SaveManager.Options[idx] and type(d.text)=="string" then SaveManager.Options[idx]:SetValue(d.text) end end },
+            Toggle    = { Save=function(idx,o) return{type="Toggle",idx=idx,value=o.Value} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.value == true) end end },
+            Slider    = { Save=function(idx,o) return{type="Slider",idx=idx,value=tonumber(o.Value) or o.Value} end, Load=function(idx,d) local n = tonumber(d.value); if SaveManager.Options[idx] and n then SaveManager.Options[idx]:SetValue(n) end end },
+            Dropdown  = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,multi=o.Multi} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.value) end end },
+            Colorpicker={ Save=function(idx,o) return{type="Colorpicker",idx=idx,value=o.Value:ToHex(),transparency=o.Transparency} end, Load=function(idx,d) if SaveManager.Options[idx] and type(d.value)=="string" then SaveManager.Options[idx]:SetValueRGB(Color3.fromHex(d.value), tonumber(d.transparency) or 0) end end },
+            Keybind   = { Save=function(idx,o) return{type="Keybind",idx=idx,mode=o.Mode,key=o.Value} end, Load=function(idx,d) if SaveManager.Options[idx] and d.key then SaveManager.Options[idx]:SetValue(d.key, d.mode) end end },
+            Input     = { Save=function(idx,o) return{type="Input",idx=idx,text=tostring(o.Value or "")} end, Load=function(idx,d) if SaveManager.Options[idx] and type(d.text)=="string" then SaveManager.Options[idx]:SetValue(d.text) end end },
         }
         function SaveManager:SetIgnoreIndexes(list) for _,k in next,list do self.Ignore[k]=true end end
         function SaveManager:IgnoreIndexes(list) self:SetIgnoreIndexes(list) end
         function SaveManager:SetFolder(folder) self.Folder=folder; self:BuildFolderTree() end
         function SaveManager:BuildFolderTree()
-            local paths={self.Folder, self.Folder.."/settings"}
-            for _,p2 in ipairs(paths) do if not isfolder(p2) then makefolder(p2) end end
+            local norm = tostring(self.Folder or "FluentSettings"):gsub("\\", "/")
+            local parts = norm:split("/")
+            local paths = {}
+            for idx = 1, #parts do
+                local sub = table.concat(parts, "/", 1, idx)
+                if sub ~= "" then table.insert(paths, sub) end
+            end
+            table.insert(paths, norm)
+            table.insert(paths, norm.."/settings")
+            for _, p2 in ipairs(paths) do
+                pcall(function()
+                    if not isfolder(p2) then makefolder(p2) end
+                end)
+            end
         end
         function SaveManager:SetLibrary(lib) self.Library=lib; self.Options=lib.Options end
-        function SaveManager:IgnoreThemeSettings() self:SetIgnoreIndexes({"InterfaceTheme","AcrylicToggle","TransparentToggle","MenuKeybind","AnimationToggle"}) end
+        function SaveManager:IgnoreThemeSettings() self:SetIgnoreIndexes({"InterfaceTheme","InterfaceFont","AcrylicToggle","TransparentToggle","MenuKeybind","AnimationToggle","DisableBGToggle"}) end
         function SaveManager:Save(name)
-            if not name then return false,"no config selected" end
+            if type(name) ~= "string" then return false,"no config selected" end
+            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+            if name == "" then return false,"invalid config name" end
+            self:BuildFolderTree()
+            local opts = self.Options or (self.Library and self.Library.Options) or {}
             local data={objects={}}
-            for idx,opt in next,SaveManager.Options do
-                if self.Parser[opt.Type] and not self.Ignore[idx] then
-                    table.insert(data.objects, self.Parser[opt.Type].Save(idx,opt))
+            for idx,opt in next,opts do
+                if type(opt)=="table" and self.Parser[opt.Type] and not self.Ignore[idx] then
+                    local okS, item = pcall(self.Parser[opt.Type].Save, idx, opt)
+                    if okS and type(item) == "table" then
+                        table.insert(data.objects, item)
+                    end
                 end
             end
             local ok,enc=pcall(httpService.JSONEncode,httpService,data)
             if not ok then return false,"encode failed" end
-            writefile(self.Folder.."/settings/"..name..".json",enc)
+            local okW, errW = pcall(writefile, self.Folder.."/settings/"..name..".json", enc)
+            if not okW then return false, tostring(errW) end
             return true
         end
         function SaveManager:Load(name)
-            if not name then return false,"no config selected" end
+            if type(name) ~= "string" then return false,"no config selected" end
+            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+            if name == "" then return false,"no config selected" end
             local f=self.Folder.."/settings/"..name..".json"
             if not isfile(f) then return false,"invalid file" end
             local ok,dec=pcall(httpService.JSONDecode,httpService,readfile(f))
-            if not ok then return false,"decode error" end
-            for _,opt in next,dec.objects do
-                if self.Parser[opt.type] then task.spawn(function() self.Parser[opt.type].Load(opt.idx,opt) end) end
-            end
-            return true
-        end
-        function SaveManager:RefreshConfigList()
-            local list=listfiles(self.Folder.."/settings"); local out={}
-            for _,file in ipairs(list) do
-                if file:sub(-5)==".json" then
-                    local pos=file:find(".json",1,true); local start=pos
-                    local char=file:sub(pos,pos)
-                    while char~="/" and char~="\\" and char~="" do pos=pos-1; char=file:sub(pos,pos) end
-                    if char=="/" or char=="\\" then
-                        local name=file:sub(pos+1,start-1)
-                        if name~="options" then table.insert(out,name) end
+            if not ok or type(dec) ~= "table" or type(dec.objects) ~= "table" then return false,"decode error" end
+            self.Options = self.Options or (self.Library and self.Library.Options) or {}
+            local nonToggles, toggles = {}, {}
+            for _, opt in ipairs(dec.objects) do
+                if type(opt) == "table" and self.Parser[opt.type] then
+                    if opt.type == "Toggle" then
+                        table.insert(toggles, opt)
+                    else
+                        table.insert(nonToggles, opt)
                     end
                 end
             end
+            for _, opt in ipairs(nonToggles) do
+                pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
+            end
+            task.spawn(function()
+                task.wait(0.05)
+                for _, opt in ipairs(toggles) do
+                    pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
+                end
+            end)
+            return true
+        end
+        function SaveManager:Delete(name)
+            if type(name) ~= "string" then return false,"no config selected" end
+            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+            if name == "" then return false,"no config selected" end
+            local f = self.Folder.."/settings/"..name..".json"
+            if not isfile(f) then return false,"invalid file" end
+            local okD, errD = pcall(delfile, f)
+            if not okD then return false, tostring(errD) end
+            return true
+        end
+        function SaveManager:RefreshConfigList()
+            self:BuildFolderTree()
+            local out = {}
+            local okL, list = pcall(listfiles, self.Folder.."/settings")
+            if not okL or type(list) ~= "table" then return out end
+            for _, file in ipairs(list) do
+                local name = tostring(file):match("([^/\\]+)%.json$")
+                if name and name ~= "options" then
+                    table.insert(out, name)
+                end
+            end
+            table.sort(out)
             return out
         end
         function SaveManager:LoadAutoloadConfig()
+            self:BuildFolderTree()
             local ap=self.Folder.."/settings/autoload.txt"
             if isfile(ap) then
-                local name=readfile(ap)
+                local name=(tostring(readfile(ap) or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+                if name == "" then return end
                 local ok,err=self:Load(name)
-                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed to load: "..err,Duration=7}) end
+                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed to load: "..tostring(err),Duration=7}) end
                 self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Auto loaded %q",name),Duration=7})
             end
         end
         function SaveManager:BuildConfigSection(tab)
             assert(self.Library,"Must set SaveManager.Library")
+            self.Options = self.Library.Options
             local sec=tab:AddSection("Configuration","rbxassetid://10723367380")
             sec:AddInput("SaveManager_ConfigName",{Title="Config name", Icon="solar/pen-new-round-bold"})
             sec:AddDropdown("SaveManager_ConfigList",{Title="Config list",Values=self:RefreshConfigList(),AllowNull=true,NoSearch=true,Icon="solar/list-bold",DropdownOutsideWindow=true,IsManagerDropdown=true})
             sec:AddButton({Title="Create config", Icon="solar/diskette-bold", Callback=function()
-                local name=SaveManager.Options.SaveManager_ConfigName.Value
-                if name:gsub(" ","")=="" then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Invalid name",Duration=7}) end
+                local opts = SaveManager.Options or (SaveManager.Library and SaveManager.Library.Options) or {}
+                local name=tostring((opts.SaveManager_ConfigName and opts.SaveManager_ConfigName.Value) or "")
+                name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+                if name == "" then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Invalid name",Duration=7}) end
                 local ok,err=self:Save(name)
-                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..err,Duration=7}) end
+                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..tostring(err),Duration=7}) end
                 self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Created %q",name),Duration=7})
-                SaveManager.Options.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
-                SaveManager.Options.SaveManager_ConfigList:SetValue(nil)
+                if opts.SaveManager_ConfigList then
+                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
+                    opts.SaveManager_ConfigList:SetValue(name)
+                end
             end})
             sec:AddButton({Title="Load config", Icon="solar/upload-minimalistic-bold", Callback=function()
-                local name=SaveManager.Options.SaveManager_ConfigList.Value
+                local opts = SaveManager.Options or (SaveManager.Library and SaveManager.Library.Options) or {}
+                local name=opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
                 local ok,err=self:Load(name)
-                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..err,Duration=7}) end
+                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..tostring(err),Duration=7}) end
                 self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Loaded %q",name),Duration=7})
             end})
             sec:AddButton({Title="Overwrite config", Icon="solar/refresh-bold", Callback=function()
-                local name=SaveManager.Options.SaveManager_ConfigList.Value
+                local opts = SaveManager.Options or (SaveManager.Library and SaveManager.Library.Options) or {}
+                local name=opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
                 local ok,err=self:Save(name)
-                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..err,Duration=7}) end
+                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..tostring(err),Duration=7}) end
                 self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Overwrote %q",name),Duration=7})
             end})
+            sec:AddButton({Title="Delete config", Icon="solar/trash-bin-trash-bold", Callback=function()
+                local opts = SaveManager.Options or (SaveManager.Library and SaveManager.Library.Options) or {}
+                local name=opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
+                local ok,err=self:Delete(name)
+                if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..tostring(err),Duration=7}) end
+                local ap = self.Folder.."/settings/autoload.txt"
+                if isfile(ap) and (tostring(readfile(ap) or ""):gsub("^%s+",""):gsub("%s+$","")) == name then
+                    pcall(delfile, ap)
+                end
+                self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Deleted %q",name),Duration=7})
+                if opts.SaveManager_ConfigList then
+                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
+                    opts.SaveManager_ConfigList:SetValue(nil)
+                end
+            end})
             sec:AddButton({Title="Refresh list", Icon="solar/restart-bold", Callback=function()
-                SaveManager.Options.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
-                SaveManager.Options.SaveManager_ConfigList:SetValue(nil)
+                local opts = SaveManager.Options or (SaveManager.Library and SaveManager.Library.Options) or {}
+                if opts.SaveManager_ConfigList then
+                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
+                    opts.SaveManager_ConfigList:SetValue(nil)
+                end
             end})
             local autoBtn,_autoPath=nil,self.Folder.."/settings/autoload.txt"
             autoBtn=sec:AddButton({Title="Set as autoload", Icon="solar/star-bold", Description="Current autoload: none",Callback=function()
-                local name=SaveManager.Options.SaveManager_ConfigList.Value
-                if isfile(_autoPath) and readfile(_autoPath)==name then
-                    delfile(_autoPath)
+                local opts = SaveManager.Options or (SaveManager.Library and SaveManager.Library.Options) or {}
+                local name=opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
+                local curAuto = isfile(_autoPath) and (tostring(readfile(_autoPath) or ""):gsub("^%s+",""):gsub("%s+$","")) or ""
+                if type(name)=="string" and name ~= "" and curAuto == name then
+                    pcall(delfile, _autoPath)
                     autoBtn:SetDesc("Current autoload: none")
                     self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Autoload disabled",Duration=7})
                 else
-                    if not name or name=="" then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="No config selected",Duration=7}) end
+                    if type(name)~="string" or name=="" then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="No config selected",Duration=7}) end
                     writefile(_autoPath,name)
                     autoBtn:SetDesc("Current autoload: "..name)
                     self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Set %q to autoload",name),Duration=7})
                 end
             end})
             if isfile(_autoPath) then
-                autoBtn:SetDesc("Current autoload: "..readfile(_autoPath))
+                local curAuto = (tostring(readfile(_autoPath) or ""):gsub("^%s+",""):gsub("%s+$",""))
+                if curAuto ~= "" then autoBtn:SetDesc("Current autoload: "..curAuto) end
             end
             SaveManager:SetIgnoreIndexes({"SaveManager_ConfigList","SaveManager_ConfigName"})
         end
@@ -7557,6 +7635,7 @@ local aa = {
                 s(h.Value)
             end
             function h.SetValue(p, s)
+                s = tonumber(s) or h.Default or h.Min
                 p.Value = g:Round(math.clamp(s, h.Min, h.Max), h.Rounding)
                 local span = h.Max - h.Min
                 local pct = (span ~= 0) and ((p.Value - h.Min) / span) or 0
