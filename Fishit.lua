@@ -42,9 +42,215 @@ local VisualTab    = Window:AddTab({ Title = "Visual", Icon = "rbxassetid://1072
 local ConfigTab    = Window:AddTab({ Title = "Configuration", Icon = "rbxassetid://10734950309" })
 
 pcall(function()
+    local function patchFluentSaveManager(lib)
+        if type(lib) ~= "table" or not lib.SaveManager then return end
+        local SM = lib.SaveManager
+        if SM._qhPatched then return end
+        SM._qhPatched = true
+
+        SM.Parser = {
+            Toggle      = { Save=function(idx,o) return{type="Toggle",idx=idx,value=o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] then opts[idx]:SetValue(d.value==true) end end },
+            Slider      = { Save=function(idx,o) return{type="Slider",idx=idx,value=tonumber(o.Value) or o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; local n=tonumber(d.value); if opts and opts[idx] and n then opts[idx]:SetValue(n) end end },
+            Dropdown    = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,multi=o.Multi} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] then opts[idx]:SetValue(d.value) end end },
+            Colorpicker = { Save=function(idx,o) return{type="Colorpicker",idx=idx,value=o.Value:ToHex(),transparency=o.Transparency} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and type(d.value)=="string" then opts[idx]:SetValueRGB(Color3.fromHex(d.value), tonumber(d.transparency) or 0) end end },
+            Keybind     = { Save=function(idx,o) return{type="Keybind",idx=idx,mode=o.Mode,key=o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and d.key then opts[idx]:SetValue(d.key, d.mode) end end },
+            Input       = { Save=function(idx,o) return{type="Input",idx=idx,text=tostring(o.Value or "")} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and type(d.text)=="string" then opts[idx]:SetValue(d.text) end end },
+        }
+
+        function SM:BuildFolderTree()
+            local norm = tostring(self.Folder or "FluentSettings"):gsub("\\", "/")
+            local parts = norm:split("/")
+            local paths = {}
+            for idx = 1, #parts do
+                local sub = table.concat(parts, "/", 1, idx)
+                if sub ~= "" then table.insert(paths, sub) end
+            end
+            table.insert(paths, norm)
+            table.insert(paths, norm .. "/settings")
+            for _, p2 in ipairs(paths) do
+                pcall(function()
+                    if not isfolder(p2) then makefolder(p2) end
+                end)
+            end
+        end
+
+        function SM:RefreshConfigList()
+            self:BuildFolderTree()
+            local out = {}
+            local okL, list = pcall(listfiles, self.Folder .. "/settings")
+            if not okL or type(list) ~= "table" then return out end
+            for _, file in ipairs(list) do
+                local name = tostring(file):match("([^/\\]+)%.json$")
+                if name and name ~= "options" then
+                    table.insert(out, name)
+                end
+            end
+            table.sort(out)
+            return out
+        end
+
+        function SM:Save(name)
+            if type(name) ~= "string" then return false, "no config selected" end
+            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+            if name == "" then return false, "invalid config name" end
+            self:BuildFolderTree()
+            local opts = self.Options or (self.Library and self.Library.Options) or lib.Options or {}
+            local data = { objects = {} }
+            for idx, opt in next, opts do
+                if type(opt) == "table" and self.Parser[opt.Type] and not self.Ignore[idx] then
+                    local okS, item = pcall(self.Parser[opt.Type].Save, idx, opt)
+                    if okS and type(item) == "table" then
+                        table.insert(data.objects, item)
+                    end
+                end
+            end
+            local okE, enc = pcall(function() return game:GetService("HttpService"):JSONEncode(data) end)
+            if not okE then return false, "encode failed" end
+            local okW, errW = pcall(writefile, self.Folder .. "/settings/" .. name .. ".json", enc)
+            if not okW then return false, tostring(errW) end
+            return true
+        end
+
+        function SM:Load(name)
+            if type(name) ~= "string" then return false, "no config selected" end
+            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+            if name == "" then return false, "no config selected" end
+            local f = self.Folder .. "/settings/" .. name .. ".json"
+            if not isfile(f) then return false, "invalid file" end
+            local okD, dec = pcall(function() return game:GetService("HttpService"):JSONDecode(readfile(f)) end)
+            if not okD or type(dec) ~= "table" or type(dec.objects) ~= "table" then return false, "decode error" end
+            self.Options = self.Options or (self.Library and self.Library.Options) or lib.Options or {}
+            local nonToggles, toggles = {}, {}
+            for _, opt in ipairs(dec.objects) do
+                if type(opt) == "table" and self.Parser[opt.type] then
+                    if opt.type == "Toggle" then
+                        table.insert(toggles, opt)
+                    else
+                        table.insert(nonToggles, opt)
+                    end
+                end
+            end
+            for _, opt in ipairs(nonToggles) do
+                pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
+            end
+            task.spawn(function()
+                task.wait(0.05)
+                for _, opt in ipairs(toggles) do
+                    pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
+                end
+            end)
+            return true
+        end
+
+        function SM:Delete(name)
+            if type(name) ~= "string" then return false, "no config selected" end
+            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+            if name == "" then return false, "no config selected" end
+            local f = self.Folder .. "/settings/" .. name .. ".json"
+            if not isfile(f) then return false, "invalid file" end
+            local okDel, errDel = pcall(delfile, f)
+            if not okDel then return false, tostring(errDel) end
+            return true
+        end
+
+        function SM:LoadAutoloadConfig()
+            self:BuildFolderTree()
+            local ap = self.Folder .. "/settings/autoload.txt"
+            if isfile(ap) then
+                local name = (tostring(readfile(ap) or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+                if name == "" then return end
+                local ok, err = self:Load(name)
+                if not ok then
+                    return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed to load: " .. tostring(err), Duration = 7 })
+                end
+                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Auto loaded %q", name), Duration = 7 })
+            end
+        end
+
+        function SM:BuildConfigSection(tab)
+            assert(self.Library, "Must set SaveManager.Library")
+            self.Options = self.Library.Options
+            local sec = tab:AddSection("Configuration", "rbxassetid://10723367380")
+            sec:AddInput("SaveManager_ConfigName", { Title = "Config name", Icon = "solar/pen-new-round-bold" })
+            sec:AddDropdown("SaveManager_ConfigList", { Title = "Config list", Values = self:RefreshConfigList(), AllowNull = true, NoSearch = true, Icon = "solar/list-bold", DropdownOutsideWindow = true, IsManagerDropdown = true })
+            sec:AddButton({ Title = "Create config", Icon = "solar/diskette-bold", Callback = function()
+                local opts = SM.Options or lib.Options or {}
+                local name = tostring((opts.SaveManager_ConfigName and opts.SaveManager_ConfigName.Value) or "")
+                name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+                if name == "" then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Invalid name", Duration = 7 }) end
+                local ok, err = self:Save(name)
+                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
+                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Created %q", name), Duration = 7 })
+                if opts.SaveManager_ConfigList then
+                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
+                    opts.SaveManager_ConfigList:SetValue(name)
+                end
+            end })
+            sec:AddButton({ Title = "Load config", Icon = "solar/upload-minimalistic-bold", Callback = function()
+                local opts = SM.Options or lib.Options or {}
+                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
+                local ok, err = self:Load(name)
+                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
+                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Loaded %q", name), Duration = 7 })
+            end })
+            sec:AddButton({ Title = "Overwrite config", Icon = "solar/refresh-bold", Callback = function()
+                local opts = SM.Options or lib.Options or {}
+                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
+                local ok, err = self:Save(name)
+                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
+                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Overwrote %q", name), Duration = 7 })
+            end })
+            sec:AddButton({ Title = "Delete config", Icon = "solar/trash-bin-trash-bold", Callback = function()
+                local opts = SM.Options or lib.Options or {}
+                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
+                local ok, err = self:Delete(name)
+                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
+                local ap = self.Folder .. "/settings/autoload.txt"
+                if isfile(ap) and (tostring(readfile(ap) or ""):gsub("^%s+", ""):gsub("%s+$", "")) == name then
+                    pcall(delfile, ap)
+                end
+                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Deleted %q", name), Duration = 7 })
+                if opts.SaveManager_ConfigList then
+                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
+                    opts.SaveManager_ConfigList:SetValue(nil)
+                end
+            end })
+            sec:AddButton({ Title = "Refresh list", Icon = "solar/restart-bold", Callback = function()
+                local opts = SM.Options or lib.Options or {}
+                if opts.SaveManager_ConfigList then
+                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
+                    opts.SaveManager_ConfigList:SetValue(nil)
+                end
+            end })
+            local autoBtn, _autoPath = nil, self.Folder .. "/settings/autoload.txt"
+            autoBtn = sec:AddButton({ Title = "Set as autoload", Icon = "solar/star-bold", Description = "Current autoload: none", Callback = function()
+                local opts = SM.Options or lib.Options or {}
+                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
+                local curAuto = isfile(_autoPath) and (tostring(readfile(_autoPath) or ""):gsub("^%s+", ""):gsub("%s+$", "")) or ""
+                if type(name) == "string" and name ~= "" and curAuto == name then
+                    pcall(delfile, _autoPath)
+                    autoBtn:SetDesc("Current autoload: none")
+                    self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Autoload disabled", Duration = 7 })
+                else
+                    if type(name) ~= "string" or name == "" then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "No config selected", Duration = 7 }) end
+                    writefile(_autoPath, name)
+                    autoBtn:SetDesc("Current autoload: " .. name)
+                    self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Set %q to autoload", name), Duration = 7 })
+                end
+            end })
+            if isfile(_autoPath) then
+                local curAuto = (tostring(readfile(_autoPath) or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+                if curAuto ~= "" then autoBtn:SetDesc("Current autoload: " .. curAuto) end
+            end
+            SM:SetIgnoreIndexes({ "SaveManager_ConfigList", "SaveManager_ConfigName" })
+        end
+    end
+
     if Fluent.SaveManager then
+        patchFluentSaveManager(Fluent)
         Fluent.SaveManager:SetLibrary(Fluent)
         Fluent.SaveManager:SetFolder("QuantumID/FishIt")
+        Fluent.SaveManager:IgnoreThemeSettings()
         Fluent.SaveManager:BuildConfigSection(ConfigTab)
     end
     if Fluent.InterfaceManager then
@@ -313,7 +519,7 @@ end
 local loadedCount, failedCount = loadRemotes()
 
 local Config = {
-    AutoCatch = false, CatchDelay = 0.7,
+    AutoCatch = false, CatchDelay = 0.01,
     UB = {Active = false, UseCastMode = true, CastMode = "Perfect", Settings = {CastDelay = 0.5, HookDelay = 0.5}, Remotes = {}, Stats = {castCount = 0, startTime = 0.0}},
     amblatant = false, antiOKOK = false, autoFishing = false, PerfectionEnchant = false,
     AutoSellState = false, AutoSellMethod = "Timer", AutoSellValue = 50,
@@ -2002,6 +2208,61 @@ local function setGameAutoFishing(enabled)
     end)
 end
 
+local _origConstantsClickDelay = nil
+
+local function getFishingControllerSafe()
+    if type(Controllers.Fishing) == "table" then
+        return Controllers.Fishing
+    end
+    local mod = ReplicatedStorage:FindFirstChild("Controllers") and ReplicatedStorage.Controllers:FindFirstChild("FishingController")
+    if mod and mod:IsA("ModuleScript") then
+        local ok, res = pcall(require, mod)
+        if ok and type(res) == "table" then
+            Controllers.Fishing = res
+            return res
+        end
+    end
+    return nil
+end
+
+local function applyLegitClickDelay(targetDelay)
+    local d = math.clamp(tonumber(targetDelay) or 0.01, 0.001, 2)
+    pcall(function()
+        local shared = ReplicatedStorage:FindFirstChild("Shared")
+        local constMod = shared and shared:FindFirstChild("Constants")
+        if not constMod or not constMod:IsA("ModuleScript") then return end
+        local ok, cTbl = pcall(require, constMod)
+        if not ok or type(cTbl) ~= "table" then return end
+        if _origConstantsClickDelay == nil and type(cTbl.ClickDelay) == "number" then
+            _origConstantsClickDelay = cTbl.ClickDelay
+        end
+        if type(table.isfrozen) == "function" and table.isfrozen(cTbl) then
+            if typeof(setreadonly) == "function" then pcall(setreadonly, cTbl, false) end
+            if typeof(make_writeable) == "function" then pcall(make_writeable, cTbl) end
+        end
+        local newVal = math.clamp(d * 0.5, 0, 0.25)
+        local okW = pcall(function() rawset(cTbl, "ClickDelay", newVal) end)
+        if not okW then pcall(function() cTbl.ClickDelay = newVal end) end
+    end)
+end
+
+local function restoreGameClickDelay()
+    if _origConstantsClickDelay == nil then return end
+    pcall(function()
+        local shared = ReplicatedStorage:FindFirstChild("Shared")
+        local constMod = shared and shared:FindFirstChild("Constants")
+        if not constMod or not constMod:IsA("ModuleScript") then return end
+        local ok, cTbl = pcall(require, constMod)
+        if not ok or type(cTbl) ~= "table" then return end
+        if type(table.isfrozen) == "function" and table.isfrozen(cTbl) then
+            if typeof(setreadonly) == "function" then pcall(setreadonly, cTbl, false) end
+            if typeof(make_writeable) == "function" then pcall(make_writeable, cTbl) end
+        end
+        local okW = pcall(function() rawset(cTbl, "ClickDelay", _origConstantsClickDelay) end)
+        if not okW then pcall(function() cTbl.ClickDelay = _origConstantsClickDelay end) end
+    end)
+end
+
 local function legit_fishing_loop()
     local minigameChangedRE = GetServerRemote("RE/FishingMinigameChanged") or (net and net:FindFirstChild("RE/FishingMinigameChanged"))
     local fishingStoppedRE = GetServerRemote("RE/FishingStopped") or (net and net:FindFirstChild("RE/FishingStopped"))
@@ -2053,69 +2314,119 @@ local function legit_fishing_loop()
         end
     end)
 
-    while Config.AutoCatch do
+    applyLegitClickDelay(Config.CatchDelay or 0.01)
+
+    local function isFishingGuiOpen()
         local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
         local fg = pgui and pgui:FindFirstChild("Fishing")
         local fgMain = fg and fg:FindFirstChild("Main")
-        local guiVisible = (fg and fg:IsA("ScreenGui") and fg.Enabled and fgMain and fgMain.Position.Y.Scale < 1.1) == true
+        return (fg and fg:IsA("ScreenGui") and fg.Enabled and fgMain and fgMain.Position.Y.Scale < 1.1) == true, fg, fgMain
+    end
+
+    while Config.AutoCatch do
+        local guiVisible, fg, fgMain = isFishingGuiOpen()
 
         if (reelActive or guiVisible) and (not currentUUID or currentUUID ~= lastHandledUUID) then
-            local fillDur = math.clamp(tonumber(Config.CatchDelay) or 0.5, 0.05, 5)
-            local display = fgMain and fgMain:FindFirstChild("Display")
-            local cg = display and display:FindFirstChild("CanvasGroup")
-            local leftBar = cg and cg:FindFirstChild("Left") and cg.Left:FindFirstChild("Bar")
-            local rightBar = cg and cg:FindFirstChild("Right") and cg.Right:FindFirstChild("Bar")
-
-            local sprMod = ReplicatedStorage:FindFirstChild("Packages") and ReplicatedStorage.Packages:FindFirstChild("spr")
-            local okSpr, sprLib = pcall(function() return sprMod and require(sprMod) or nil end)
-            sprLib = okSpr and type(sprLib) == "table" and sprLib or nil
-
+            local fc = getFishingControllerSafe()
+            applyLegitClickDelay(Config.CatchDelay or 0.01)
+            local canNativeClick = type(fc) == "table" and type(fc.RequestFishingMinigameClick) == "function"
+            local acceptedClicks = 0
+            local attemptedClicks = 0
             local tStart = os.clock()
-            while Config.AutoCatch and (os.clock() - tStart) < fillDur do
-                if not reelActive and not (fg and fg.Enabled and fgMain and fgMain.Position.Y.Scale < 1.1) then
+            local nextClickAt = tStart
+            local fallbackTriggered = false
+
+            while Config.AutoCatch do
+                local guiNow = select(1, isFishingGuiOpen())
+                if not reelActive and not guiNow then
                     break
                 end
-                local alpha = math.clamp((os.clock() - tStart) / fillDur, 0, 1)
-                if leftBar and leftBar:IsA("GuiObject") then
-                    if sprLib and type(sprLib.stop) == "function" then pcall(sprLib.stop, leftBar) end
-                    leftBar.Size = UDim2.fromScale(alpha, 1)
+
+                if type(fc) == "table" and type(fc.GetSnapshot) == "function" then
+                    local okS, snap = pcall(function() return fc:GetSnapshot() end)
+                    if okS and type(snap) == "table" and snap.Phase and snap.Phase ~= "Reeling" and snap.Phase ~= "Fishing" then
+                        break
+                    end
                 end
-                if rightBar and rightBar:IsA("GuiObject") then
-                    if sprLib and type(sprLib.stop) == "function" then pcall(sprLib.stop, rightBar) end
-                    rightBar.Size = UDim2.fromScale(alpha, 1)
+
+                local display = fgMain and fgMain:FindFirstChild("Display")
+                local cg = display and display:FindFirstChild("CanvasGroup")
+                local leftBar = cg and cg:FindFirstChild("Left") and cg.Left:FindFirstChild("Bar")
+                if leftBar and leftBar:IsA("GuiObject") and leftBar.Size.X.Scale >= 0.995 then
+                    break
                 end
-                RunService.RenderStepped:Wait()
+
+                local clickDelay = math.clamp(tonumber(Config.CatchDelay) or 0.01, 0.001, 2)
+                local now = os.clock()
+
+                if canNativeClick then
+                    if now >= nextClickAt then
+                        local batch = 1
+                        if clickDelay < 0.016 then
+                            batch = math.clamp(math.floor((now - nextClickAt) / clickDelay) + 1, 1, 6)
+                        end
+                        nextClickAt = now + clickDelay
+
+                        for _ = 1, batch do
+                            if not Config.AutoCatch then break end
+                            attemptedClicks = attemptedClicks + 1
+                            local okC, resC = pcall(function()
+                                return fc:RequestFishingMinigameClick("Manual")
+                            end)
+                            if okC and resC == true then
+                                acceptedClicks = acceptedClicks + 1
+                            end
+                            if not reelActive and not select(1, isFishingGuiOpen()) then
+                                break
+                            end
+                        end
+                    end
+
+                    if acceptedClicks == 0 and attemptedClicks >= 15 and (now - tStart) >= 0.8 then
+                        fallbackTriggered = true
+                        break
+                    end
+                    if (now - tStart) > 8 then
+                        fallbackTriggered = true
+                        break
+                    end
+                    RunService.RenderStepped:Wait()
+                else
+                    fallbackTriggered = true
+                    break
+                end
             end
 
-            if not Config.AutoCatch then break end
-
-            if reelActive or (fg and fg.Enabled and fgMain and fgMain.Position.Y.Scale < 1.1) then
+            if Config.AutoCatch and fallbackTriggered and (reelActive or select(1, isFishingGuiOpen())) then
+                local display = fgMain and fgMain:FindFirstChild("Display")
+                local cg = display and display:FindFirstChild("CanvasGroup")
+                local leftBar = cg and cg:FindFirstChild("Left") and cg.Left:FindFirstChild("Bar")
+                local rightBar = cg and cg:FindFirstChild("Right") and cg.Right:FindFirstChild("Bar")
                 if leftBar and leftBar:IsA("GuiObject") then leftBar.Size = UDim2.fromScale(1, 1) end
                 if rightBar and rightBar:IsA("GuiObject") then rightBar.Size = UDim2.fromScale(1, 1) end
-                lastHandledUUID = currentUUID
-
                 if completedRE and completedRE.Parent then
                     pcall(function() completedRE:FireServer() end)
                 elseif completedRF and completedRF.Parent then
                     pcall(function() completedRF:InvokeServer() end)
                 end
-
-                local waitClose = os.clock() + 2.5
-                while Config.AutoCatch and os.clock() < waitClose do
-                    local stillGui = (fg and fg:IsA("ScreenGui") and fg.Enabled and fgMain and fgMain.Position.Y.Scale < 1.1) == true
-                    if not reelActive and not stillGui then
-                        break
-                    end
-                    task.wait(0.05)
-                end
-                reelActive = false
-                currentUUID = nil
             end
+
+            lastHandledUUID = currentUUID
+            local waitClose = os.clock() + 2.5
+            while Config.AutoCatch and os.clock() < waitClose do
+                if not reelActive and not select(1, isFishingGuiOpen()) then
+                    break
+                end
+                task.wait(0.05)
+            end
+            reelActive = false
+            currentUUID = nil
         end
 
         task.wait(0.05)
     end
 
+    restoreGameClickDelay()
     disconnectLegitConns()
 end
 
@@ -2163,11 +2474,13 @@ local function onToggleLegitFishing(val)
             Tasks.legitFishingTask = nil
         end
         Tasks.legitFishingTask = task.spawn(legit_fishing_loop)
-        NotifySuccess("Legit Fishing", "Legit Fishing Aktif! Auto Fishing ON + Fill: " .. tostring(Config.CatchDelay or 0.5) .. "s")
+        local clickD = math.clamp(tonumber(Config.CatchDelay) or 0.01, 0.001, 2)
+        NotifySuccess("Legit Fishing", string.format("Legit Clicker Aktif! Delay: %.3fs (~%d CPS)", clickD, math.floor(1 / clickD)))
     else
         local wasActive = Config.AutoCatch or Tasks.legitFishingTask ~= nil
         Config.AutoCatch = false
         Config.autoFishing = false
+        restoreGameClickDelay()
         disconnectLegitConns()
         if Tasks.legitFishingTask then
             pcall(task.cancel, Tasks.legitFishingTask)
@@ -3596,19 +3909,46 @@ function ServerHop(reason, forcePublic)
     local TeleportService = game:GetService("TeleportService")
     local LocalPlayer = game:GetService("Players").LocalPlayer
 
+    _G._qhVisitedServerIds = _G._qhVisitedServerIds or {}
+    if game.JobId and game.JobId ~= "" then
+        _G._qhVisitedServerIds[game.JobId] = true
+    end
+
+    local function pickRandomServer(dataList)
+        if type(dataList) ~= "table" then return nil end
+        local unvisitedSpacious, unvisitedAny, fallbackAny = {}, {}, {}
+        for _, server in ipairs(dataList) do
+            if type(server) == "table" and server.id and server.id ~= game.JobId
+                and type(server.playing) == "number" and type(server.maxPlayers) == "number"
+                and server.playing < server.maxPlayers then
+                if not _G._qhVisitedServerIds[server.id] then
+                    if server.playing < math.max(1, server.maxPlayers - 1) then
+                        table.insert(unvisitedSpacious, server.id)
+                    end
+                    table.insert(unvisitedAny, server.id)
+                end
+                table.insert(fallbackAny, server.id)
+            end
+        end
+        local pool = (#unvisitedSpacious > 0 and unvisitedSpacious)
+            or (#unvisitedAny > 0 and unvisitedAny)
+            or fallbackAny
+        if #pool == 0 then return nil end
+        local chosen = pool[math.random(1, #pool)]
+        _G._qhVisitedServerIds[chosen] = true
+        return chosen
+    end
+
     local success, result = pcall(function()
         local url = "https://games.roblox.com/v1/games/"..game.PlaceId.."/servers/Public?sortOrder=Desc&limit=100"
         local response = game:HttpGet(url)
         local serverList = HttpService:JSONDecode(response)
 
-        if serverList and serverList.data then
-            for _, server in ipairs(serverList.data) do
-                if server.id ~= game.JobId and server.playing < server.maxPlayers then
-                    print("[ServerHop] Found public server:", server.id)
-                    TeleportService:TeleportToPlaceInstance(game.PlaceId, server.id, LocalPlayer)
-                    return true
-                end
-            end
+        local chosen = serverList and pickRandomServer(serverList.data)
+        if chosen then
+            print("[ServerHop] Found public server:", chosen)
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, chosen, LocalPlayer)
+            return true
         end
         return false
     end)
@@ -3631,16 +3971,21 @@ function ServerHop(reason, forcePublic)
                     local response = game:HttpGet(url)
                     local serverData = HttpService:JSONDecode(response)
 
-                    for _, server in pairs(serverData.data) do
-                        if server.id ~= game.JobId and server.playing < server.maxPlayers then
-                            table.insert(servers, server.id)
+                    if serverData and type(serverData.data) == "table" then
+                        for _, server in ipairs(serverData.data) do
+                            if type(server) == "table" and server.id and server.id ~= game.JobId
+                                and type(server.playing) == "number" and type(server.maxPlayers) == "number"
+                                and server.playing < server.maxPlayers and not _G._qhVisitedServerIds[server.id] then
+                                table.insert(servers, server.id)
+                            end
                         end
                     end
-                    cursor = serverData.nextPageCursor or ""
-                until #servers > 0 or cursor == "" or pageCount >= maxPages
+                    cursor = (serverData and serverData.nextPageCursor) or ""
+                until #servers >= 15 or cursor == "" or pageCount >= maxPages
 
                 if #servers > 0 then
                     local selectedServer = servers[math.random(1, #servers)]
+                    _G._qhVisitedServerIds[selectedServer] = true
                     TeleportService:TeleportToPlaceInstance(game.PlaceId, selectedServer, LocalPlayer)
                     return true
                 end
@@ -12667,15 +13012,18 @@ if MainTab then
             if not targetCF then return end
             pcall(function()
                 if LocalPlayer and type(LocalPlayer.RequestStreamAroundAsync) == "function" then
-                    LocalPlayer:RequestStreamAroundAsync(targetCF.Position, 25)
+                    LocalPlayer:RequestStreamAroundAsync(targetCF.Position, 3)
                 end
             end)
             TeleportTo(targetCF)
             task.wait(0.25)
-            local hrpVerify = getHRP()
-            if hrpVerify and (hrpVerify.Position - targetCF.Position).Magnitude > 20 then
+            for _ = 1, 3 do
+                local hrpVerify = getHRP()
+                if not hrpVerify or (hrpVerify.Position - targetCF.Position).Magnitude <= 20 then
+                    break
+                end
                 TeleportTo(targetCF)
-                task.wait(0.15)
+                task.wait(0.25)
             end
         end
 
@@ -12683,9 +13031,9 @@ if MainTab then
             if seaMineState.ReturnCF then return end
             local hrpNow = getHRP()
             if not hrpNow then return end
-            if (hrpNow.Position - DEPTHS_CENTER).Magnitude <= 350 then return end
-            if (hrpNow.Position - RADAR_CHARGER_POS).Magnitude <= 120 then return end
-            if not allowCaveEntrance and (hrpNow.Position - getCaveEntrancePos()).Magnitude <= 220 then return end
+            if (hrpNow.Position - DEPTHS_CENTER).Magnitude <= 380 then return end
+            if (hrpNow.Position - RADAR_CHARGER_POS).Magnitude <= 140 then return end
+            if not allowCaveEntrance and (hrpNow.Position - getCaveEntrancePos()).Magnitude <= 150 then return end
             seaMineState.ReturnCF = hrpNow.CFrame
         end
 
@@ -12697,35 +13045,26 @@ if MainTab then
             local prevPos = seaMineState.GuardPrevPos
             seaMineState.GuardPrevPos = currPos
 
+            local retPos = seaMineState.ReturnCF.Position
+            local distFromRet = (currPos - retPos).Magnitude
             local stepDist = prevPos and (currPos - prevPos).Magnitude or 0
-            local inDepthsOrCharger = (currPos - DEPTHS_CENTER).Magnitude <= 350
-                or (currPos - RADAR_CHARGER_POS).Magnitude <= 100
 
-            if not seaMineState.PendingReturn and not inDepthsOrCharger and (isCharacterWalking() or (prevPos and stepDist <= 55)) then
-                if (currPos - seaMineState.ReturnCF.Position).Magnitude > 25 then
-                    seaMineState.ReturnCF = hrpNow.CFrame
-                    seaMineState.PostReturnGuardUntil = 0
-                end
-                return false
-            end
-
-            if seaMineState.PendingReturn and isNearMineOrCaveExit(currPos) and (currPos - seaMineState.ReturnCF.Position).Magnitude > 20 then
+            if seaMineState.PendingReturn and distFromRet > 20 then
                 teleportToSavedSpot(seaMineState.ReturnCF)
                 seaMineState.PendingReturn = false
                 local afterHRP = getHRP()
-                seaMineState.GuardPrevPos = afterHRP and afterHRP.Position or seaMineState.ReturnCF.Position
-                seaMineState.PostReturnGuardUntil = os.clock() + 12
+                seaMineState.GuardPrevPos = afterHRP and afterHRP.Position or retPos
+                seaMineState.PostReturnGuardUntil = os.clock() + 10
                 return true
             end
 
             if os.clock() <= (seaMineState.PostReturnGuardUntil or 0)
-                and prevPos
-                and stepDist > 55
-                and isNearMineOrCaveExit(currPos)
-                and (currPos - seaMineState.ReturnCF.Position).Magnitude > 20 then
+                and distFromRet > 35
+                and not isCharacterWalking()
+                and ((prevPos and stepDist > 35) or isNearMineOrCaveExit(currPos)) then
                 teleportToSavedSpot(seaMineState.ReturnCF)
                 local afterHRP = getHRP()
-                seaMineState.GuardPrevPos = afterHRP and afterHRP.Position or seaMineState.ReturnCF.Position
+                seaMineState.GuardPrevPos = afterHRP and afterHRP.Position or retPos
                 return true
             end
 
@@ -12735,9 +13074,14 @@ if MainTab then
         local function exitCaveToOutside()
             local hrp = getHRP()
             if not hrp then return end
-            if (hrp.Position - DEPTHS_CENTER).Magnitude > 350 then return end
+            if (hrp.Position - DEPTHS_CENTER).Magnitude > 380 then return end
 
             updateSeaMineStatusUI("Exiting Cave...")
+            local rfLeave = GetServerRemote("RF/HighwindMinesLeaveDig") or (net and net:FindFirstChild("RF/HighwindMinesLeaveDig"))
+            if rfLeave then
+                pcall(function() rfLeave:InvokeServer() end)
+            end
+
             local ws = workspace:FindFirstChild("WorldSetup")
             local tpFolder = ws and ws:FindFirstChild("Teleporters")
             local vaultTP = tpFolder and tpFolder:FindFirstChild("ToCloudstoneVault")
@@ -12748,14 +13092,24 @@ if MainTab then
                 if prompt then
                     local vPos = vaultTP:IsA("PVInstance") and vaultTP:GetPivot().Position or (touchPart and touchPart.Position)
                     if vPos then
+                        pcall(function()
+                            if LocalPlayer and type(LocalPlayer.RequestStreamAroundAsync) == "function" then
+                                LocalPlayer:RequestStreamAroundAsync(vPos, 2)
+                            end
+                        end)
                         TeleportTo(CFrame.new(vPos + Vector3.new(0, 3, 0)))
-                        task.wait(0.2)
+                        task.wait(0.25)
                     end
+                    pcall(function()
+                        prompt.RequiresLineOfSight = false
+                        prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance or 10, 35)
+                    end)
                     if typeof(fireproximityprompt) == "function" then
                         pcall(function() fireproximityprompt(prompt) end)
                     else
+                        local hold = (prompt.HoldDuration and prompt.HoldDuration > 0) and prompt.HoldDuration or 0.1
                         pcall(function() prompt:InputHoldBegin() end)
-                        task.wait(0.08)
+                        task.wait(hold + 0.05)
                         pcall(function() prompt:InputHoldEnd() end)
                     end
                 elseif touchPart and typeof(firetouchinterest) == "function" then
@@ -12766,10 +13120,10 @@ if MainTab then
                     end)
                 end
 
-                local tWait = os.clock() + 1.5
+                local tWait = os.clock() + 2.2
                 while os.clock() < tWait do
                     local hCheck = getHRP()
-                    if hCheck and (hCheck.Position - DEPTHS_CENTER).Magnitude > 350 then
+                    if hCheck and (hCheck.Position - DEPTHS_CENTER).Magnitude > 380 then
                         break
                     end
                     task.wait(0.1)
@@ -12777,18 +13131,18 @@ if MainTab then
             end
 
             local hrpAfterVault = getHRP()
-            if hrpAfterVault and (hrpAfterVault.Position - DEPTHS_CENTER).Magnitude <= 350 then
+            if hrpAfterVault and (hrpAfterVault.Position - DEPTHS_CENTER).Magnitude <= 380 then
                 local outsidePos = getCaveEntrancePos() + Vector3.new(12, 4, 12)
                 pcall(function()
                     if LocalPlayer and type(LocalPlayer.RequestStreamAroundAsync) == "function" then
-                        LocalPlayer:RequestStreamAroundAsync(outsidePos, 25)
+                        LocalPlayer:RequestStreamAroundAsync(outsidePos, 3)
                     end
                 end)
                 TeleportTo(CFrame.new(outsidePos))
             end
 
             updateSeaMineStatusUI("Outside Cave, Returning...")
-            task.wait(1.0)
+            task.wait(0.85)
         end
 
         local function returnToFishingSpot(waitSec)
@@ -12799,17 +13153,14 @@ if MainTab then
             local hrpNow = getHRP()
             if not hrpNow then return end
             local retPos = seaMineState.ReturnCF.Position
-            local inDepthsNow = (hrpNow.Position - DEPTHS_CENTER).Magnitude <= 350
+            local inDepthsNow = (hrpNow.Position - DEPTHS_CENTER).Magnitude <= 380
             if (hrpNow.Position - retPos).Magnitude <= 20 then
                 seaMineState.PendingReturn = false
                 seaMineState.GuardPrevPos = hrpNow.Position
                 return
             end
-            local inDepthsOrCharger = inDepthsNow or (hrpNow.Position - RADAR_CHARGER_POS).Magnitude <= 100
+            local inDepthsOrCharger = inDepthsNow or (hrpNow.Position - RADAR_CHARGER_POS).Magnitude <= 140
             if not seaMineState.PendingReturn and not inDepthsOrCharger then
-                return
-            end
-            if not isNearMineOrCaveExit(hrpNow.Position) then
                 return
             end
             if inDepthsNow and waitSec and waitSec > 0 then
@@ -12828,24 +13179,31 @@ if MainTab then
             if not seaMineState.AutoMine then return end
 
             local hrpPreExit = getHRP()
-            if hrpPreExit and (hrpPreExit.Position - DEPTHS_CENTER).Magnitude <= 350 then
+            if hrpPreExit and (hrpPreExit.Position - DEPTHS_CENTER).Magnitude <= 380 then
                 exitCaveToOutside()
-                if not seaMineState.AutoMine then return end
-            elseif hrpPreExit and (hrpPreExit.Position - getCaveEntrancePos()).Magnitude <= 120 then
-                task.wait(0.6)
                 if not seaMineState.AutoMine then return end
             end
 
             local hrpAfter = getHRP()
-            if hrpAfter and (hrpAfter.Position - retPos).Magnitude > 20 and isNearMineOrCaveExit(hrpAfter.Position) then
+            if hrpAfter and (hrpAfter.Position - retPos).Magnitude > 20 then
                 teleportToSavedSpot(seaMineState.ReturnCF)
+                local verifyEnd = os.clock() + 1.8
+                while seaMineState.AutoMine and os.clock() < verifyEnd do
+                    task.wait(0.2)
+                    local hCheck = getHRP()
+                    if hCheck and (hCheck.Position - retPos).Magnitude > 35 and not isCharacterWalking() then
+                        TeleportTo(seaMineState.ReturnCF)
+                    end
+                end
                 seaMineState.PendingReturn = false
                 local afterHRP = getHRP()
                 seaMineState.GuardPrevPos = afterHRP and afterHRP.Position or retPos
-                seaMineState.PostReturnGuardUntil = os.clock() + 12
+                seaMineState.PostReturnGuardUntil = os.clock() + 10
                 if inDepthsNow then
                     NotifyInfo("Sea Mine", "Finished mining! Exited cave and returned to fishing spot.")
                 end
+            else
+                seaMineState.PendingReturn = false
             end
         end
 
@@ -13159,10 +13517,10 @@ if MainTab then
                         task.spawn(function()
                             local hrpNow = getHRP()
                             if not hrpNow then return end
-                            local inDepths = (hrpNow.Position - DEPTHS_CENTER).Magnitude <= 350
-                            local inCharger = (hrpNow.Position - RADAR_CHARGER_POS).Magnitude <= 100
+                            local inDepths = (hrpNow.Position - DEPTHS_CENTER).Magnitude <= 380
+                            local inCharger = (hrpNow.Position - RADAR_CHARGER_POS).Magnitude <= 140
                             if (hrpNow.Position - retCF.Position).Magnitude > 20
-                                and ((wasPending and isNearMineOrCaveExit(hrpNow.Position)) or inDepths or inCharger) then
+                                and (wasPending or inDepths or inCharger) then
                                 if inDepths then
                                     exitCaveToOutside()
                                 end
@@ -14393,15 +14751,23 @@ if MainTab then
 
         local AnomalyState = {
             Active = false,
+            AutoHop = false,
             SkipCutscene = false,
             ReturnToSpot = true,
             LastReward = "None",
             StatusText = "Idle",
             Thread = nil,
+            HopThread = nil,
+            HopCooldownUntil = 0,
             Busy = false,
+            Scanning = false,
+            LastScanTears = {},
+            LastScanAt = 0,
             OpenedConn = nil,
             AddedConn = nil,
             RemovedConn = nil,
+            FolderAddedConn = nil,
+            FolderRemovedConn = nil,
             OrigPlay = nil,
             HookedModule = nil,
         }
@@ -14425,20 +14791,208 @@ if MainTab then
 
         local function getActiveAnomalyTears()
             local tears = {}
+            local seen = {}
+            local openingsFolder = workspace:FindFirstChild("AnomalyTearOpenings")
+
+            local function tryAddTear(inst)
+                if not inst or seen[inst] or not inst.Parent then return end
+                if not inst:IsDescendantOf(workspace) then return end
+                if openingsFolder and inst:IsDescendantOf(openingsFolder) then return end
+                local part = getTearPrimaryPart(inst)
+                if part then
+                    seen[inst] = true
+                    table.insert(tears, {
+                        Model = inst,
+                        Part = part,
+                        Position = part.Position,
+                        Name = inst.Name,
+                    })
+                end
+            end
+
             local ok, tagged = pcall(function()
                 return CollectionService:GetTagged("AnomalyTear")
             end)
             if ok and type(tagged) == "table" then
                 for _, inst in ipairs(tagged) do
-                    if inst and inst:IsDescendantOf(workspace) then
-                        local part = getTearPrimaryPart(inst)
-                        if part then
-                            table.insert(tears, { Model = inst, Part = part })
-                        end
+                    tryAddTear(inst)
+                end
+            end
+
+            local tearsFolder = workspace:FindFirstChild("AnomalyTears")
+            if tearsFolder then
+                for _, inst in ipairs(tearsFolder:GetChildren()) do
+                    tryAddTear(inst)
+                end
+            end
+
+            return tears
+        end
+
+        local function collectIslandScanPoints()
+            local points = {}
+            local function addPoint(v)
+                local pos = nil
+                if typeof(v) == "Vector3" then
+                    pos = v
+                elseif typeof(v) == "CFrame" then
+                    pos = v.Position
+                elseif typeof(v) == "Instance" then
+                    if v:IsA("BasePart") then
+                        pos = v.Position
+                    elseif v:IsA("Attachment") then
+                        pos = v.WorldPosition
+                    elseif v:IsA("CFrameValue") then
+                        pos = v.Value.Position
+                    elseif v:IsA("Vector3Value") then
+                        pos = v.Value
+                    elseif v:IsA("Model") and v.PrimaryPart then
+                        pos = v.PrimaryPart.Position
+                    end
+                end
+                if not pos then return end
+                for _, existing in ipairs(points) do
+                    if (existing - pos).Magnitude < 700 then
+                        return
+                    end
+                end
+                table.insert(points, pos)
+            end
+
+            if type(LOCATIONS) == "table" then
+                for _, loc in pairs(LOCATIONS) do
+                    addPoint(loc)
+                end
+            end
+
+            local ws = workspace:FindFirstChild("WorldSetup")
+            local tearLocs = ws and ws:FindFirstChild("AnomalyTearLocations")
+            if tearLocs then
+                local children = tearLocs:GetChildren()
+                for idx = 1, math.min(#children, 30) do
+                    addPoint(children[idx])
+                end
+            end
+
+            return points
+        end
+
+        local function pickNearestFromList(list)
+            local hrp = getHRP()
+            local myPos = hrp and hrp.Position or nil
+            local nearest, minDist = nil, math.huge
+            for _, entry in ipairs(list) do
+                local pos = (entry.Part and entry.Part.Parent and entry.Part.Position) or entry.Position
+                if pos then
+                    local dist = myPos and (myPos - pos).Magnitude or 0
+                    if dist < minDist then
+                        minDist = dist
+                        nearest = entry
                     end
                 end
             end
-            return tears
+            return nearest, minDist, #list
+        end
+
+        local function getNearestTear(includeScanned)
+            local live = getActiveAnomalyTears()
+            if not includeScanned or #AnomalyState.LastScanTears == 0 or (os.clock() - AnomalyState.LastScanAt) > 20 then
+                return pickNearestFromList(live)
+            end
+            local merged = {}
+            local seenPos = {}
+            for _, entry in ipairs(live) do
+                table.insert(merged, entry)
+                if entry.Position then table.insert(seenPos, entry.Position) end
+            end
+            for _, entry in ipairs(AnomalyState.LastScanTears) do
+                local dup = false
+                if entry.Position then
+                    for _, p in ipairs(seenPos) do
+                        if (p - entry.Position).Magnitude < 12 then
+                            dup = true
+                            break
+                        end
+                    end
+                end
+                if not dup then
+                    table.insert(merged, entry)
+                end
+            end
+            return pickNearestFromList(merged)
+        end
+
+        local function updateAnomalyStatus(customState)
+            if customState then AnomalyState.StatusText = customState end
+            pcall(function()
+                local nearest, dist, count = getNearestTear(true)
+                local nearStr = "None"
+                if nearest then
+                    nearStr = string.format("%s - %.0f studs", tostring(nearest.Name or (nearest.Model and nearest.Model.Name) or "Tear"), dist)
+                end
+                SafeUpdateParagraph(AnomalyParagraph, string.format(
+                    "Active Tears: %d\nNearest: %s\nLast Reward: %s\nState: %s",
+                    count, nearStr, tostring(AnomalyState.LastReward), tostring(AnomalyState.StatusText)
+                ))
+            end)
+        end
+
+        local function scanAllIslandsForTears(showProgress, isAutoLoop)
+            if AnomalyState.Scanning then
+                local waitStop = os.clock() + 12
+                while AnomalyState.Scanning and os.clock() < waitStop do
+                    task.wait(0.15)
+                end
+                return AnomalyState.LastScanTears
+            end
+
+            AnomalyState.Scanning = true
+            local discoveredByKey = {}
+
+            local function recordTearList(list)
+                for _, entry in ipairs(list) do
+                    local p = entry.Position or (entry.Part and entry.Part.Position)
+                    local key = p and string.format("%d_%d_%d", math.floor(p.X / 8), math.floor(p.Y / 8), math.floor(p.Z / 8)) or tostring(entry.Model)
+                    discoveredByKey[key] = entry
+                end
+            end
+
+            local okScan = pcall(function()
+                recordTearList(getActiveAnomalyTears())
+
+                local canStream = LocalPlayer and typeof(LocalPlayer.RequestStreamAroundAsync) == "function"
+                if canStream then
+                    local points = collectIslandScanPoints()
+                    local total = #points
+                    for i, pt in ipairs(points) do
+                        if isAutoLoop and not AnomalyState.Active and not AnomalyState.AutoHop then
+                            break
+                        end
+                        if showProgress and (i == 1 or i % 3 == 0 or i == total) then
+                            updateAnomalyStatus(string.format("Scanning islands (%d/%d)", i, total))
+                        end
+                        pcall(function()
+                            LocalPlayer:RequestStreamAroundAsync(pt, 0.35)
+                        end)
+                        task.wait(0.18)
+                        recordTearList(getActiveAnomalyTears())
+                    end
+                end
+            end)
+
+            local results = {}
+            if okScan then
+                for _, entry in pairs(discoveredByKey) do
+                    table.insert(results, entry)
+                end
+            else
+                results = getActiveAnomalyTears()
+            end
+            AnomalyState.LastScanTears = results
+            AnomalyState.LastScanAt = os.clock()
+            AnomalyState.Scanning = false
+            updateAnomalyStatus()
+            return results
         end
 
         local function findTearPrompt(tear)
@@ -14449,36 +15003,6 @@ if MainTab then
                 if p then return p end
             end
             return tear:FindFirstChildWhichIsA("ProximityPrompt", true)
-        end
-
-        local function getNearestTear()
-            local tears = getActiveAnomalyTears()
-            local hrp = getHRP()
-            local myPos = hrp and hrp.Position or nil
-            local nearest, minDist = nil, math.huge
-            for _, entry in ipairs(tears) do
-                local dist = myPos and (myPos - entry.Part.Position).Magnitude or 0
-                if dist < minDist then
-                    minDist = dist
-                    nearest = entry
-                end
-            end
-            return nearest, minDist, #tears
-        end
-
-        local function updateAnomalyStatus(customState)
-            if customState then AnomalyState.StatusText = customState end
-            pcall(function()
-                local nearest, dist, count = getNearestTear()
-                local nearStr = "None"
-                if nearest then
-                    nearStr = string.format("%s - %.0f studs", nearest.Model.Name, dist)
-                end
-                SafeUpdateParagraph(AnomalyParagraph, string.format(
-                    "Active Tears: %d\nNearest: %s\nLast Reward: %s\nState: %s",
-                    count, nearStr, tostring(AnomalyState.LastReward), tostring(AnomalyState.StatusText)
-                ))
-            end)
         end
 
         local function setSkipTearCutscene(enabled)
@@ -14515,7 +15039,9 @@ if MainTab then
         end
 
         local function openAnomalyTear(entry)
-            if not entry or not entry.Model or not entry.Model.Parent then return false end
+            if not entry then return false end
+            local targetPos = (entry.Part and entry.Part.Parent and entry.Part.Position) or entry.Position
+            if not targetPos then return false end
             if AnomalyState.Busy then return false end
             AnomalyState.Busy = true
 
@@ -14524,17 +15050,40 @@ if MainTab then
             local opened = false
 
             local ok = pcall(function()
-                local part = getTearPrimaryPart(entry.Model)
-                if not part then return end
-
                 updateAnomalyStatus("Teleporting to Tear")
-                TeleportTo(CFrame.new(part.Position + Vector3.new(0, 3, 4), part.Position))
+                pcall(function()
+                    LocalPlayer:RequestStreamAroundAsync(targetPos, 3)
+                end)
+                TeleportTo(CFrame.new(targetPos + Vector3.new(0, 3, 4), targetPos))
                 task.wait(0.3)
 
-                local prompt = findTearPrompt(entry.Model)
+                local tearModel = (entry.Model and entry.Model.Parent) and entry.Model or nil
+                if not tearModel then
+                    for _ = 1, 8 do
+                        local bestDist = 45
+                        for _, live in ipairs(getActiveAnomalyTears()) do
+                            local lp = live.Part and live.Part.Position
+                            if lp then
+                                local d = (lp - targetPos).Magnitude
+                                if d < bestDist then
+                                    bestDist = d
+                                    tearModel = live.Model
+                                end
+                            end
+                        end
+                        if tearModel then break end
+                        task.wait(0.15)
+                    end
+                end
+                if not tearModel or not tearModel.Parent then return end
+
+                local prompt = findTearPrompt(tearModel)
                 if not prompt then
-                    task.wait(0.25)
-                    prompt = findTearPrompt(entry.Model)
+                    for _ = 1, 4 do
+                        task.wait(0.15)
+                        prompt = findTearPrompt(tearModel)
+                        if prompt then break end
+                    end
                 end
 
                 if prompt and prompt.Parent then
@@ -14552,14 +15101,14 @@ if MainTab then
                     pcall(function() prompt:InputHoldBegin() end)
                     local t0 = tick()
                     while tick() - t0 < (hold + 0.8) do
-                        if not entry.Model.Parent or not prompt.Parent or not prompt.Enabled then
+                        if not tearModel.Parent or not prompt.Parent or not prompt.Enabled then
                             opened = true
                             break
                         end
                         task.wait(0.1)
                     end
                     pcall(function() prompt:InputHoldEnd() end)
-                    if not entry.Model.Parent or not prompt.Parent or not prompt.Enabled then
+                    if not tearModel.Parent or not prompt.Parent or not prompt.Enabled then
                         opened = true
                     end
                     if not opened and typeof(fireproximityprompt) == "function" and prompt.Parent then
@@ -14574,8 +15123,18 @@ if MainTab then
                 TeleportTo(savedCF)
             end
 
+            if opened and #AnomalyState.LastScanTears > 0 then
+                local rem = {}
+                for _, item in ipairs(AnomalyState.LastScanTears) do
+                    if item ~= entry and (not item.Position or (item.Position - targetPos).Magnitude >= 12) then
+                        table.insert(rem, item)
+                    end
+                end
+                AnomalyState.LastScanTears = rem
+            end
+
             AnomalyState.Busy = false
-            updateAnomalyStatus(AnomalyState.Active and "Scanning workspace" or "Idle")
+            updateAnomalyStatus(AnomalyState.Active and "Scanning all islands" or "Idle")
             return ok and opened
         end
 
@@ -14597,9 +15156,26 @@ if MainTab then
 
         ensureOpenedListener()
 
+        local function tryHopForAnomalyTear()
+            if AnomalyState.Busy or AnomalyState.Scanning then return false end
+            if tick() < (AnomalyState.HopCooldownUntil or 0) then return false end
+            local _, _, count = getNearestTear(true)
+            if count == 0 and (os.clock() - (AnomalyState.LastScanAt or 0)) >= 15 then
+                scanAllIslandsForTears(true, true)
+                _, _, count = getNearestTear(true)
+            end
+            if count > 0 then return false end
+            AnomalyState.HopCooldownUntil = tick() + 12
+            updateAnomalyStatus("No tear on map - Hopping server")
+            task.spawn(function()
+                ServerHop("Searching server with Anomaly Tear...", true)
+            end)
+            return true
+        end
+
         Section_MainTab_AnomalyTear:AddToggle("Toggle_AutoAnomalyTear", {
             Title = "Auto Anomaly Tear",
-            Description = "Automatically detects spawned Anomaly Tears, teleports, opens, and returns",
+            Description = "Automatically detects spawned Anomaly Tears across all islands, opens, and returns",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -14608,30 +15184,60 @@ if MainTab then
                     ensureOpenedListener()
                     if not AnomalyState.AddedConn then
                         AnomalyState.AddedConn = CollectionService:GetInstanceAddedSignal("AnomalyTear"):Connect(function()
-                            updateAnomalyStatus("Tear detected")
+                            if not AnomalyState.Scanning then updateAnomalyStatus("Tear detected") end
                         end)
                     end
                     if not AnomalyState.RemovedConn then
                         AnomalyState.RemovedConn = CollectionService:GetInstanceRemovedSignal("AnomalyTear"):Connect(function()
-                            updateAnomalyStatus()
+                            if not AnomalyState.Scanning then updateAnomalyStatus() end
                         end)
+                    end
+                    local tearsFolder = workspace:FindFirstChild("AnomalyTears")
+                    if tearsFolder then
+                        if not AnomalyState.FolderAddedConn then
+                            AnomalyState.FolderAddedConn = tearsFolder.ChildAdded:Connect(function()
+                                if not AnomalyState.Scanning then updateAnomalyStatus("Tear detected") end
+                            end)
+                        end
+                        if not AnomalyState.FolderRemovedConn then
+                            AnomalyState.FolderRemovedConn = tearsFolder.ChildRemoved:Connect(function()
+                                if not AnomalyState.Scanning then updateAnomalyStatus() end
+                            end)
+                        end
                     end
                     if AnomalyState.Thread then
                         pcall(task.cancel, AnomalyState.Thread)
                     end
                     AnomalyState.Thread = task.spawn(function()
-                        updateAnomalyStatus("Scanning workspace")
+                        updateAnomalyStatus("Scanning all islands")
+                        local emptySince = nil
+                        local lastFullScan = 0
                         while AnomalyState.Active do
-                            local nearest = getNearestTear()
+                            local nearest = getNearestTear(true)
+                            if not nearest and (os.clock() - lastFullScan) >= 25 then
+                                lastFullScan = os.clock()
+                                scanAllIslandsForTears(true, true)
+                                nearest = getNearestTear(true)
+                            end
                             if nearest then
+                                emptySince = nil
                                 openAnomalyTear(nearest)
                             else
-                                updateAnomalyStatus("Waiting for spawn")
+                                if AnomalyState.AutoHop then
+                                    emptySince = emptySince or tick()
+                                    updateAnomalyStatus("No tear found / Auto Hop")
+                                    if tick() - emptySince >= 2 then
+                                        tryHopForAnomalyTear()
+                                    end
+                                else
+                                    emptySince = nil
+                                    updateAnomalyStatus("Waiting for spawn")
+                                end
                             end
-                            task.wait(1.2)
+                            task.wait(1.5)
                         end
                     end)
-                    NotifySuccess("Anomaly Tear", "Auto Anomaly Tear aktif!")
+                    NotifySuccess("Anomaly Tear", "Auto Anomaly Tear aktif (All Islands)!")
                 else
                     if AnomalyState.Thread then
                         pcall(task.cancel, AnomalyState.Thread)
@@ -14645,8 +15251,56 @@ if MainTab then
                         pcall(function() AnomalyState.RemovedConn:Disconnect() end)
                         AnomalyState.RemovedConn = nil
                     end
+                    if AnomalyState.FolderAddedConn then
+                        pcall(function() AnomalyState.FolderAddedConn:Disconnect() end)
+                        AnomalyState.FolderAddedConn = nil
+                    end
+                    if AnomalyState.FolderRemovedConn then
+                        pcall(function() AnomalyState.FolderRemovedConn:Disconnect() end)
+                        AnomalyState.FolderRemovedConn = nil
+                    end
                     updateAnomalyStatus("Idle")
                     NotifyInfo("Anomaly Tear", "Auto Anomaly Tear dimatikan.")
+                end
+            end
+        })
+
+        Section_MainTab_AnomalyTear:AddToggle("Toggle_AutoHopAnomalyTear", {
+            Title = "Auto Hop If No Tear",
+            Description = "Hops to another public server whenever no Anomaly Tear is active across all islands",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                AnomalyState.AutoHop = val
+                if val then
+                    if AnomalyState.HopThread then
+                        pcall(task.cancel, AnomalyState.HopThread)
+                    end
+                    AnomalyState.HopThread = task.spawn(function()
+                        task.wait(2)
+                        while AnomalyState.AutoHop do
+                            if not AnomalyState.Active and not AnomalyState.Busy and not AnomalyState.Scanning then
+                                local nearest = getNearestTear(true)
+                                if not nearest and (os.clock() - (AnomalyState.LastScanAt or 0)) >= 20 then
+                                    scanAllIslandsForTears(true, true)
+                                    nearest = getNearestTear(true)
+                                end
+                                if not nearest then
+                                    tryHopForAnomalyTear()
+                                else
+                                    updateAnomalyStatus("Tear found in server")
+                                end
+                            end
+                            task.wait(4)
+                        end
+                    end)
+                    NotifyInfo("Anomaly Tear", "Auto Hop If No Tear aktif!")
+                else
+                    if AnomalyState.HopThread then
+                        pcall(task.cancel, AnomalyState.HopThread)
+                        AnomalyState.HopThread = nil
+                    end
+                    NotifyInfo("Anomaly Tear", "Auto Hop If No Tear dimatikan.")
                 end
             end
         })
@@ -14671,14 +15325,36 @@ if MainTab then
         })
 
         Section_MainTab_AnomalyTear:AddButton({
-            Title = "Open Nearest Tear",
-            Description = "Scans and opens the closest active Anomaly Tear immediately",
+            Title = "Scan Active Tears",
+            Description = "Sweeps all islands and refreshes Anomaly Tear count and distance without hopping",
             Callback = function()
                 task.spawn(function()
-                    local nearest, _, count = getNearestTear()
+                    scanAllIslandsForTears(true)
+                    local nearest, dist, count = getNearestTear(true)
+                    if count > 0 and nearest then
+                        updateAnomalyStatus("Tear found in server")
+                        NotifySuccess("Anomaly Tear", string.format("Ditemukan %d Anomaly Tear di map (%.0f studs)!", count, dist or 0))
+                    else
+                        updateAnomalyStatus("No tear on map")
+                        NotifyInfo("Anomaly Tear", "Active tears (All Islands): 0")
+                    end
+                end)
+            end
+        })
+
+        Section_MainTab_AnomalyTear:AddButton({
+            Title = "Open Nearest Tear",
+            Description = "Scans all islands and opens the closest active Anomaly Tear immediately",
+            Callback = function()
+                task.spawn(function()
+                    local nearest, _, count = getNearestTear(true)
+                    if not nearest or count == 0 then
+                        scanAllIslandsForTears(true)
+                        nearest, _, count = getNearestTear(true)
+                    end
                     if not nearest or count == 0 then
                         updateAnomalyStatus("No active tear")
-                        NotifyWarning("Anomaly Tear", "Belum ada Anomaly Tear yang spawn di map.")
+                        NotifyWarning("Anomaly Tear", "Belum ada Anomaly Tear yang spawn di semua pulau.")
                         return
                     end
                     openAnomalyTear(nearest)
@@ -14687,12 +15363,13 @@ if MainTab then
         })
 
         Section_MainTab_AnomalyTear:AddButton({
-            Title = "Scan Active Tears",
-            Description = "Refreshes Anomaly Tear count and distance in status panel",
+            Title = "Hop Server",
+            Description = "Manually hops to another public server",
             Callback = function()
-                updateAnomalyStatus()
-                local _, _, count = getNearestTear()
-                NotifyInfo("Anomaly Tear", "Active tears: " .. tostring(count))
+                task.spawn(function()
+                    updateAnomalyStatus("Hopping server...")
+                    ServerHop("Hopping to another public server...", true)
+                end)
             end
         })
 
@@ -14707,6 +15384,8 @@ if MainTab then
         local CraftAutoState = {
             Withering = false,
             Voidspire = false,
+            WitherBusy = false,
+            VoidBusy = false,
             LastResult = "None",
             Status = "Idle",
             WitherOrigPlay = nil,
@@ -14738,10 +15417,57 @@ if MainTab then
             pcall(function()
                 pingMs = Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
             end)
-            return math.clamp((tonumber(pingMs) or 60) / 2000, 0.01, 0.22)
+            return math.clamp((tonumber(pingMs) or 60) / 2000, 0.008, 0.25)
         end
 
-        local function computePerfectBarSendTime(startedAt, bar, minSendTime, oneWay)
+        local function restoreCraftUIAndHUD()
+            pcall(function()
+                local CoreGui = game:GetService("StarterGui")
+                pcall(function() CoreGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true) end)
+                pcall(function() CoreGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true) end)
+                pcall(function() CoreGui:SetCore("TopbarEnabled", true) end)
+            end)
+            pcall(function()
+                local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                local blackout = pgui and pgui:FindFirstChild("Blackout")
+                if blackout and blackout:IsA("ScreenGui") then
+                    blackout.Enabled = false
+                    local inner = blackout:FindFirstChild("Blackout")
+                    if inner then inner.BackgroundTransparency = 0 end
+                end
+                local rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
+                if rcg and rcg:IsA("ScreenGui") then
+                    rcg.Enabled = false
+                end
+            end)
+            pcall(function()
+                local ps = LocalPlayer and LocalPlayer:FindFirstChild("PlayerScripts")
+                local pm = ps and ps:FindFirstChild("PlayerModule")
+                if pm and pm:IsA("ModuleScript") then
+                    local ok, mod = pcall(require, pm)
+                    if ok and mod and mod.GetControls then
+                        local ctrl = mod:GetControls()
+                        if ctrl and ctrl.Enable then ctrl:Enable() end
+                    end
+                end
+            end)
+            pcall(function()
+                local pps = game:GetService("ProximityPromptService")
+                pps.Enabled = true
+            end)
+            pcall(function()
+                local gcMod = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("GuiControl")
+                if gcMod and gcMod:IsA("ModuleScript") then
+                    local ok, gc = pcall(require, gcMod)
+                    if ok and type(gc) == "table" then
+                        if gc.Unlock then pcall(function() gc:Unlock() end) end
+                        if gc.SetHUDVisibility then pcall(function() gc:SetHUDVisibility(true) end) end
+                    end
+                end
+            end)
+        end
+
+        local function computePerfectBarSendTime(startedAt, bar, minSendTime, oneWay, deadline)
             local speed = tonumber(bar and bar.Speed) or 1
             if speed <= 0.01 then speed = 0.5 end
             local phase = tonumber(bar and bar.Phase) or 0
@@ -14749,17 +15475,28 @@ if MainTab then
             local uMin = (minArrive - startedAt) / speed + phase
             local pm = uMin % 2
             local arriveTime
-            if pm >= 0.88 and pm <= 1.12 then
+            if pm >= 0.96 and pm <= 1.04 then
                 arriveTime = minArrive
             else
                 local deltaU = (pm < 1.0) and (1.0 - pm) or (3.0 - pm)
                 arriveTime = minArrive + deltaU * speed
             end
-            return arriveTime - oneWay
+            local sendAt = arriveTime - oneWay
+            if deadline and sendAt > (deadline - 0.35) then
+                if pm >= 0.86 and pm <= 1.14 and (minSendTime <= deadline - 0.15) then
+                    sendAt = minSendTime
+                else
+                    sendAt = math.max(minSendTime, deadline - 0.3)
+                end
+            end
+            return sendAt
         end
 
         local function runAutoPerfectWithering(p17)
             if type(p17) ~= "table" then
+                return { Passed = false, Score = 0 }
+            end
+            if CraftAutoState.WitherBusy then
                 return { Passed = false, Score = 0 }
             end
             local rfClick = GetServerRemote("RF/RodCraftingMinigameClick") or (net and net:FindFirstChild("RF/RodCraftingMinigameClick"))
@@ -14767,75 +15504,112 @@ if MainTab then
                 return { Passed = false, Score = 0 }
             end
 
+            CraftAutoState.WitherBusy = true
             local barCount = tonumber(p17.BarCount) or (type(p17.Bars) == "table" and #p17.Bars) or 4
             local startedAt = tonumber(p17.StartedAt) or workspace:GetServerTimeNow()
             local duration = tonumber(p17.DurationSeconds) or 25
             local deadline = workspace:GetServerTimeNow() + duration
             local barIdx = 1
             local lastClick = 0
+            local estOneWay = getOneWayLatency()
             local scoreSum = 0
             local passed = false
+            local rejectCount = 0
 
             updateCraftStatusUI("Perfecting Withering Rod...")
 
-            while CraftAutoState.Withering and workspace:GetServerTimeNow() < (deadline - 0.15) do
-                local bar = type(p17.Bars) == "table" and p17.Bars[barIdx] or nil
-                if type(bar) == "table" and bar.Speed then
-                    local oneWay = getOneWayLatency()
-                    local minSend = math.max(workspace:GetServerTimeNow(), lastClick + 0.105)
-                    local sendAt = computePerfectBarSendTime(startedAt, bar, minSend, oneWay)
-                    if sendAt > deadline - 0.1 then
-                        sendAt = minSend
-                    end
-                    while CraftAutoState.Withering and workspace:GetServerTimeNow() < sendAt do
-                        local rem = sendAt - workspace:GetServerTimeNow()
-                        if rem > 0.04 then
-                            task.wait(rem - 0.025)
-                        else
-                            RunService.Heartbeat:Wait()
+            local okLoop, loopResult = pcall(function()
+                while CraftAutoState.Withering and workspace:GetServerTimeNow() < (deadline - 0.15) and barIdx <= (barCount + 2) do
+                    local now = workspace:GetServerTimeNow()
+                    local minSend = math.max(now, lastClick + 0.12)
+                    local bar = type(p17.Bars) == "table" and p17.Bars[barIdx] or nil
+                    if type(bar) == "table" and bar.Speed then
+                        local sendAt = computePerfectBarSendTime(startedAt, bar, minSend, estOneWay, deadline)
+                        while CraftAutoState.Withering and workspace:GetServerTimeNow() < sendAt do
+                            local rem = sendAt - workspace:GetServerTimeNow()
+                            if rem > 0.035 then
+                                task.wait(math.min(rem - 0.02, 0.2))
+                            else
+                                RunService.Heartbeat:Wait()
+                            end
                         end
-                    end
-                else
-                    local gap = os.clock() - lastClick
-                    if gap < 0.105 then task.wait(0.105 - gap) end
-                end
-
-                if not CraftAutoState.Withering then break end
-
-                lastClick = workspace:GetServerTimeNow()
-                local okC, res = pcall(function()
-                    return rfClick:InvokeServer(barIdx)
-                end)
-
-                if okC and type(res) == "table" then
-                    if res.Accepted then
-                        scoreSum = scoreSum + (tonumber(res.ClickScore) or 1)
-                        if res.Complete then
-                            passed = res.Passed == true
-                            local finalPct = math.round(math.clamp(res.Score or (scoreSum / math.max(barCount, 1)), 0, 1) * 100)
-                            CraftAutoState.LastResult = string.format("Withering %d%%", finalPct)
-                            updateCraftStatusUI("Completed")
-                            return {
-                                Passed = passed,
-                                Score = math.clamp(res.Score or 1, 0, 1)
-                            }
-                        end
-                        barIdx = res.NextBarIndex or (barIdx + 1)
-                        startedAt = res.NextStartedAt or workspace:GetServerTimeNow()
                     else
-                        if res.Complete then
-                            CraftAutoState.LastResult = string.format("Withering %d%%", math.round((res.Score or 0) * 100))
-                            updateCraftStatusUI("Completed")
-                            return { Passed = res.Passed == true, Score = res.Score or 0 }
+                        local waitGap = minSend - workspace:GetServerTimeNow()
+                        if waitGap > 0 then
+                            task.wait(math.min(waitGap, 0.5))
                         end
-                        task.wait(0.12)
                     end
-                else
-                    task.wait(0.12)
+
+                    if not CraftAutoState.Withering then break end
+
+                    lastClick = workspace:GetServerTimeNow()
+                    local tReq0 = lastClick
+                    local okC, res = pcall(function()
+                        return rfClick:InvokeServer(barIdx)
+                    end)
+                    local rtt = workspace:GetServerTimeNow() - tReq0
+                    if okC and rtt > 0.002 and rtt < 1.0 then
+                        local meas = math.clamp(rtt * 0.5, 0.005, 0.25)
+                        estOneWay = estOneWay * 0.4 + meas * 0.6
+                    end
+
+                    if okC and type(res) == "table" then
+                        if res.Accepted then
+                            rejectCount = 0
+                            scoreSum = scoreSum + (tonumber(res.ClickScore) or 1)
+                            updateCraftStatusUI(string.format("Withering %d/%d (%.2f)", barIdx, barCount, tonumber(res.ClickScore) or 1))
+                            if res.Complete then
+                                passed = res.Passed == true
+                                local finalPct = math.round(math.clamp(res.Score or (scoreSum / math.max(barCount, 1)), 0, 1) * 100)
+                                CraftAutoState.LastResult = string.format("Withering %d%%", finalPct)
+                                updateCraftStatusUI("Completed")
+                                return {
+                                    Passed = passed,
+                                    Score = math.clamp(res.Score or 1, 0, 1)
+                                }
+                            end
+                            barIdx = res.NextBarIndex or (barIdx + 1)
+                            startedAt = res.NextStartedAt or workspace:GetServerTimeNow()
+                        else
+                            if res.Complete then
+                                CraftAutoState.LastResult = string.format("Withering %d%%", math.round((res.Score or 0) * 100))
+                                updateCraftStatusUI("Completed")
+                                return { Passed = res.Passed == true, Score = res.Score or 0 }
+                            end
+                            rejectCount = rejectCount + 1
+                            if res.NextBarIndex then
+                                barIdx = res.NextBarIndex
+                                if res.NextStartedAt then startedAt = res.NextStartedAt end
+                            elseif rejectCount >= 3 then
+                                barIdx = barIdx + 1
+                                rejectCount = 0
+                            end
+                            if rejectCount >= 8 then
+                                break
+                            end
+                            task.wait(0.14)
+                        end
+                    else
+                        rejectCount = rejectCount + 1
+                        if rejectCount >= 6 then break end
+                        task.wait(0.14)
+                    end
                 end
+                return nil
+            end)
+
+            CraftAutoState.WitherBusy = false
+            task.delay(0.8, function()
+                if LocalPlayer and LocalPlayer:GetAttribute("InCutscene") ~= true then
+                    restoreCraftUIAndHUD()
+                end
+            end)
+
+            if okLoop and type(loopResult) == "table" then
+                return loopResult
             end
 
-            updateCraftStatusUI("Idle")
+            updateCraftStatusUI(CraftAutoState.Withering and "Armed" or "Idle")
             return { Passed = passed, Score = math.clamp(scoreSum / math.max(barCount, 1), 0, 1) }
         end
 
@@ -14849,6 +15623,7 @@ if MainTab then
                 if not ok or type(ctrl) ~= "table" then return end
 
                 if enabled then
+                    pcall(function() if ctrl.Cancel then ctrl:Cancel() end end)
                     if not CraftAutoState.WitherOrigPlay and type(ctrl.Play) == "function" then
                         CraftAutoState.WitherOrigPlay = ctrl.Play
                         CraftAutoState.WitherCtrl = ctrl
@@ -14867,6 +15642,42 @@ if MainTab then
             updateCraftStatusUI(enabled and "Armed" or "Idle")
         end
 
+        local function buildVoidspireNoteEvents(notes)
+            local perLane = {}
+            for _, note in ipairs(notes) do
+                if type(note) == "table" and note.Lane and type(note.Time) == "number" then
+                    perLane[note.Lane] = perLane[note.Lane] or {}
+                    table.insert(perLane[note.Lane], note)
+                end
+            end
+            local events = {}
+            for lane, list in pairs(perLane) do
+                table.sort(list, function(a, b) return a.Time < b.Time end)
+                for i, note in ipairs(list) do
+                    table.insert(events, { Time = note.Time, Lane = lane, Down = true })
+                    local nextNote = list[i + 1]
+                    local nextTime = nextNote and nextNote.Time or nil
+                    local relT
+                    if type(note.Length) == "number" and note.Length > 0 then
+                        relT = note.Time + note.Length + 0.006
+                        if nextTime and relT > nextTime - 0.015 then
+                            relT = math.max(note.Time + 0.015, nextTime - 0.015)
+                        end
+                    else
+                        local maxRel = nextTime and (nextTime - 0.015) or (note.Time + 0.035)
+                        relT = math.max(note.Time + 0.012, math.min(note.Time + 0.035, maxRel))
+                    end
+                    table.insert(events, { Time = relT, Lane = lane, Down = false })
+                end
+            end
+            table.sort(events, function(a, b)
+                if math.abs(a.Time - b.Time) > 1e-6 then return a.Time < b.Time end
+                if a.Down ~= b.Down then return not a.Down end
+                return a.Lane < b.Lane
+            end)
+            return events
+        end
+
         local function runAutoPerfectVoidspire(payload)
             if type(payload) ~= "table" or type(payload.SessionId) ~= "string" or type(payload.Notes) ~= "table" then
                 return
@@ -14876,7 +15687,16 @@ if MainTab then
             local reInput = GetServerRemote("RE/RhythmMinigameInput") or (net and net:FindFirstChild("RE/RhythmMinigameInput"))
             local rfCancel = GetServerRemote("RF/RhythmMinigameCancel") or (net and net:FindFirstChild("RF/RhythmMinigameCancel"))
             local reEnded = GetServerRemote("RE/RhythmMinigameEnded") or (net and net:FindFirstChild("RE/RhythmMinigameEnded"))
-            if not rfReady or not reInput then return end
+            if not rfReady or not reInput then
+                restoreCraftUIAndHUD()
+                return
+            end
+
+            if CraftAutoState.VoidBusy then
+                if rfCancel then pcall(function() rfCancel:InvokeServer(payload.SessionId) end) end
+                return
+            end
+            CraftAutoState.VoidBusy = true
 
             local sid = payload.SessionId
             local ended = false
@@ -14891,69 +15711,116 @@ if MainTab then
                 end)
             end
 
-            local cutsceneWait = os.clock() + 5
-            while LocalPlayer and LocalPlayer:GetAttribute("InCutscene") == true and os.clock() < cutsceneWait and not ended do
+            local cutsceneWait = os.clock() + 8
+            while LocalPlayer and LocalPlayer:GetAttribute("InCutscene") == true and os.clock() < cutsceneWait and not ended and CraftAutoState.Voidspire do
                 task.wait(0.1)
             end
 
-            local okR, startAt = pcall(function()
-                return rfReady:InvokeServer(sid)
-            end)
-            if not okR or type(startAt) ~= "number" or ended then
+            if ended or not CraftAutoState.Voidspire then
                 if endConn then pcall(function() endConn:Disconnect() end) end
                 if not ended and rfCancel then pcall(function() rfCancel:InvokeServer(sid) end) end
-                updateCraftStatusUI("Idle")
+                CraftAutoState.VoidBusy = false
+                restoreCraftUIAndHUD()
+                updateCraftStatusUI(CraftAutoState.Voidspire and "Armed" or "Idle")
                 return
             end
 
-            local events = {}
-            for _, note in ipairs(payload.Notes) do
-                if type(note) == "table" and note.Lane and type(note.Time) == "number" then
-                    table.insert(events, { Time = note.Time, Lane = note.Lane, Down = true })
-                    if type(note.Length) == "number" and note.Length > 0 then
-                        table.insert(events, { Time = note.Time + note.Length + 0.02, Lane = note.Lane, Down = false })
-                    end
-                end
+            local tReady0 = os.clock()
+            local okR, startAt = pcall(function()
+                return rfReady:InvokeServer(sid)
+            end)
+            local rttReady = os.clock() - tReady0
+            local oneWay = math.clamp(rttReady * 0.5, 0.005, 0.085)
+
+            if not okR or type(startAt) ~= "number" or ended then
+                if endConn then pcall(function() endConn:Disconnect() end) end
+                if not ended and rfCancel then pcall(function() rfCancel:InvokeServer(sid) end) end
+                CraftAutoState.VoidBusy = false
+                restoreCraftUIAndHUD()
+                updateCraftStatusUI(CraftAutoState.Voidspire and "Armed" or "Idle")
+                return
             end
-            table.sort(events, function(a, b)
-                if math.abs(a.Time - b.Time) > 1e-6 then return a.Time < b.Time end
-                if a.Down ~= b.Down then return not a.Down end
-                return a.Lane < b.Lane
+
+            pcall(function()
+                local ryMod = ReplicatedStorage:FindFirstChild("Controllers")
+                    and ReplicatedStorage.Controllers:FindFirstChild("RhythmMinigameController")
+                local fadeMod = ryMod and ryMod:FindFirstChild("Fade")
+                if fadeMod and fadeMod:IsA("ModuleScript") then
+                    local okF, f = pcall(require, fadeMod)
+                    if okF and type(f) == "table" and f.Reset then f.Reset() end
+                end
+                local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                local bo = pgui and pgui:FindFirstChild("Blackout")
+                if bo and bo:IsA("ScreenGui") then bo.Enabled = false end
             end)
 
-            updateCraftStatusUI("Perfecting Voidspire (" .. tostring(#payload.Notes) .. " notes)...")
-
+            local events = buildVoidspireNoteEvents(payload.Notes)
             local idx = 1
             local totalEv = #events
+            local totalNotes = #payload.Notes
+            local heldLanes = {}
             local deadline = startAt + (tonumber(payload.Duration) or 60) + 12
+            local lastStatusAt = 0
+
+            local leadWait = math.max(0, startAt - workspace:GetServerTimeNow())
+            NotifyInfo("Voidspire", string.format("Auto Perfect aktif (%d notes, mulai dalam %.0fs)", totalNotes, leadWait))
+            updateCraftStatusUI(string.format("Voidspire waiting %.0fs (%d notes)", leadWait, totalNotes))
 
             while not ended and CraftAutoState.Voidspire and idx <= totalEv and workspace:GetServerTimeNow() < deadline do
                 local ev = events[idx]
-                local targetAbs = startAt + ev.Time
+                local sendAt = startAt + ev.Time - oneWay
                 local now = workspace:GetServerTimeNow()
-                if now < targetAbs then
-                    local diff = targetAbs - now
-                    if diff > 0.06 then
-                        task.wait(math.min(diff - 0.03, 0.25))
+                if now < (sendAt - 0.002) then
+                    local diff = sendAt - now
+                    if diff > 0.03 then
+                        if os.clock() - lastStatusAt >= 1 then
+                            lastStatusAt = os.clock()
+                            local remStart = startAt - now
+                            if remStart > 0.5 then
+                                updateCraftStatusUI(string.format("Voidspire starts in %.0fs", remStart))
+                            else
+                                updateCraftStatusUI(string.format("Perfecting Voidspire %d/%d", idx, totalEv))
+                            end
+                        end
+                        task.wait(math.min(diff - 0.02, 0.2))
                     else
-                        RunService.Heartbeat:Wait()
+                        RunService.RenderStepped:Wait()
                     end
                 else
-                    while idx <= totalEv and (workspace:GetServerTimeNow() - startAt) >= events[idx].Time do
+                    while idx <= totalEv and (workspace:GetServerTimeNow() + oneWay - startAt + 0.002) >= events[idx].Time do
                         local cur = events[idx]
+                        heldLanes[cur.Lane] = cur.Down and true or nil
                         pcall(function()
                             reInput:FireServer(sid, cur.Lane, cur.Down, cur.Time)
                         end)
                         idx = idx + 1
                     end
+                    if os.clock() - lastStatusAt >= 0.8 then
+                        lastStatusAt = os.clock()
+                        updateCraftStatusUI(string.format("Perfecting Voidspire %d/%d", idx - 1, totalEv))
+                    end
                 end
             end
 
-            local waitEnd = os.clock() + 6
-            while not ended and os.clock() < waitEnd do
-                task.wait(0.1)
+            for lane in pairs(heldLanes) do
+                pcall(function()
+                    reInput:FireServer(sid, lane, false, workspace:GetServerTimeNow() - startAt)
+                end)
             end
+
+            if not CraftAutoState.Voidspire and not ended and rfCancel then
+                pcall(function() rfCancel:InvokeServer(sid) end)
+            else
+                local waitEnd = os.clock() + 8
+                while not ended and os.clock() < waitEnd do
+                    task.wait(0.1)
+                end
+            end
+
             if endConn then pcall(function() endConn:Disconnect() end) end
+            CraftAutoState.VoidBusy = false
+            restoreCraftUIAndHUD()
+            task.delay(0.8, restoreCraftUIAndHUD)
 
             if finalResult and type(finalResult.Accuracy) == "number" then
                 CraftAutoState.LastResult = string.format("Voidspire %.0f%%", finalResult.Accuracy * 100)
@@ -14979,8 +15846,12 @@ if MainTab then
                     ctrl.Play = function(self, payload)
                         _G._QH_LastRhythmPayload = payload
                         local handlers = _G._QH_RhythmHandlers
-                        if type(handlers) == "table" and type(handlers.Voidspire) == "function" then
-                            task.spawn(handlers.Voidspire, payload)
+                        local loc = LocalPlayer and LocalPlayer:GetAttribute("LocationName")
+                        local isHolidayPayload = type(payload) == "table" and (payload.Theme == "Holiday" or payload.Theme == "Christmas")
+                        local shouldUseVoidAuto = type(handlers) == "table" and type(handlers.Voidspire) == "function"
+                            and (loc == "The Singularity" or (not _G._QH_AutoKnockRhythm and not isHolidayPayload))
+                        if shouldUseVoidAuto then
+                            handlers.Voidspire(payload)
                             return
                         end
                         if ctrl._qhOrigPlay then
@@ -15097,14 +15968,17 @@ if ExclusiveTab then
 
         local Section_ExclusiveTab_3 = ExclusiveTab:AddSection("Legit Fishing", "rbxassetid://10747376931")
         Section_ExclusiveTab_3:AddInput("Input_CatchDelaydetik", {
-            Title = "Pull Delay",
-            Description = "Seberapa cepat narik ikan setelah minigame hook, misal 0.2s - 1.5s",
-            Placeholder = "0.7",
-            Default = tostring(Config.CatchDelay or 0.7),
+            Title = "Clicker Delay",
+            Description = "Delay antar klik saat minigame hook (detik), makin kecil makin cepat (misal 0.001 - 0.1)",
+            Placeholder = "0.01",
+            Default = tostring(Config.CatchDelay or 0.01),
             Callback = function(text)
                 local num = tonumber(text); if not num then return end
-                Config.CatchDelay = math.clamp(num, 0.01, 10)
-                NotifyInfo("Legit Fishing", "Kecepatan Tarik diatur ke: " .. tostring(Config.CatchDelay) .. "s")
+                Config.CatchDelay = math.clamp(num, 0.001, 2)
+                if Config.AutoCatch then
+                    applyLegitClickDelay(Config.CatchDelay)
+                end
+                NotifyInfo("Legit Fishing", string.format("Clicker Delay: %.3fs (~%d CPS)", Config.CatchDelay, math.floor(1 / Config.CatchDelay)))
             end, Finished = true
         })
         Section_ExclusiveTab_3:AddToggle("Toggle_LegitFishingAutoCatch", {
@@ -15268,9 +16142,8 @@ function startInstantV2()
     if Config.AutoCatch then onToggleLegitFishing(false) end
     if Config.UB.Active then onToggleUB(false) end
     if Config.amblatant then onToggleYTTA(false) end
-    _currentNotifDelayDuration = NOTIF_DELAY_DURATION_INSTV2
+    _currentNotifDelayDuration = 8
     enableNotifDelay()
-    enableBlockNotif()
     EnsureAnimSpeedHook()
     EnsureCatchTrackingHooks()
     EnsureFishingCharHook()
@@ -15291,7 +16164,6 @@ function stopInstantV2()
         Tasks.instantV2Task = nil
     end
     disableNotifDelay()
-    disableBlockNotif()
     safeFire(function()
         if Config.UB.Remotes.CancelFishingInputs then
             CallRemote(Config.UB.Remotes.CancelFishingInputs)
@@ -23393,6 +24265,14 @@ if EventTab then
 end
 
 _uiReady = true
+
+task.defer(function()
+    pcall(function()
+        if Fluent and Fluent.SaveManager and Fluent.SaveManager.LoadAutoloadConfig then
+            Fluent.SaveManager:LoadAutoloadConfig()
+        end
+    end)
+end)
 
 pcall(function()
     Fluent:Notify({
