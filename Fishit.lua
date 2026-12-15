@@ -21106,11 +21106,22 @@ if MiscTab then
             if name:find("windui") then return true end
             if name:find("quantum") then return true end
             if name:find("qh") then return true end
+            if name:find("fluent") then return true end
             if name:find("assets_hub") then return true end
             if name:find("buttonrezise") then return true end
             if name:find("stree") then return true end
             if name:find("screengui_1") then return true end
             if gui:FindFirstChild("ButtonRezise_2") then return true end
+            return false
+        end
+
+        local function ShouldKeepCleanScreenGui(gui)
+            if IsScriptGui(gui) then return true end
+            local name = (gui and gui.Name) and gui.Name:lower() or ""
+            if name == "touchgui" then return true end
+            if name == "small notification" or name:find("small notif") then return true end
+            if name == "text notifications" or name == "text notification" or name:find("text notif") then return true end
+            if name == "notifications" or name == "notification" then return true end
             return false
         end
 
@@ -21395,37 +21406,30 @@ end
                 if not _uiReady then return end
                 if val then
                     _cleanScreenActive = true
-                    for _, gui in pairs(LocalPlayer.PlayerGui:GetChildren()) do
-                        if (gui:IsA("ScreenGui") or gui:IsA("BillboardGui") or gui:IsA("SurfaceGui")) and not IsScriptGui(gui) then
-                            if _cleanScreenBackup[gui] == nil then _cleanScreenBackup[gui] = gui.Enabled end
-                            gui.Enabled = false
-                        end
-                    end
-                    for _, gui in pairs(CoreGui:GetChildren()) do
-                        if (gui:IsA("ScreenGui") or gui:IsA("BillboardGui") or gui:IsA("SurfaceGui")) and not IsScriptGui(gui) then
-                            if _cleanScreenBackup[gui] == nil then _cleanScreenBackup[gui] = gui.Enabled end
-                            gui.Enabled = false
+                    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+                    if pg then
+                        for _, gui in pairs(pg:GetChildren()) do
+                            if (gui:IsA("ScreenGui") or gui:IsA("BillboardGui") or gui:IsA("SurfaceGui")) and not ShouldKeepCleanScreenGui(gui) then
+                                if _cleanScreenBackup[gui] == nil then _cleanScreenBackup[gui] = gui.Enabled end
+                                gui.Enabled = false
+                            end
                         end
                     end
                     if _cleanScreenConn then _cleanScreenConn:Disconnect() end
                     _cleanScreenConn = RunService.Heartbeat:Connect(function()
                         if not _cleanScreenActive then return end
                         pcall(function()
-                            for _, gui in pairs(LocalPlayer.PlayerGui:GetChildren()) do
-                                if (gui:IsA("ScreenGui") or gui:IsA("BillboardGui") or gui:IsA("SurfaceGui")) and gui.Enabled and not IsScriptGui(gui) then
-                                    if _cleanScreenBackup[gui] == nil then _cleanScreenBackup[gui] = true end
-                                    gui.Enabled = false
-                                end
-                            end
-                            for _, gui in pairs(CoreGui:GetChildren()) do
-                                if (gui:IsA("ScreenGui") or gui:IsA("BillboardGui") or gui:IsA("SurfaceGui")) and gui.Enabled and not IsScriptGui(gui) then
+                            local pgNow = LocalPlayer:FindFirstChild("PlayerGui")
+                            if not pgNow then return end
+                            for _, gui in pairs(pgNow:GetChildren()) do
+                                if (gui:IsA("ScreenGui") or gui:IsA("BillboardGui") or gui:IsA("SurfaceGui")) and gui.Enabled and not ShouldKeepCleanScreenGui(gui) then
                                     if _cleanScreenBackup[gui] == nil then _cleanScreenBackup[gui] = true end
                                     gui.Enabled = false
                                 end
                             end
                         end)
                     end)
-                    NotifySuccess("Clean Screen", "Semua UI game di-hidden! Script UI tetap aktif.")
+                    NotifySuccess("Clean Screen", "UI game disembunyikan, notif didapat & kontrol gerak tetap aktif.")
                 else
                     _cleanScreenActive = false
                     if _cleanScreenConn then _cleanScreenConn:Disconnect(); _cleanScreenConn = nil end
