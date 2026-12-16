@@ -17710,8 +17710,6 @@ if MainTab then
             updateCraftStatusUI(enabled and "Armed" or "Idle")
         end
 
-        local _voidRng = Random.new()
-
         local function buildRhythmNoteEvents(notes)
             local perLane = {}
             for _, note in ipairs(notes) do
@@ -17724,16 +17722,8 @@ if MainTab then
             local events = {}
             for lane, list in pairs(perLane) do
                 table.sort(list, function(a, b) return a.Time < b.Time end)
-                local prevPressT = nil
                 for i, note in ipairs(list) do
-                    local offset = (_voidRng:NextNumber(-1, 1) + _voidRng:NextNumber(-1, 1)) * 0.0055 + 0.001
-                    offset = math.clamp(offset, -0.011, 0.013)
-                    local pressT = math.max(0.01, note.Time + offset)
-                    if prevPressT and (pressT - prevPressT) < 0.105 then
-                        pressT = prevPressT + 0.105
-                    end
-                    prevPressT = pressT
-
+                    local pressT = math.max(0, note.Time)
                     local nextNote = list[i + 1]
                     local nextTime = nextNote and nextNote.Time or nil
 
@@ -17741,17 +17731,14 @@ if MainTab then
 
                     local relT
                     if type(note.Length) == "number" and note.Length > 0 then
-                        relT = note.Time + note.Length + _voidRng:NextNumber(0.006, 0.016)
-                        if nextTime and relT > nextTime - 0.018 then
-                            relT = math.max(pressT + 0.018, nextTime - 0.018)
-                        end
-                        if relT < pressT + 0.018 then
-                            relT = pressT + 0.018
+                        relT = pressT + note.Length
+                        if nextTime and relT >= nextTime then
+                            relT = math.max(pressT + 0.008, nextTime - 0.004)
                         end
                     else
-                        local tapDur = _voidRng:NextNumber(0.032, 0.056)
-                        local maxRel = nextTime and (nextTime - 0.018) or (pressT + tapDur)
-                        relT = math.max(pressT + 0.016, math.min(pressT + tapDur, maxRel))
+                        local tapDur = 0.020
+                        local midNext = nextTime and ((pressT + nextTime) * 0.5) or (pressT + tapDur)
+                        relT = math.max(pressT + 0.004, math.min(pressT + tapDur, midNext))
                     end
                     table.insert(events, { Time = relT, Lane = lane, Down = false })
                 end
@@ -17801,7 +17788,6 @@ if MainTab then
 
             local curSongPos = tonumber(laneObj.GetTime()) or 0
             local startAt = workspace:GetServerTimeNow() - curSongPos
-            local oneWay = math.clamp(getOneWayLatency(), 0.005, 0.065)
             local idx = 1
             local heldLanes = {}
             local inputTimes = {}
@@ -17815,21 +17801,20 @@ if MainTab then
                 local liveSongPos = tonumber(laneObj.GetTime())
                 if liveSongPos then
                     startAt = workspace:GetServerTimeNow() - liveSongPos
+                else
+                    liveSongPos = workspace:GetServerTimeNow() - startAt
                 end
 
                 local ev = events[idx]
-                local sendSongTime = math.max(ev.Time, prevSentSongTime + 0.0004)
-                local targetWall = startAt + sendSongTime - oneWay
-                local now = workspace:GetServerTimeNow()
+                local diff = ev.Time - liveSongPos
 
-                if now < (targetWall - 0.002) then
-                    local diff = targetWall - now
-                    if diff > 0.03 then
+                if diff > 0.0005 then
+                    if diff > 0.025 then
                         if cfg and cfg.OnProgress and (os.clock() - lastStatusAt) >= 0.8 then
                             lastStatusAt = os.clock()
                             cfg.OnProgress(math.floor((idx - 1) / 2), totalNotes)
                         end
-                        task.wait(math.min(diff - 0.02, 0.2))
+                        task.wait(math.min(diff - 0.018, 0.15))
                     else
                         RunService.RenderStepped:Wait()
                     end
@@ -17839,19 +17824,18 @@ if MainTab then
                         table.remove(inputTimes, 1)
                     end
 
-                    while idx <= totalEv and #inputTimes < 36 do
+                    while idx <= totalEv and #inputTimes < 38 do
                         local cur = events[idx]
-                        local curSongTime = math.max(cur.Time, prevSentSongTime + 0.0004)
-                        local srvElapsed = workspace:GetServerTimeNow() - startAt + oneWay
-                        if srvElapsed + 0.003 < curSongTime then
+                        local nowPos = tonumber(laneObj.GetTime()) or (workspace:GetServerTimeNow() - startAt)
+                        if nowPos + 0.0005 < cur.Time then
                             break
                         end
 
-                        local safeSongTime = math.clamp(curSongTime, srvElapsed - 0.22, srvElapsed + 0.06)
-                        if safeSongTime <= prevSentSongTime then
-                            safeSongTime = prevSentSongTime + 0.0004
+                        local exactSongTime = math.max(cur.Time, prevSentSongTime)
+                        if exactSongTime < nowPos - 0.90 then
+                            exactSongTime = nowPos
                         end
-                        prevSentSongTime = safeSongTime
+                        prevSentSongTime = exactSongTime
                         heldLanes[cur.Lane] = cur.Down and true or nil
                         if laneObj.Reported then
                             laneObj.Reported[cur.Lane] = cur.Down
@@ -17860,7 +17844,7 @@ if MainTab then
 
                         pcall(function()
                             laneObj.LaneChanged:Fire(cur.Lane, cur.Down)
-                            laneObj.Changed:Fire(cur.Lane, cur.Down, safeSongTime)
+                            laneObj.Changed:Fire(cur.Lane, cur.Down, exactSongTime)
                         end)
                         idx = idx + 1
                     end
@@ -17869,7 +17853,7 @@ if MainTab then
                         lastStatusAt = os.clock()
                         cfg.OnProgress(math.floor((idx - 1) / 2), totalNotes)
                     end
-                    if idx <= totalEv and #inputTimes >= 36 then
+                    if idx <= totalEv and #inputTimes >= 38 then
                         RunService.RenderStepped:Wait()
                     end
                 end
@@ -17877,7 +17861,7 @@ if MainTab then
 
             if not ended and laneObj.Enabled then
                 for lane in pairs(heldLanes) do
-                    local relT = math.max(workspace:GetServerTimeNow() - startAt, prevSentSongTime + 0.001)
+                    local relT = math.max(tonumber(laneObj.GetTime()) or (workspace:GetServerTimeNow() - startAt), prevSentSongTime)
                     prevSentSongTime = relT
                     if laneObj.Reported then
                         laneObj.Reported[lane] = false
@@ -17980,7 +17964,7 @@ if MainTab then
                         elseif type(handlers) == "table"
                             and type(handlers.Voidspire) == "table"
                             and handlers.Voidspire.IsActive and handlers.Voidspire.IsActive()
-                            and (loc == "The Singularity" or (not _G._QH_AutoKnockRhythm and not isHolidayPayload)) then
+                            and not isHolidayPayload then
                             _G._QH_PendingRhythm = { Payload = payload, Config = handlers.Voidspire }
                         else
                             _G._QH_PendingRhythm = nil
