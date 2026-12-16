@@ -17271,6 +17271,7 @@ if MainTab then
 
         local CraftAutoState = {
             Withering = false,
+            Tribunal = false,
             Voidspire = false,
             WitherBusy = false,
             VoidBusy = false,
@@ -17284,15 +17285,16 @@ if MainTab then
 
         local RodCraftingParagraph = Section_MainTab_RodCrafting:AddParagraph({
             Title = "Crafting Minigame Status",
-            Content = "Withering Rod : OFF\nVoidspire Rod : OFF\nLast Result   : None\nState         : Idle"
+            Content = "Withering Rod : OFF\nTribunal Rod  : OFF\nVoidspire Rod : OFF\nLast Result   : None\nState         : Idle"
         })
 
         local function updateCraftStatusUI(statusText)
             if statusText then CraftAutoState.Status = statusText end
             pcall(function()
                 SafeUpdateParagraph(RodCraftingParagraph, string.format(
-                    "Withering Rod : %s\nVoidspire Rod : %s\nLast Result   : %s\nState         : %s",
+                    "Withering Rod : %s\nTribunal Rod  : %s\nVoidspire Rod : %s\nLast Result   : %s\nState         : %s",
                     CraftAutoState.Withering and "ON" or "OFF",
+                    CraftAutoState.Tribunal and "ON" or "OFF",
                     CraftAutoState.Voidspire and "ON" or "OFF",
                     tostring(CraftAutoState.LastResult),
                     tostring(CraftAutoState.Status)
@@ -17376,17 +17378,20 @@ if MainTab then
             return 2 - u, u
         end
 
-        local function computePerfectBarSendTime(startedAt, bar, minSendTime, oneWay, deadline)
+        local function computePerfectBarSendTime(startedAt, bar, minSendTime, oneWay, deadline, barsLeft, isFirstBar, startDelay)
             local speed = tonumber(bar and bar.Speed) or 1
             if speed <= 0.01 then speed = 0.5 end
             local phase = tonumber(bar and bar.Phase) or 0
-            local minArrive = math.max(minSendTime + oneWay, startedAt + 0.025)
+            local firstGate = isFirstBar and (startedAt + (tonumber(startDelay) or 0.35)) or (startedAt + 0.02)
+            local minArrive = math.max(minSendTime + oneWay, firstGate)
             local _, pm = evalRodBarPos(minArrive, startedAt, speed, phase)
 
-            local safetyU = math.clamp(0.06 / speed, 0.05, 0.14)
-            local lowU = 0.80 + safetyU
-            local highU = 1.20 - safetyU
-            local targetU = math.max(lowU, 0.94)
+            local halfMarginU = math.clamp(0.035 / speed, 0.02, 0.14)
+            local lowU = 0.80 + halfMarginU
+            local highU = 1.20 - halfMarginU
+            local remBudget = deadline and (deadline - minArrive) or 20
+            local needFast = (barsLeft or 1) * (1.4 * speed + 0.15) + 1.0
+            local targetU = (remBudget <= needFast) and math.min(0.96, lowU + 0.02) or 1.00
 
             local arriveTime
             if pm >= lowU and pm <= highU then
@@ -17398,7 +17403,7 @@ if MainTab then
             end
 
             local sendAt = arriveTime - oneWay
-            local maxSend = deadline and (deadline - 0.24) or nil
+            local maxSend = deadline and (deadline - 0.12) or nil
             if maxSend and sendAt > maxSend then
                 if minSendTime <= maxSend then
                     local bestT = minSendTime
@@ -17406,7 +17411,7 @@ if MainTab then
                     local t = minSendTime
                     while t <= maxSend do
                         local pos = evalRodBarPos(t + oneWay, startedAt, speed, phase)
-                        if pos >= 0.92 then
+                        if pos >= 0.88 then
                             bestT = t
                             bestPos = pos
                             break
@@ -17415,11 +17420,11 @@ if MainTab then
                             bestPos = pos
                             bestT = t
                         end
-                        t = t + 0.015
+                        t = t + 0.01
                     end
                     sendAt = bestT
                 else
-                    sendAt = math.max(minSendTime, deadline - 0.14)
+                    sendAt = math.max(minSendTime, deadline - 0.06)
                 end
             end
             return math.max(minSendTime, sendAt)
@@ -17490,6 +17495,10 @@ if MainTab then
             }
         end
 
+        local function isBarCraftActive()
+            return CraftAutoState.Withering or CraftAutoState.Tribunal
+        end
+
         local function runAutoPerfectWithering(p17)
             if type(p17) ~= "table" then
                 return { Passed = false, Score = 0 }
@@ -17505,8 +17514,10 @@ if MainTab then
 
             CraftAutoState.WitherBusy = true
             local barCount = tonumber(p17.BarCount) or (type(p17.Bars) == "table" and #p17.Bars) or 4
+            local labelPrefix = (barCount >= 8) and "Tribunal" or "Withering"
             local startedAt = tonumber(p17.StartedAt) or workspace:GetServerTimeNow()
             local duration = tonumber(p17.DurationSeconds) or 25
+            local startDelay = tonumber(p17.StartDelaySeconds) or 0.35
             local deadline = workspace:GetServerTimeNow() + duration
             local barIdx = 1
             local lastClick = 0
@@ -17542,21 +17553,22 @@ if MainTab then
                 end
             end)
 
-            updateCraftStatusUI(string.format("Perfecting Withering 0/%d", barCount))
+            updateCraftStatusUI(string.format("%s 0/%d", labelPrefix, barCount))
 
             local okLoop, loopResult = pcall(function()
-                while CraftAutoState.Withering and workspace:GetServerTimeNow() < (deadline - 0.12) and barIdx <= (barCount + 2) do
+                while isBarCraftActive() and workspace:GetServerTimeNow() < (deadline - 0.04) and barIdx <= (barCount + 2) do
                     local now = workspace:GetServerTimeNow()
-                    local minSend = math.max(now, lastClick + 0.105)
+                    local minSend = math.max(now, lastClick + 0.095)
                     local bar = type(p17.Bars) == "table" and p17.Bars[barIdx] or nil
                     if type(bar) == "table" and bar.Speed then
-                        local sendAt = computePerfectBarSendTime(startedAt, bar, minSend, estOneWay, deadline)
-                        while CraftAutoState.Withering and workspace:GetServerTimeNow() < sendAt do
+                        local barsLeft = math.max(1, barCount - barIdx + 1)
+                        local sendAt = computePerfectBarSendTime(startedAt, bar, minSend, estOneWay, deadline, barsLeft, barIdx == 1, startDelay)
+                        while isBarCraftActive() and workspace:GetServerTimeNow() < sendAt do
                             local rem = sendAt - workspace:GetServerTimeNow()
-                            if rem > 0.035 then
-                                task.wait(math.min(rem - 0.02, 0.2))
+                            if rem > 0.03 then
+                                task.wait(math.min(rem - 0.02, 0.15))
                             else
-                                RunService.Heartbeat:Wait()
+                                RunService.RenderStepped:Wait()
                             end
                         end
                     else
@@ -17566,7 +17578,7 @@ if MainTab then
                         end
                     end
 
-                    if not CraftAutoState.Withering then break end
+                    if not isBarCraftActive() then break end
 
                     lastClick = workspace:GetServerTimeNow()
                     local tReq0 = lastClick
@@ -17618,11 +17630,11 @@ if MainTab then
                                     end
                                 end
                             end)
-                            updateCraftStatusUI(string.format("Withering %d/%d", barIdx, barCount))
+                            updateCraftStatusUI(string.format("%s %d/%d", labelPrefix, barIdx, barCount))
                             if res.Complete then
                                 passed = res.Passed == true
                                 local finalPct = math.round(math.clamp(res.Score or (scoreSum / math.max(barCount, 1)), 0, 1) * 100)
-                                CraftAutoState.LastResult = string.format("Withering %d%%", finalPct)
+                                CraftAutoState.LastResult = string.format("%s %d%%", labelPrefix, finalPct)
                                 updateCraftStatusUI("Completed")
                                 return {
                                     Passed = passed,
@@ -17637,52 +17649,52 @@ if MainTab then
                             end
                         else
                             if res.Complete then
-                                CraftAutoState.LastResult = string.format("Withering %d%%", math.round((res.Score or 0) * 100))
+                                CraftAutoState.LastResult = string.format("%s %d%%", labelPrefix, math.round((res.Score or 0) * 100))
                                 updateCraftStatusUI("Completed")
                                 return { Passed = res.Passed == true, Score = res.Score or 0 }
                             end
                             rejectCount = rejectCount + 1
                             if res.NextBarIndex then
                                 barIdx = res.NextBarIndex
-                                if res.NextStartedAt then startedAt = res.NextStartedAt end
-                            elseif rejectCount >= 3 then
-                                barIdx = barIdx + 1
-                                rejectCount = 0
                             end
-                            if rejectCount >= 8 then
+                            if res.NextStartedAt then
+                                startedAt = res.NextStartedAt
+                            end
+                            if rejectCount >= 10 then
                                 break
                             end
-                            task.wait(0.11)
+                            task.wait(0.095)
                         end
                     else
                         rejectCount = rejectCount + 1
                         if rejectCount >= 6 then break end
-                        task.wait(0.11)
+                        task.wait(0.095)
                     end
                 end
                 return nil
             end)
 
             if visConn then pcall(function() visConn:Disconnect() end) end
-            task.wait(0.8)
-            CraftAutoState.WitherBusy = false
-            restoreCraftUIAndHUD()
-            task.delay(0.6, function()
-                if LocalPlayer and LocalPlayer:GetAttribute("InCutscene") ~= true then
-                    restoreCraftUIAndHUD()
-                end
+            task.delay(0.5, function()
+                CraftAutoState.WitherBusy = false
+                restoreCraftUIAndHUD()
+                task.delay(0.6, function()
+                    if LocalPlayer and LocalPlayer:GetAttribute("InCutscene") ~= true then
+                        restoreCraftUIAndHUD()
+                    end
+                end)
             end)
 
             if okLoop and type(loopResult) == "table" then
                 return loopResult
             end
 
-            updateCraftStatusUI(CraftAutoState.Withering and "Armed" or "Idle")
+            updateCraftStatusUI(isBarCraftActive() and "Armed" or "Idle")
             return { Passed = passed, Score = math.clamp(scoreSum / math.max(barCount, 1), 0, 1) }
         end
 
-        local function setWitheringAuto(enabled)
-            CraftAutoState.Withering = enabled
+        local function syncRodBarCraftHook()
+            local anyEnabled = CraftAutoState.Withering or CraftAutoState.Tribunal
             pcall(function()
                 local ctrlFolder = ReplicatedStorage:FindFirstChild("Controllers")
                 local mod = ctrlFolder and ctrlFolder:FindFirstChild("RodCraftingMinigameController")
@@ -17690,14 +17702,14 @@ if MainTab then
                 local ok, ctrl = pcall(require, mod)
                 if not ok or type(ctrl) ~= "table" then return end
 
-                if enabled then
+                if anyEnabled then
                     pcall(function() if ctrl.Cancel then ctrl:Cancel() end end)
                     if not CraftAutoState.WitherOrigPlay and type(ctrl.Play) == "function" then
                         CraftAutoState.WitherOrigPlay = ctrl.Play
                         CraftAutoState.WitherCtrl = ctrl
                     end
                     ctrl.Play = function(self, p17)
-                        if CraftAutoState.Withering then
+                        if CraftAutoState.Withering or CraftAutoState.Tribunal then
                             return runAutoPerfectWithering(p17)
                         elseif CraftAutoState.WitherOrigPlay then
                             return CraftAutoState.WitherOrigPlay(self, p17)
@@ -17707,7 +17719,12 @@ if MainTab then
                     CraftAutoState.WitherCtrl.Play = CraftAutoState.WitherOrigPlay
                 end
             end)
-            updateCraftStatusUI(enabled and "Armed" or "Idle")
+            updateCraftStatusUI((anyEnabled or CraftAutoState.Voidspire) and "Armed" or "Idle")
+        end
+
+        local function setWitheringAuto(enabled)
+            CraftAutoState.Withering = enabled
+            syncRodBarCraftHook()
         end
 
         local function buildRhythmNoteEvents(notes)
@@ -17887,23 +17904,26 @@ if MainTab then
         end
 
         local voidspireRhythmCfg = {
-            IsActive = function() return CraftAutoState.Voidspire end,
+            IsActive = function() return CraftAutoState.Voidspire or CraftAutoState.Tribunal end,
             OnStart = function(sid, totalNotes)
                 CraftAutoState.VoidBusy = true
-                NotifyInfo("Voidspire", string.format("Auto Perfect aktif - %d notes (Visual ON)", totalNotes))
-                updateCraftStatusUI(string.format("Voidspire 0/%d", totalNotes))
+                local nm = (LocalPlayer and LocalPlayer:GetAttribute("LocationName") == "Throne Room" and CraftAutoState.Tribunal) and "Tribunal" or "Voidspire"
+                NotifyInfo(nm, string.format("Auto Perfect aktif - %d notes (Visual ON)", totalNotes))
+                updateCraftStatusUI(string.format("%s 0/%d", nm, totalNotes))
             end,
             OnProgress = function(doneNotes, totalNotes)
-                updateCraftStatusUI(string.format("Perfecting Voidspire %d/%d", doneNotes, totalNotes))
+                local nm = (LocalPlayer and LocalPlayer:GetAttribute("LocationName") == "Throne Room" and CraftAutoState.Tribunal) and "Tribunal" or "Voidspire"
+                updateCraftStatusUI(string.format("Perfecting %s %d/%d", nm, doneNotes, totalNotes))
             end,
             OnFinish = function(_, finalResult)
                 CraftAutoState.VoidBusy = false
+                local nm = (LocalPlayer and LocalPlayer:GetAttribute("LocationName") == "Throne Room" and CraftAutoState.Tribunal) and "Tribunal" or "Voidspire"
                 if finalResult and type(finalResult.Accuracy) == "number" then
-                    CraftAutoState.LastResult = string.format("Voidspire %.0f%%", finalResult.Accuracy * 100)
+                    CraftAutoState.LastResult = string.format("%s %.0f%%", nm, finalResult.Accuracy * 100)
                 else
-                    CraftAutoState.LastResult = "Voidspire Done"
+                    CraftAutoState.LastResult = nm .. " Done"
                 end
-                updateCraftStatusUI(CraftAutoState.Voidspire and "Armed" or "Idle")
+                updateCraftStatusUI((CraftAutoState.Voidspire or CraftAutoState.Tribunal or CraftAutoState.Withering) and "Armed" or "Idle")
             end
         }
 
@@ -17977,19 +17997,30 @@ if MainTab then
             end)
         end
 
-        local function setVoidspireAuto(enabled)
-            CraftAutoState.Voidspire = enabled
+        local function syncRhythmCraftHook()
+            local anyRhythm = CraftAutoState.Voidspire or CraftAutoState.Tribunal
             _G._QH_RhythmHandlers = _G._QH_RhythmHandlers or {}
-            _G._QH_RhythmHandlers.Voidspire = enabled and voidspireRhythmCfg or nil
+            _G._QH_RhythmHandlers.Voidspire = anyRhythm and voidspireRhythmCfg or nil
             if type(_G._QH_InstallRhythmPlayHook) == "function" then
                 _G._QH_InstallRhythmPlayHook()
             end
-            updateCraftStatusUI(enabled and "Armed" or "Idle")
+        end
+
+        local function setVoidspireAuto(enabled)
+            CraftAutoState.Voidspire = enabled
+            syncRhythmCraftHook()
+            updateCraftStatusUI((enabled or CraftAutoState.Withering or CraftAutoState.Tribunal) and "Armed" or "Idle")
+        end
+
+        local function setTribunalAuto(enabled)
+            CraftAutoState.Tribunal = enabled
+            syncRodBarCraftHook()
+            syncRhythmCraftHook()
         end
 
         Section_MainTab_RodCrafting:AddToggle("Toggle_AutoPerfectWithering", {
             Title = "Auto Perfect Withering Rod",
-            Description = "Otomatis menyelesaikan bar crafting Withering Rod tepat di zona Perfect",
+            Description = "Otomatis menyelesaikan bar crafting Withering Rod (4 bar) tepat di zona Perfect",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -17998,6 +18029,21 @@ if MainTab then
                     NotifySuccess("Rod Crafting", "Auto Perfect Withering Rod aktif!")
                 else
                     NotifyInfo("Rod Crafting", "Auto Perfect Withering Rod dimatikan.")
+                end
+            end
+        })
+
+        Section_MainTab_RodCrafting:AddToggle("Toggle_AutoPerfectTribunalWithering", {
+            Title = "Auto Perfect Tribunal Withering Rod",
+            Description = "Otomatis menyelesaikan minigame Tribunal Withering Rod (8 bar / Throne Room) tepat di zona Perfect",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                setTribunalAuto(val)
+                if val then
+                    NotifySuccess("Rod Crafting", "Auto Perfect Tribunal Withering Rod aktif!")
+                else
+                    NotifyInfo("Rod Crafting", "Auto Perfect Tribunal Withering Rod dimatikan.")
                 end
             end
         })
