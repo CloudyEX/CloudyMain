@@ -1672,33 +1672,33 @@ local LOCATIONS = {
     ["Elemental Blizzard"]=CFrame.new(-981.890015, 45.8336372, 5302.85986, -0.855183363, 5.27788089e-08, 0.518325567, 3.18231095e-08, 1, -4.93207679e-08, -0.518325567, -2.5683569e-08, -0.855183363),
     ["Fisherman"]=CFrame.new(-64.5500031, 3.26205373, 2851.48999, 0.0899373069, -2.41764408e-09, 0.995947421, -4.68269228e-08, 1, 6.65610589e-09, -0.995947421, -4.72357868e-08, 0.0899373069),
     ["Sisyphus Statue"]=CFrame.new(-3751.08008, -135.073944, -1006.51001, -0.893841445, -2.6164253e-09, -0.448383212, -3.06272674e-09, 1, 2.70230366e-10, 0.448383212, 1.61481828e-09, -0.893841445),
-    ["Coral Reefs"]=Vector3.new(-3299.224853515625,123.38948059082031,2223.6123046875),
+    ["Coral Reefs"]=CFrame.new(-3131.3523, 3.3648, 2130.5352, 0.721396, 0.000000, -0.692523, -0.000000, 1.000000, 0.000000, 0.692523, 0.000000, 0.721396),
     ["Esoteric Depths"]=Vector3.new(3271.66064453125,-1301.5306396484375,1381.4456787109375),
-    ["Crater Island 1"]=Vector3.new(1060.8260498046875,2.5815768241882324,5131.58740234375),
+    ["Crater Island 1"]=CFrame.new(1059.2146, 2.2207, 5131.4932, 0.750298, -0.000000, 0.661100, 0.000000, 1.000000, 0.000000, -0.661100, 0.000000, 0.750298),
     ["Crater Island 2"]=Vector3.new(1040.036,55.714,5131.443),
     ["Lost Isle"]=Vector3.new(-3618.157,240.837,-1317.458),
-    ["Weather Machine"]=Vector3.new(-1488.512,83.173,1876.303),
-    ["Tropical Grove"]=Vector3.new(-2152.160888671875,53.48600769042969,3619.32861328125),
-    ["Treasure Room"]=Vector3.new(-3648.86328125,-268.6123352050781,-1662.415283203125),
+    ["Weather Machine"]=CFrame.new(-1522.7499, 2.8750, 1914.3116, -0.947815, 0.000000, -0.318821, 0.000000, 1.000000, 0.000000, 0.318821, 0.000000, -0.947815),
+    ["Tropical Grove"]=CFrame.new(-2152.1609, 53.4860, 3619.3284, -0.993990, 0.000000, -0.109473, 0.000000, 1.000000, -0.000000, 0.109473, -0.000000, -0.993990),
+    ["Treasure Room"]=CFrame.new(-3613.0271, -279.0738, -1694.3005, -0.999544, -0.000000, 0.030204, -0.000000, 1.000000, -0.000000, -0.030204, -0.000000, -0.999544),
     ["Kohana 1"]=CFrame.new(-603.369995, 3.09488416, 557.099976, 0.267742842, -7.86244527e-08, 0.963490427, -2.35978455e-08, 1, 8.8161336e-08, -0.963490427, -4.63408654e-08, 0.267742842),
     ["Kohana 2"]=CFrame.new(-835.256653, 18.6894932, 401.163788, -0.879029095, 4.39071286e-08, 0.476768106, 5.09194464e-08, 1, 1.78817849e-09, -0.476768106, 2.58486281e-08, -0.879029095),
-    ["Kohana Volcano"]=Vector3.new(-424.0745544433594,7.2453107833862305,124.14938354492188),
-    ["Underground Cellar"]=Vector3.new(2139.544677734375,-91.19776916503906,-766.829833984375),
+    ["Kohana Volcano"]=CFrame.new(-426.8751, 7.2453, 125.3120, 0.115396, 0.000000, 0.993320, -0.000000, 1.000000, -0.000000, -0.993320, 0.000000, 0.115396),
+    ["Underground Cellar"]=CFrame.new(2138.9285, -94.1875, -749.5523, -0.999947, -0.000000, 0.010262, -0.000000, 1.000000, 0.000000, -0.010262, 0.000000, -0.999947),
     ["Ancient Jungle"]=Vector3.new(1484.5361328125,11.14309024810791,-300.48779296875),
-    ["Sacred Temple"]=Vector3.new(1421.6331787109375,4.8749680519104,-659.717041015625),
-    ["Ancient Ruins"]=Vector3.new(6096.15966796875,-585.9248046875,4664.01611328125),
-    ["Pirate Cove"]=Vector3.new(3399.018798828125,4.191970348358154,3475.293701171875),
+    ["Sacred Temple"]=CFrame.new(1421.6334, 4.8750, -659.7141, -0.138920, -0.000000, 0.990304, -0.000000, 1.000000, 0.000000, -0.990304, -0.000000, -0.138920),
+    ["Ancient Ruins"]=CFrame.new(6093.7393, -585.9243, 4644.6865, -0.448372, -0.000000, 0.893847, -0.000000, 1.000000, 0.000000, -0.893847, -0.000000, -0.448372),
+    ["Pirate Cove"]=CFrame.new(3399.0188, 4.1920, 3475.2937, 0.321339, 0.000000, -0.946964, 0.000000, 1.000000, 0.000000, 0.946964, 0.000000, 0.321339),
     ["Pirate Treasure Room"]=Vector3.new(3324.074,-306.476,3087.999),
-    ["Crystal Depth"]=Vector3.new(5504.767578125,-904.9680786132812,15290.484375),
-    ["Lava Basin"]=Vector3.new(950.876,85.282,-10199.427),
-    ["Planetary Observatory"]=Vector3.new(460.5227966308594,24.145477294921875,2204.85546875),
+    ["Crystal Depth"]=CFrame.new(5504.7681, -904.9681, 15290.4863, -0.994565, -0.000000, 0.104118, -0.000000, 1.000000, 0.000000, -0.104118, 0.000000, -0.994565),
+    ["Lava Basin"]=CFrame.new(949.9758, 84.8329, -10198.3271, -0.179500, -0.000000, 0.983758, 0.000000, 1.000000, 0.000000, -0.983758, 0.000000, -0.179500),
+    ["Planetary Observatory"]=CFrame.new(425.3209, 3.3178, 2192.8252, 0.800450, 0.000000, -0.599399, -0.000000, 1.000000, 0.000000, 0.599399, -0.000000, 0.800450),
     ["Underwater City"]=Vector3.new(-3100.5361328125,-644.4927978515625,-10585.369140625),
-    ["sewer"]=Vector3.new(-1387.8677978515625,-1041.593994140625,-10436.0390625),
+    ["sewer"]=CFrame.new(-1467.8639, -1041.6058, -10421.8252, 0.999645, 0.000000, -0.026628, -0.000000, 1.000000, -0.000000, 0.026628, 0.000000, 0.999645),
     ["Copper Canyon"]=CFrame.new(-4147.4873046875, 6.7726263999938965, 614.3461303710938, 0.3586901128292084, 0.030515363439917564, 0.9329577684402466, -1.9739960777087617e-09, 0.9994655251502991, -0.032690711319446564, -0.9334567189216614, 0.011725833639502525, 0.3584984242916107),
     ["Copper Canyon Cave"]=CFrame.new(-4074.307, -546.936, 525.506, -0.156717, 0, -0.987644, 0, 1, 0, 0.987644, 0, -0.156717),
     ["Enchanting Altar"]=CFrame.new(3244.42138671875, -1301.1806640625, 1395.0330810546875, -0.4685245156288147, -3.482493937667641e-08, 0.8834505081176758, -5.064358532536062e-08, 1, 1.2561176987446743e-08, -0.8834505081176758, -3.885588384378025e-08, -0.4685245156288147),
     ["Stingray Shores"]=CFrame.new(-2139.04541015625, 16.6846866607666, -908.5401000976562, -0.992554247379303, 5.33271737879204e-09, -0.12180322408676147, -7.216977238044819e-09, 1, 1.0259136473678154e-07, 0.12180322408676147, 1.0270655081967561e-07, -0.992554247379303),
-    ["Mariana Trench"]=CFrame.new(-9273.7177734375, -245.5157470703125, -2.428925037384033, 0.9994439482688904, 1.0629108704307555e-09, 0.03334302082657814, -1.8924104505657624e-09, 1, 2.4846197987926644e-08, -0.03334302082657814, -2.4895481232078964e-08, 0.9994439482688904),
+    ["Mariana Trench"]=CFrame.new(-9259.9160, -255.3885, -1.6866, 0.981591, -0.000000, 0.190993, 0.000000, 1.000000, -0.000000, -0.190993, 0.000000, 0.981591),
     ["Deeper Mariana Trench"]=CFrame.new(-9124.98046875, -269.54022216796875, 813.3509521484375, 0.9547055959701538, -1.5112282980567215e-08, -0.29755207896232605, 2.008871291536707e-08, 1, 1.3666594966821322e-08, 0.29755207896232605, -1.9025012676365805e-08, 0.9547055959701538),
     ["Black Market"]=CFrame.new(-9029.9609375, -269.54022216796875, 786.406494140625, 0.46099039912223816, 1.19627179273607e-08, -0.8874050974845886, -1.4245764567988317e-08, 1, 6.080151049303595e-09, 0.8874050974845886, 9.838872827572231e-09, 0.46099039912223816),
     ["Starfall Garden"]=CFrame.new(-22193.46875, -251.7716064453125, -7988.5947265625, -0.9948872923851013, -3.658737668388312e-08, 0.10099118947982788, -3.739847542760799e-08, 1, -6.138063390892512e-09, -0.10099118947982788, -9.883597940074651e-09, -0.9948872923851013),
@@ -1713,7 +1713,8 @@ local LOCATIONS = {
     ["Highwind Isles"]=CFrame.new(774.3691, 1887.6031, -5801.5801, 0.469253, -0.000000, -0.883064, 0.000000, 1.000000, -0.000000, 0.883064, -0.000000, 0.469253),
     ["Air Ship Dock"]=CFrame.new(794.0125, 1887.6383, -5839.6484, 0.469639, -0.000000, -0.882859, 0.000000, 1.000000, -0.000000, 0.882859, -0.000000, 0.469639),
     ["Air Ship"]=CFrame.new(-5767.9912, 2203.9575, 10209.7578, -0.015632, 0.000000, 0.999878, 0.000000, 1.000000, -0.000000, -0.999878, 0.000000, -0.015632),
-    ["Cloudstone Depths"]=CFrame.new(1195.67, 662.4, -5995.68),
+    ["Cloudstone Depths"]=CFrame.new(1186.4164, 662.7103, -5890.1812, -0.999249, 0.000000, 0.038762, 0.000000, 1.000000, 0.000000, -0.038762, 0.000000, -0.999249),
+    ["Cloudstone Temple"]=CFrame.new(202.1820, 678.3551, -5663.9561, -0.980602, -0.000000, -0.196010, -0.000000, 1.000000, 0.000000, 0.196010, 0.000000, -0.980602),
     ["Esoteric Grove"]=CFrame.new(2481.4988, -1143.1490, 1420.2092, 0.999849, -0.000000, 0.017351, 0.000000, 1.000000, 0.000000, -0.017351, -0.000000, 0.999849),
     ["The Singularity"]=CFrame.new(5363.8623, -1066.2504, 3.3601, -0.320841, 0.000000, -0.947133, 0.000000, 1.000000, 0.000000, 0.947133, -0.000000, -0.320841),
     ["Christmas Island"]=CFrame.new(1179.3925, 17.9768, 3047.1116, 0.707157, 0.000000, -0.707056, -0.000000, 1.000000, 0.000000, 0.707056, 0.000000, 0.707157),
@@ -9226,9 +9227,13 @@ if MainTab then
                     "blizzard elemental",
                     "elemental blizzard",
                     "a blizzard has started",
+                    "a blizzard is occurring",
+                    "a massive blizzard is occurring",
+                    "blizzard is occurring",
                     "elemental island blizzard",
                     "blizzard at elemental island",
                     "blizzard on elemental island",
+                    "massive blizzard on elemental",
                     "wintertusk mammofin",
                     "glacial regulator"
                 },
@@ -9316,7 +9321,7 @@ if MainTab then
 
             if q == "storm elemental event" or q == "elemental storm" or q:find("storm elemental", 1, true) or q:find("elemental storm", 1, true) or (q:find("elemental island", 1, true) and q:find("storm", 1, true)) or q:find("stormshell", 1, true) or q:find("atmospheric regulator", 1, true) then
                 return "Storm Elemental Event"
-            elseif q == "blizzard elemental event" or q == "elemental blizzard" or q:find("blizzard elemental", 1, true) or q:find("elemental blizzard", 1, true) or (q:find("elemental island", 1, true) and q:find("blizzard", 1, true)) or q:find("wintertusk", 1, true) or q:find("glacial regulator", 1, true) then
+            elseif q == "blizzard elemental event" or q == "elemental blizzard" or q:find("blizzard elemental", 1, true) or q:find("elemental blizzard", 1, true) or q:find("blizzard is occurring", 1, true) or (q:find("elemental island", 1, true) and q:find("blizzard", 1, true)) or q:find("wintertusk", 1, true) or q:find("glacial regulator", 1, true) then
                 return "Blizzard Elemental Event"
             elseif q == "volcano elemental event" or q == "elemental volcano" or q:find("volcano elemental", 1, true) or q:find("volcanic elemental", 1, true) or q:find("elemental volcano", 1, true) or (q:find("elemental island", 1, true) and (q:find("volcan", 1, true) or q:find("magma", 1, true))) or q:find("pyrocoil", 1, true) or q:find("magma regulator", 1, true) then
                 return "Volcano Elemental Event"
@@ -9396,10 +9401,11 @@ if MainTab then
             local evFolder = ReplicatedStorage:FindFirstChild("Events")
             if evFolder then
                 for _, mod in ipairs(evFolder:GetChildren()) do
-                    if mod:IsA("ModuleScript") and mod.Name:lower():find("elemental", 1, true) then
-                        local evKey = resolveCanonicalEventKey(mod.Name) or mod.Name
+                    if mod:IsA("ModuleScript") and not mod.Name:lower():find("admin", 1, true) then
                         local okE, tbl = pcall(require, mod)
-                        if okE and type(tbl) == "table" and type(tbl.Icon) == "string" then
+                        local rawName = (okE and type(tbl) == "table" and type(tbl.Name) == "string") and tbl.Name or mod.Name
+                        local evKey = resolveCanonicalEventKey(mod.Name) or resolveCanonicalEventKey(rawName)
+                        if evKey and okE and type(tbl) == "table" and type(tbl.Icon) == "string" then
                             local id = tbl.Icon:match("%d+")
                             if id and not NORMAL_WEATHER_ICON_IDS[id] then
                                 ELEMENTAL_EVENT_ICONS[id] = evKey
@@ -9465,9 +9471,11 @@ if MainTab then
                             local function checkDesc(d)
                                 if not elementalHooksActive then return end
                                 if d:IsA("TextLabel") or d:IsA("TextBox") then
-                                    processEventText(d.Text)
+                                    if gui.Enabled ~= false and d.Visible ~= false then
+                                        processEventText(d.Text)
+                                    end
                                     table.insert(elementalHookConns, d:GetPropertyChangedSignal("Text"):Connect(function()
-                                        if elementalHooksActive then
+                                        if elementalHooksActive and gui.Enabled ~= false and d.Visible ~= false then
                                             processEventText(d.Text)
                                         end
                                     end))
@@ -9506,14 +9514,32 @@ if MainTab then
                 local evFrame = frame1 and frame1:FindFirstChild("Events")
                 if evFrame then
                     hasContainer = true
-                    for _, ch in ipairs(evFrame:GetChildren()) do
-                        if (ch:IsA("ImageButton") or ch:IsA("ImageLabel")) and ch.Visible ~= false then
-                            local img = tostring(ch.Image or "")
-                            local assetId = img:match("%d+")
+                    local function inspectGuiNode(node)
+                        local byName = resolveCanonicalEventKey(node.Name)
+                        if byName then
+                            activeList[byName] = true
+                        end
+                        if node:IsA("ImageButton") or node:IsA("ImageLabel") then
+                            local assetId = tostring(node.Image or ""):match("%d+")
                             if assetId and not NORMAL_WEATHER_ICON_IDS[assetId] then
                                 local key = ELEMENTAL_EVENT_ICONS[assetId]
                                 if key then
                                     activeList[key] = true
+                                end
+                            end
+                        elseif node:IsA("TextLabel") or node:IsA("TextButton") then
+                            local byText = resolveCanonicalEventKey(node.Text)
+                            if byText then
+                                activeList[byText] = true
+                            end
+                        end
+                    end
+                    for _, ch in ipairs(evFrame:GetChildren()) do
+                        if ch:IsA("GuiObject") and ch.Visible ~= false then
+                            inspectGuiNode(ch)
+                            for _, desc in ipairs(ch:GetDescendants()) do
+                                if desc:IsA("GuiObject") and desc.Visible ~= false then
+                                    inspectGuiNode(desc)
                                 end
                             end
                         end
@@ -9595,11 +9621,6 @@ if MainTab then
                         end
                     end
                 end
-                local elem = Workspace:FindFirstChild("Islands") and Workspace.Islands:FindFirstChild("Elemental Island")
-                local sp = elem and elem:FindFirstChild("StormParts")
-                if sp and #sp:GetChildren() > 0 then
-                    activeList["Storm Elemental Event"] = true
-                end
             end)
             return activeList
         end
@@ -9668,20 +9689,18 @@ if MainTab then
                             elementalSavedCFrame = nil
                         end
                     else
-                        for evName, isSelected in pairs(selectedElementalEvents) do
-                            if isSelected then
-                                local canonicalKey = resolveCanonicalEventKey(evName)
-                                if canonicalKey and isElementalEventActive(canonicalKey) then
-                                    local targetData = ElementalEventState[canonicalKey]
-                                    if targetData and targetData.CFrame then
-                                        local hrp = getHRP()
-                                        if hrp then
-                                            elementalSavedCFrame = hrp.CFrame
-                                            elementalCurrentEvent = canonicalKey
-                                            NotifySuccess("Elemental Event", "Event " .. tostring(canonicalKey) .. " aktif! Teleporting ke lokasi...")
-                                            TeleportTo(targetData.CFrame)
-                                            break
-                                        end
+                        local EVENT_ORDER = {"Storm Elemental Event", "Blizzard Elemental Event", "Volcano Elemental Event"}
+                        for _, canonicalKey in ipairs(EVENT_ORDER) do
+                            if selectedElementalEvents[canonicalKey] and isElementalEventActive(canonicalKey) then
+                                local targetData = ElementalEventState[canonicalKey]
+                                if targetData and targetData.CFrame then
+                                    local hrp = getHRP()
+                                    if hrp then
+                                        elementalSavedCFrame = hrp.CFrame
+                                        elementalCurrentEvent = canonicalKey
+                                        NotifySuccess("Elemental Event", "Event " .. tostring(canonicalKey) .. " aktif! Teleporting ke lokasi...")
+                                        TeleportTo(targetData.CFrame)
+                                        break
                                     end
                                 end
                             end
@@ -9734,6 +9753,10 @@ if MainTab then
                     if not hasSelected then
                         NotifyWarning("Elemental Event", "Pilih minimal 1 event di dropdown!")
                         elementalAutoTPState = false
+                        local opts = Fluent and Fluent.Options
+                        if opts and opts.Toggle_AutoElementalEvent and type(opts.Toggle_AutoElementalEvent.SetValue) == "function" then
+                            pcall(function() opts.Toggle_AutoElementalEvent:SetValue(false) end)
+                        end
                         return
                     end
 
@@ -13862,11 +13885,14 @@ if MainTab then
             return CAVE_ENTRANCE_FALLBACK
         end
 
+        local CLOUDSTONE_VAULT_POS = Vector3.new(202.1820, 678.3551, -5663.9561)
+
         local function isNearMineOrCaveExit(pos)
             if not pos then return false end
-            if (pos - DEPTHS_CENTER).Magnitude <= 350 then return true end
-            if (pos - getCaveEntrancePos()).Magnitude <= 120 then return true end
-            if (pos - RADAR_CHARGER_POS).Magnitude <= 100 then return true end
+            if (pos - DEPTHS_CENTER).Magnitude <= 380 then return true end
+            if (pos - getCaveEntrancePos()).Magnitude <= 220 then return true end
+            if (pos - CLOUDSTONE_VAULT_POS).Magnitude <= 220 then return true end
+            if (pos - RADAR_CHARGER_POS).Magnitude <= 140 then return true end
             return false
         end
 
@@ -13950,7 +13976,56 @@ if MainTab then
             seaMineState.ReturnCF = hrpNow.CFrame
         end
 
+        local function clearSeaMineBlackout()
+            pcall(function()
+                local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                if pgui then
+                    for _, sg in ipairs(pgui:GetChildren()) do
+                        if sg:IsA("ScreenGui") then
+                            local low = sg.Name:lower()
+                            if low == "blackout" or low == "fade" or low == "screenfade" or low == "transition" or low == "curtain" or low == "cavefade" then
+                                sg.Enabled = false
+                                for _, d in ipairs(sg:GetDescendants()) do
+                                    if (d:IsA("Frame") or d:IsA("ImageLabel")) and not d:IsA("UICorner") then
+                                        if d.Size.X.Scale >= 0.7 or d.Size.Y.Scale >= 0.7 or d.Name:lower():find("black") or d.Name:lower():find("fade") then
+                                            d.BackgroundTransparency = 1
+                                            if d:IsA("ImageLabel") then d.ImageTransparency = 1 end
+                                            d.Visible = false
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    local hudGui = pgui:FindFirstChild("HUD")
+                    if hudGui and hudGui:IsA("ScreenGui") then
+                        hudGui.Enabled = true
+                    end
+                end
+            end)
+            pcall(function()
+                local Lighting = game:GetService("Lighting")
+                for _, eff in ipairs(Lighting:GetChildren()) do
+                    if eff:IsA("ColorCorrectionEffect") then
+                        local c = eff.TintColor
+                        if eff.Brightness <= -0.45 or (c.R < 0.2 and c.G < 0.2 and c.B < 0.2) then
+                            eff.Brightness = 0
+                            eff.TintColor = Color3.new(1, 1, 1)
+                        end
+                    elseif eff:IsA("BlurEffect") and eff.Size >= 18 then
+                        local nLow = eff.Name:lower()
+                        if nLow:find("black") or nLow:find("fade") or nLow:find("mine") or nLow:find("cave") or nLow:find("trans") then
+                            eff.Size = 0
+                        end
+                    end
+                end
+            end)
+        end
+
         local function snapBackIfDisplacedToExit()
+            if os.clock() <= (seaMineState.PostReturnGuardUntil or 0) then
+                clearSeaMineBlackout()
+            end
             if not seaMineState.ReturnCF then return false end
             local hrpNow = getHRP()
             if not hrpNow then return false end
@@ -14055,7 +14130,8 @@ if MainTab then
             end
 
             updateSeaMineStatusUI("Outside Cave, Returning...")
-            task.wait(0.85)
+            task.wait(1.1)
+            clearSeaMineBlackout()
         end
 
         local function setFluentToggleValue(idx, val)
@@ -14232,7 +14308,7 @@ if MainTab then
                 resumeFishingAfterSeaMine()
                 return
             end
-            local inDepthsOrCharger = inDepthsNow or (hrpNow.Position - RADAR_CHARGER_POS).Magnitude <= 140
+            local inDepthsOrCharger = inDepthsNow or isNearMineOrCaveExit(hrpNow.Position)
             if not seaMineState.PendingReturn and not inDepthsOrCharger then
                 resumeFishingAfterSeaMine()
                 return
@@ -14262,25 +14338,40 @@ if MainTab then
             local hrpAfter = getHRP()
             if hrpAfter and (hrpAfter.Position - retPos).Magnitude > 20 then
                 teleportToSavedSpot(seaMineState.ReturnCF)
-                local verifyEnd = os.clock() + 1.8
+                local verifyEnd = os.clock() + 2.4
                 while seaMineState.AutoMine and os.clock() < verifyEnd do
+                    clearSeaMineBlackout()
                     task.wait(0.2)
                     local hCheck = getHRP()
-                    if hCheck and (hCheck.Position - retPos).Magnitude > 35 and not isCharacterWalking() then
+                    if hCheck and (hCheck.Position - retPos).Magnitude > 25 and not isCharacterWalking() then
                         TeleportTo(seaMineState.ReturnCF)
                     end
                 end
                 seaMineState.PendingReturn = false
                 local afterHRP = getHRP()
                 seaMineState.GuardPrevPos = afterHRP and afterHRP.Position or retPos
-                seaMineState.PostReturnGuardUntil = os.clock() + 10
+                seaMineState.PostReturnGuardUntil = os.clock() + 14
                 if inDepthsNow then
                     NotifyInfo("Sea Mine", "Finished mining! Exited cave and returned to fishing spot.")
                 end
             else
                 seaMineState.PendingReturn = false
             end
+            clearSeaMineBlackout()
             resumeFishingAfterSeaMine()
+            local savedRetCF = seaMineState.ReturnCF
+            task.spawn(function()
+                for _ = 1, 20 do
+                    clearSeaMineBlackout()
+                    if seaMineState.AutoMine and savedRetCF and os.clock() <= (seaMineState.PostReturnGuardUntil or 0) then
+                        local hSweep = getHRP()
+                        if hSweep and (hSweep.Position - savedRetCF.Position).Magnitude > 35 and isNearMineOrCaveExit(hSweep.Position) and not isCharacterWalking() then
+                            TeleportTo(savedRetCF)
+                        end
+                    end
+                    task.wait(0.2)
+                end
+            end)
         end
 
         local function waitWithReturnGuard(totalSec)
@@ -14612,11 +14703,15 @@ if MainTab then
                                 teleportToSavedSpot(retCF)
                             end
                             resumeFishingAfterSeaMine()
+                            clearSeaMineBlackout()
                         end)
                     elseif seaMineState.PausedFishing then
                         task.spawn(function()
+                            clearSeaMineBlackout()
                             resumeFishingAfterSeaMine()
                         end)
+                    else
+                        clearSeaMineBlackout()
                     end
                     updateSeaMineStatusUI("Idle")
                     NotifyInfo("Sea Mine", "Auto Sea Mine OFF.")
@@ -16660,12 +16755,13 @@ if MainTab then
             Voidspire = false,
             WitherBusy = false,
             VoidBusy = false,
+            ActiveVoidSid = nil,
+            VoidThread = nil,
+            LastWitherPayload = nil,
+            WitherHooked = false,
+            VoidHooked = false,
             LastResult = "None",
             Status = "Idle",
-            WitherOrigPlay = nil,
-            WitherCtrl = nil,
-            VoidOrigPlay = nil,
-            VoidCtrl = nil,
         }
 
         local RodCraftingParagraph = Section_MainTab_RodCrafting:AddParagraph({
@@ -16686,222 +16782,289 @@ if MainTab then
             end)
         end
 
-        local function getOneWayLatency()
-            local pingMs = 60
-            pcall(function()
-                pingMs = Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-            end)
-            return math.clamp((tonumber(pingMs) or 60) / 2000, 0.008, 0.5)
+        local function getCraftRemote(kind, name)
+            local prefixed = kind .. "/" .. name
+            return GetServerRemote(prefixed) or GetServerRemote(name)
         end
 
-        local function restoreCraftUIAndHUD()
-            pcall(function()
-                local CoreGui = game:GetService("StarterGui")
-                pcall(function() CoreGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true) end)
-                pcall(function() CoreGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true) end)
-                pcall(function() CoreGui:SetCore("TopbarEnabled", true) end)
+        local function getVIM()
+            local ok, vim = pcall(function()
+                local s = game:GetService("VirtualInputManager")
+                return (type(cloneref) == "function") and cloneref(s) or s
             end)
-            pcall(function()
-                local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
-                local blackout = pgui and pgui:FindFirstChild("Blackout")
-                if blackout and blackout:IsA("ScreenGui") then
-                    blackout.Enabled = false
-                    local inner = blackout:FindFirstChild("Blackout")
-                    if inner then inner.BackgroundTransparency = 0 end
-                end
-                local rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
-                if rcg and rcg:IsA("ScreenGui") then
-                    rcg.Enabled = false
-                end
-            end)
-            pcall(function()
-                local ps = LocalPlayer and LocalPlayer:FindFirstChild("PlayerScripts")
-                local pm = ps and ps:FindFirstChild("PlayerModule")
-                if pm and pm:IsA("ModuleScript") then
-                    local ok, mod = pcall(require, pm)
-                    if ok and mod and mod.GetControls then
-                        local ctrl = mod:GetControls()
-                        if ctrl and ctrl.Enable then ctrl:Enable() end
-                    end
-                end
-            end)
-            pcall(function()
-                local pps = game:GetService("ProximityPromptService")
-                pps.Enabled = true
-            end)
-            pcall(function()
-                local gcMod = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("GuiControl")
-                if gcMod and gcMod:IsA("ModuleScript") then
-                    local ok, gc = pcall(require, gcMod)
-                    if ok and type(gc) == "table" then
-                        if gc.Unlock then pcall(function() gc:Unlock() end) end
-                        if gc.SetHUDVisibility then pcall(function() gc:SetHUDVisibility(true) end) end
-                    end
-                end
-            end)
+            return ok and vim or nil
         end
 
-        local function runVisibleWitheringBot(p17)
-            if CraftAutoState.WitherBusy then return end
+        local function getGuiObjectScreenCenter(guiObj, screenGui)
+            if not guiObj or not guiObj:IsA("GuiObject") or guiObj.AbsoluteSize.X <= 0 or guiObj.AbsoluteSize.Y <= 0 then
+                local cam = workspace.CurrentCamera
+                local vp = cam and cam.ViewportSize or Vector2.new(1000, 600)
+                return vp.X * 0.5, vp.Y * 0.5
+            end
+            local cx = guiObj.AbsolutePosition.X + guiObj.AbsoluteSize.X * 0.5
+            local cy = guiObj.AbsolutePosition.Y + guiObj.AbsoluteSize.Y * 0.5
+            if screenGui and screenGui:IsA("ScreenGui") and not screenGui.IgnoreGuiInset then
+                local okIn, inset = pcall(function() return game:GetService("GuiService"):GetGuiInset() end)
+                if okIn and inset then
+                    cx = cx + inset.X
+                    cy = cy + inset.Y
+                end
+            end
+            return cx, cy
+        end
+
+        local function startWitheringSession(payload)
+            if type(payload) == "table" then
+                CraftAutoState.LastWitherPayload = payload
+            end
+            if not CraftAutoState.Withering or CraftAutoState.WitherBusy then return end
             CraftAutoState.WitherBusy = true
-            local barCount = (type(p17) == "table" and tonumber(p17.BarCount)) or (type(p17) == "table" and type(p17.Bars) == "table" and #p17.Bars) or 4
-            local slots = (barCount == 8) and {"1", "2", "3", "4", "5", "6", "7", "8"} or {"1", "3", "5", "7"}
 
-            pcall(function()
-                local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
-                local waitGuiEnd = os.clock() + 12
-                local rcg = nil
-                while os.clock() < waitGuiEnd and CraftAutoState.Withering do
-                    rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
-                    if rcg and rcg:IsA("ScreenGui") and rcg.Enabled then break end
-                    RunService.RenderStepped:Wait()
-                end
-                if not (rcg and rcg.Enabled and CraftAutoState.Withering) then return end
-
-                local main = rcg:FindFirstChild("Main")
-                local overlay = rcg:FindFirstChild("Overlay")
-                if not main then return end
-
-                updateCraftStatusUI("Withering UI ready (waiting fade)...")
-                local unlockAt = os.clock() + 2.18
-                while os.clock() < unlockAt and rcg.Enabled and CraftAutoState.Withering do
-                    RunService.RenderStepped:Wait()
-                end
-
-                local okVim, vim = pcall(function()
-                    local s = game:GetService("VirtualInputManager")
-                    return (type(cloneref) == "function") and cloneref(s) or s
-                end)
-                vim = okVim and vim or nil
-
-                local function triggerHit(useMouseFallback)
-                    pcall(function()
-                        local tb = UserInputService:GetFocusedTextBox()
-                        if tb then tb:ReleaseFocus() end
-                    end)
-                    local cam = workspace.CurrentCamera
-                    local cx = cam and (cam.ViewportSize.X * 0.5) or 500
-                    local cy = cam and (cam.ViewportSize.Y * 0.5) or 300
-                    if vim then
-                        if not useMouseFallback then
-                            pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game) end)
-                            task.delay(0.025, function()
-                                pcall(function() vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
-                            end)
-                        else
-                            if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-                                pcall(function() vim:SendTouchEvent(99, 0, cx, cy) end)
-                                task.delay(0.025, function()
-                                    pcall(function() vim:SendTouchEvent(99, 2, cx, cy) end)
-                                end)
-                            else
-                                pcall(function() vim:SendMouseButtonEvent(cx, cy, 0, true, game, 0) end)
-                                task.delay(0.025, function()
-                                    pcall(function() vim:SendMouseButtonEvent(cx, cy, 0, false, game, 0) end)
-                                end)
-                            end
-                        end
-                    elseif type(keypress) == "function" then
-                        pcall(keypress, 0x20)
-                        if type(keyrelease) == "function" then
-                            task.delay(0.025, function() pcall(keyrelease, 0x20) end)
-                        end
-                    end
-                end
-
-                local prevPosBySlot = {}
-                local lastFireBySlot = {}
-                local attemptBySlot = {}
-                local deadline = os.clock() + ((type(p17) == "table" and tonumber(p17.DurationSeconds)) or 25) + 12
-
-                while rcg.Parent and rcg.Enabled and CraftAutoState.Withering and os.clock() < deadline do
-                    local activeIdx = nil
-                    local activeFrame = nil
-                    for k, slotName in ipairs(slots) do
-                        local f = main:FindFirstChild(slotName)
-                        local ba = f and f:FindFirstChild("BoostAmount")
-                        if ba and ba.Visible then
-                            activeIdx = k
-                            activeFrame = f
+            task.spawn(function()
+                pcall(function()
+                    local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                    local waitGuiEnd = os.clock() + 15
+                    local rcg = nil
+                    while os.clock() < waitGuiEnd and CraftAutoState.Withering do
+                        pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                        rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
+                        if rcg and rcg:IsA("ScreenGui") and rcg.Enabled then
                             break
                         end
+                        RunService.RenderStepped:Wait()
                     end
 
-                    if activeIdx and activeFrame then
-                        local cg = activeFrame:FindFirstChild("CanvasGroup")
-                        local inner = cg and cg:FindFirstChild("InnerBar")
-                        if inner then
-                            local pos = inner.Size.Y.Scale
-                            local prev = prevPosBySlot[activeIdx]
-                            prevPosBySlot[activeIdx] = pos
+                    if not (rcg and rcg:IsA("ScreenGui") and rcg.Enabled and CraftAutoState.Withering) then
+                        return
+                    end
 
-                            local barTbl = (type(p17) == "table" and type(p17.Bars) == "table") and p17.Bars[activeIdx] or nil
-                            local speed = (type(barTbl) == "table" and tonumber(barTbl.Speed)) or 0.75
-                            if speed < 0.15 then speed = 0.75 end
-                            local oneWay = getOneWayLatency()
-                            local ratio = math.clamp(oneWay / speed, 0.02, 1.85)
-                            local targetPhase = (1.0 - ratio) % 2
-                            local wantFalling = targetPhase > 1.0
-                            local triggerPos = wantFalling and math.clamp(2.0 - targetPhase, 0.05, 0.96) or math.clamp(targetPhase, 0.05, 0.96)
+                    local main = rcg:FindFirstChild("Main")
+                    local overlay = rcg:FindFirstChild("Overlay")
+                    if not main then return end
 
-                            local isRising = (prev ~= nil and pos > prev + 0.0005)
-                            local isFalling = (prev ~= nil and pos < prev - 0.0005)
-                            local hitReady = false
-                            if wantFalling then
-                                hitReady = (isFalling and pos <= triggerPos) or pos <= 0.04
-                            else
-                                hitReady = (isRising and pos >= triggerPos) or pos >= 0.985
+                    local p = CraftAutoState.LastWitherPayload
+                    local visibleSlots = {}
+                    for idxNum = 1, 8 do
+                        local slotName = tostring(idxNum)
+                        local f = main:FindFirstChild(slotName)
+                        if f and f:IsA("GuiObject") and f.Visible then
+                            table.insert(visibleSlots, { name = slotName, frame = f })
+                        end
+                    end
+                    if #visibleSlots == 0 then
+                        local f2 = main:FindFirstChild("2")
+                        local hasEight = (f2 and f2:IsA("GuiObject") and f2.Visible)
+                            or (type(p) == "table" and tonumber(p.BarCount) == 8)
+                            or (type(p) == "table" and type(p.Bars) == "table" and #p.Bars == 8)
+                        local fallbackNames = hasEight and {"1", "2", "3", "4", "5", "6", "7", "8"} or {"1", "3", "5", "7"}
+                        for _, slotName in ipairs(fallbackNames) do
+                            local f = main:FindFirstChild(slotName)
+                            if f then
+                                table.insert(visibleSlots, { name = slotName, frame = f })
                             end
+                        end
+                    end
+                    if #visibleSlots == 0 then return end
 
-                            local retryGap = math.max(0.45, oneWay * 2 + 0.25)
-                            local nowClock = os.clock()
-                            if hitReady and (nowClock - (lastFireBySlot[activeIdx] or 0)) >= retryGap then
-                                lastFireBySlot[activeIdx] = nowClock
-                                local att = (attemptBySlot[activeIdx] or 0) + 1
-                                attemptBySlot[activeIdx] = att
-                                triggerHit(att % 2 == 0)
-                                updateCraftStatusUI(string.format("Withering Bar %d/%d", activeIdx, #slots))
+                    updateCraftStatusUI("Withering UI active (syncing bar)...")
+
+                    local vim = getVIM()
+                    local isMobileDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+                    local function triggerWitheringHit(attempt)
+                        pcall(function()
+                            local tb = UserInputService:GetFocusedTextBox()
+                            if tb then tb:ReleaseFocus() end
+                        end)
+                        local cx, cy = getGuiObjectScreenCenter(main, rcg)
+                        if vim then
+                            if isMobileDevice then
+                                if attempt == 1 then
+                                    pcall(function() vim:SendTouchEvent(7, 0, cx, cy) end)
+                                    task.delay(0.02, function()
+                                        pcall(function() vim:SendTouchEvent(7, 2, cx, cy) end)
+                                    end)
+                                else
+                                    pcall(function() vim:SendMouseButtonEvent(cx, cy, 0, true, game, 0) end)
+                                    task.delay(0.02, function()
+                                        pcall(function() vim:SendMouseButtonEvent(cx, cy, 0, false, game, 0) end)
+                                    end)
+                                end
+                            else
+                                if attempt % 2 == 1 then
+                                    pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game) end)
+                                    task.delay(0.02, function()
+                                        pcall(function() vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
+                                    end)
+                                else
+                                    pcall(function() vim:SendMouseButtonEvent(cx, cy, 0, true, game, 0) end)
+                                    task.delay(0.02, function()
+                                        pcall(function() vim:SendMouseButtonEvent(cx, cy, 0, false, game, 0) end)
+                                    end)
+                                end
+                            end
+                        elseif type(keypress) == "function" then
+                            pcall(keypress, 0x20)
+                            if type(keyrelease) == "function" then
+                                task.delay(0.02, function() pcall(keyrelease, 0x20) end)
                             end
                         end
                     end
 
-                    RunService.RenderStepped:Wait()
-                end
+                    local function findInnerBar(slotFrame)
+                        local cg = slotFrame:FindFirstChild("CanvasGroup")
+                        if not cg then return nil end
+                        local inner = cg:FindFirstChild("InnerBar")
+                        if inner and inner:IsA("GuiObject") then return inner end
+                        for _, ch in ipairs(cg:GetChildren()) do
+                            if ch:IsA("GuiObject") and not ch:IsA("UICorner") then
+                                return ch
+                            end
+                        end
+                        return nil
+                    end
 
-                local scoreLbl = overlay and overlay:FindFirstChild("Score")
-                if scoreLbl and scoreLbl:IsA("TextLabel") and type(scoreLbl.Text) == "string" and scoreLbl.Text ~= "" then
-                    CraftAutoState.LastResult = "Withering " .. scoreLbl.Text:gsub("^Score:%s*", "")
-                else
-                    CraftAutoState.LastResult = "Withering Done"
-                end
+                    local slotTrack = {}
+                    local lastFireBySlot = {}
+                    local attemptBySlot = {}
+                    local prevClock = os.clock()
+                    local dur = (type(p) == "table" and tonumber(p.DurationSeconds)) or 30
+                    local deadline = os.clock() + dur + 15
+
+                    while rcg.Parent and rcg.Enabled and CraftAutoState.Withering and os.clock() < deadline do
+                        local nowClock = os.clock()
+                        local dt = math.clamp(nowClock - prevClock, 0.001, 0.1)
+                        prevClock = nowClock
+
+                        local movingIdx = nil
+                        local movingPos = nil
+                        local movingVel = nil
+                        local boostIdx = nil
+
+                        for k, entry in ipairs(visibleSlots) do
+                            local f = entry.frame
+                            if f and f.Parent and f.Visible then
+                                local inner = findInnerBar(f)
+                                if inner then
+                                    local pos = inner.Size.Y.Scale
+                                    local st = slotTrack[k]
+                                    if not st then
+                                        st = { startPos = pos, prevPos = pos, moved = false, emaVel = nil, moving = false }
+                                        slotTrack[k] = st
+                                    else
+                                        local delta = pos - st.prevPos
+                                        if not st.moved and math.abs(pos - st.startPos) > 0.004 then
+                                            st.moved = true
+                                        end
+                                        local instVel = delta / dt
+                                        st.instVel = instVel
+                                        st.moving = math.abs(delta) > 0.0004
+                                        if st.moved then
+                                            if instVel > 0.03 then
+                                                st.emaVel = st.emaVel and (st.emaVel * 0.6 + instVel * 0.4) or instVel
+                                            elseif instVel < -0.04 then
+                                                st.emaVel = nil
+                                            end
+                                        end
+                                        st.prevPos = pos
+
+                                        if st.moving and st.moved then
+                                            movingIdx = k
+                                            movingPos = pos
+                                            movingVel = st.emaVel
+                                        end
+                                    end
+                                end
+                                local ba = f:FindFirstChild("BoostAmount")
+                                if ba and ba.Visible and not boostIdx then
+                                    boostIdx = k
+                                end
+                            end
+                        end
+
+                        local targetIdx = movingIdx or boostIdx
+                        local targetTrack = targetIdx and slotTrack[targetIdx]
+                        if targetIdx and targetTrack and targetTrack.moved then
+                            local pos = movingPos or targetTrack.prevPos
+                            local emaVel = movingVel or targetTrack.emaVel
+                            local instVel = targetTrack.instVel or 0
+                            local hitReady = false
+                            if instVel >= -0.02 then
+                                if pos >= 0.976 then
+                                    hitReady = true
+                                elseif emaVel and emaVel > 0.05 and pos >= 0.92 then
+                                    local timeToPeak = (1.0 - pos) / emaVel
+                                    hitReady = timeToPeak <= 0.012
+                                end
+                            end
+
+                            if hitReady and (nowClock - (lastFireBySlot[targetIdx] or 0)) >= 0.40 then
+                                lastFireBySlot[targetIdx] = nowClock
+                                local att = (attemptBySlot[targetIdx] or 0) + 1
+                                attemptBySlot[targetIdx] = att
+                                triggerWitheringHit(att)
+                                updateCraftStatusUI(string.format("Withering Bar %d/%d", targetIdx, #visibleSlots))
+                            end
+                        end
+
+                        RunService.RenderStepped:Wait()
+                    end
+
+                    local scoreLbl = overlay and overlay:FindFirstChild("Score")
+                    if scoreLbl and scoreLbl:IsA("TextLabel") and type(scoreLbl.Text) == "string" and scoreLbl.Text ~= "" then
+                        CraftAutoState.LastResult = "Withering " .. scoreLbl.Text:gsub("^Score:%s*", "")
+                    else
+                        CraftAutoState.LastResult = "Withering Done"
+                    end
+                end)
+
+                CraftAutoState.WitherBusy = false
+                updateCraftStatusUI(CraftAutoState.Withering and "Armed" or "Idle")
             end)
-
-            CraftAutoState.WitherBusy = false
-            updateCraftStatusUI(CraftAutoState.Withering and "Armed" or "Idle")
         end
 
-        local function setWitheringAuto(enabled)
+        local function hookWitheringAuto(enabled)
             CraftAutoState.Withering = enabled
-            pcall(function()
-                local ctrlFolder = ReplicatedStorage:FindFirstChild("Controllers")
-                local mod = ctrlFolder and ctrlFolder:FindFirstChild("RodCraftingMinigameController")
-                if not mod or not mod:IsA("ModuleScript") then return end
-                local ok, ctrl = pcall(require, mod)
-                if not ok or type(ctrl) ~= "table" then return end
-
-                if not CraftAutoState.WitherOrigPlay and type(ctrl.Play) == "function" then
-                    CraftAutoState.WitherOrigPlay = ctrl.Play
-                    CraftAutoState.WitherCtrl = ctrl
-                    ctrl.Play = function(self, p17)
-                        if CraftAutoState.Withering then
-                            task.spawn(runVisibleWitheringBot, p17)
-                        end
-                        if CraftAutoState.WitherOrigPlay then
-                            return CraftAutoState.WitherOrigPlay(self, p17)
-                        end
+            if enabled and not CraftAutoState.WitherHooked then
+                CraftAutoState.WitherHooked = true
+                pcall(function()
+                    local rePlay = getCraftRemote("RE", "PlayRodCraftingMinigame")
+                    if rePlay and rePlay:IsA("RemoteEvent") then
+                        rePlay.OnClientEvent:Connect(function(payload)
+                            startWitheringSession(payload)
+                        end)
                     end
-                end
-            end)
+                end)
+                pcall(function()
+                    local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                    if pgui then
+                        local function watchGui(gui)
+                            if gui and gui.Name == "RodCraftingGame" and gui:IsA("ScreenGui") then
+                                if gui.Enabled and CraftAutoState.Withering then
+                                    startWitheringSession(CraftAutoState.LastWitherPayload)
+                                end
+                                gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+                                    if gui.Enabled and CraftAutoState.Withering then
+                                        startWitheringSession(CraftAutoState.LastWitherPayload)
+                                    end
+                                end)
+                            end
+                        end
+                        watchGui(pgui:FindFirstChild("RodCraftingGame"))
+                        pgui.ChildAdded:Connect(watchGui)
+                    end
+                end)
+            end
+
+            if enabled then
+                pcall(function()
+                    local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                    local rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
+                    if rcg and rcg:IsA("ScreenGui") and rcg.Enabled then
+                        startWitheringSession(CraftAutoState.LastWitherPayload)
+                    end
+                end)
+            end
             updateCraftStatusUI(enabled and "Armed" or "Idle")
         end
 
@@ -16913,26 +17076,44 @@ if MainTab then
                     table.insert(perLane[note.Lane], note)
                 end
             end
+
             local events = {}
             for lane, list in pairs(perLane) do
                 table.sort(list, function(a, b) return a.Time < b.Time end)
+                local prevPressT = nil
                 for i, note in ipairs(list) do
-                    table.insert(events, { Time = note.Time, Lane = lane, Down = true })
+                    local pressT = note.Time
+                    if prevPressT and (pressT - prevPressT) < 0.095 then
+                        pressT = prevPressT + 0.095
+                    end
+                    prevPressT = pressT
+
                     local nextNote = list[i + 1]
-                    local nextTime = nextNote and nextNote.Time or nil
+                    local nextPressT = nextNote and nextNote.Time or nil
+                    if nextPressT and nextPressT < pressT + 0.095 then
+                        nextPressT = pressT + 0.095
+                    end
+                    table.insert(events, { Time = pressT, Lane = lane, Down = true, NoteTime = note.Time })
+
                     local relT
                     if type(note.Length) == "number" and note.Length > 0 then
-                        relT = note.Time + note.Length + 0.008
-                        if nextTime and relT > nextTime - 0.015 then
-                            relT = math.max(note.Time + 0.015, nextTime - 0.015)
+                        relT = note.Time + note.Length
+                        if nextPressT and relT > nextPressT - 0.030 then
+                            relT = math.max(pressT + 0.035, nextPressT - 0.030)
                         end
                     else
-                        local maxRel = nextTime and (nextTime - 0.015) or (note.Time + 0.035)
-                        relT = math.max(note.Time + 0.012, math.min(note.Time + 0.035, maxRel))
+                        local tapHold = 0.085
+                        if nextPressT then
+                            local safeRoom = nextPressT - pressT
+                            relT = pressT + math.min(tapHold, math.max(0.035, safeRoom * 0.55))
+                        else
+                            relT = pressT + tapHold
+                        end
                     end
-                    table.insert(events, { Time = relT, Lane = lane, Down = false })
+                    table.insert(events, { Time = relT, Lane = lane, Down = false, NoteTime = note.Time })
                 end
             end
+
             table.sort(events, function(a, b)
                 if math.abs(a.Time - b.Time) > 1e-6 then return a.Time < b.Time end
                 if a.Down ~= b.Down then return not a.Down end
@@ -16941,191 +17122,268 @@ if MainTab then
             return events
         end
 
-        local function runVisibleVoidspireBot(payload)
+        local function startVoidspireRhythm(payload)
             if type(payload) ~= "table" or type(payload.SessionId) ~= "string" or type(payload.Notes) ~= "table" then
                 return
             end
-            if CraftAutoState.VoidBusy then return end
-            CraftAutoState.VoidBusy = true
+            if not CraftAutoState.Voidspire then return end
+            if CraftAutoState.VoidBusy and CraftAutoState.ActiveVoidSid == payload.SessionId then
+                return
+            end
+
+            if CraftAutoState.VoidThread then
+                pcall(function() task.cancel(CraftAutoState.VoidThread) end)
+                CraftAutoState.VoidThread = nil
+            end
 
             local sid = payload.SessionId
             local events = buildVoidspireNoteEvents(payload.Notes)
-            local ended = false
-            local finalResult = nil
-            local endConn = nil
+            if #events == 0 then return end
 
-            pcall(function()
-                local reEnded = GetServerRemote("RE/RhythmMinigameEnded") or (net and net:FindFirstChild("RE/RhythmMinigameEnded"))
-                if reEnded and reEnded:IsA("RemoteEvent") then
-                    endConn = reEnded.OnClientEvent:Connect(function(esid, res)
-                        if esid == sid then
-                            ended = true
-                            if type(res) == "table" then finalResult = res end
+            CraftAutoState.VoidBusy = true
+            CraftAutoState.ActiveVoidSid = sid
+
+            CraftAutoState.VoidThread = task.spawn(function()
+                local ended = false
+                local finalResult = nil
+                local endConn = nil
+
+                pcall(function()
+                    local reEnded = getCraftRemote("RE", "RhythmMinigameEnded")
+                    if reEnded and reEnded:IsA("RemoteEvent") then
+                        endConn = reEnded.OnClientEvent:Connect(function(esid, res)
+                            if esid == sid then
+                                ended = true
+                                if type(res) == "table" then finalResult = res end
+                            end
+                        end)
+                    end
+
+                    updateCraftStatusUI("Voidspire loading UI...")
+                    local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                    local ss = game:GetService("SoundService")
+                    local waitReady = os.clock() + 45
+                    local rg = nil
+                    local top = nil
+                    local musicObj = nil
+
+                    local function findRhythmMusic()
+                        if musicObj and musicObj.Parent and musicObj:IsA("Sound") then return musicObj end
+                        local s1 = ss and ss:FindFirstChild("RhythmMinigameMusic", true)
+                        if s1 and s1:IsA("Sound") then return s1 end
+                        return nil
+                    end
+
+                    while os.clock() < waitReady and not ended and CraftAutoState.Voidspire do
+                        if CraftAutoState.ActiveVoidSid ~= sid then return end
+                        pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                        rg = pgui and pgui:FindFirstChild("RhythmMinigame")
+                        top = rg and rg:FindFirstChild("Top")
+                        musicObj = findRhythmMusic()
+                        if rg and rg:IsA("ScreenGui") and rg.Enabled and top and top.Visible then
+                            break
                         end
-                    end)
-                end
-
-                updateCraftStatusUI("Voidspire loading UI...")
-                local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
-                local waitGui = os.clock() + 45
-                local rg, top = nil, nil
-                local prevFrameClock = os.clock()
-                local frameDt = 0.016
-                while os.clock() < waitGui and not ended and CraftAutoState.Voidspire do
-                    local curClock = os.clock()
-                    frameDt = curClock - prevFrameClock
-                    prevFrameClock = curClock
-                    pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
-                    rg = pgui and pgui:FindFirstChild("RhythmMinigame")
-                    top = rg and rg:FindFirstChild("Top")
-                    if rg and rg:IsA("ScreenGui") and rg.Enabled and top and top.Visible then
-                        break
-                    end
-                    RunService.RenderStepped:Wait()
-                end
-
-                if not (rg and rg.Enabled and top and top.Visible) or ended or not CraftAutoState.Voidspire then
-                    return
-                end
-
-                local estStartAt = workspace:GetServerTimeNow() - math.clamp(frameDt * 0.5, 0.004, 0.03)
-                local oneWay = math.clamp(getOneWayLatency(), 0.008, 0.5)
-                local lead = math.clamp(oneWay * 0.45, 0.005, 0.016)
-                updateCraftStatusUI("Perfecting Voidspire (" .. tostring(#payload.Notes) .. " notes)...")
-
-                local okVim, vim = pcall(function()
-                    local s = game:GetService("VirtualInputManager")
-                    return (type(cloneref) == "function") and cloneref(s) or s
-                end)
-                vim = okVim and vim or nil
-
-                local LANE_KEYS = { Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.K, Enum.KeyCode.L }
-                local LANE_VK = { 0x41, 0x53, 0x4B, 0x4C }
-                local heldLanes = {}
-                local useTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-                local touchChecked = false
-                local touchFolder = rg:FindFirstChild("Touch")
-
-                local function getPadPos(lane)
-                    local lf = touchFolder and touchFolder:FindFirstChild("Lane" .. tostring(lane))
-                    if lf and lf:IsA("GuiObject") then
-                        return lf.AbsolutePosition.X + lf.AbsoluteSize.X * 0.5, lf.AbsolutePosition.Y + lf.AbsoluteSize.Y * 0.5
-                    end
-                    return nil, nil
-                end
-
-                local function sendLane(lane, down)
-                    heldLanes[lane] = down or nil
-                    if useTouch and vim then
-                        local tx, ty = getPadPos(lane)
-                        if tx and ty then
-                            pcall(function() vim:SendTouchEvent(lane + 20, down and 0 or 2, tx, ty) end)
-                            return
+                        if musicObj and musicObj.IsPlaying and musicObj.TimePosition >= 0.01 then
+                            break
                         end
+                        RunService.RenderStepped:Wait()
                     end
-                    if vim and LANE_KEYS[lane] then
-                        pcall(function() vim:SendKeyEvent(down, LANE_KEYS[lane], false, game) end)
-                    elseif down and type(keypress) == "function" and LANE_VK[lane] then
-                        pcall(keypress, LANE_VK[lane])
-                    elseif (not down) and type(keyrelease) == "function" and LANE_VK[lane] then
-                        pcall(keyrelease, LANE_VK[lane])
+
+                    if not (rg and rg.Parent and rg.Enabled) or ended or not CraftAutoState.Voidspire then
+                        return
                     end
-                end
 
-                local evIdx = 1
-                local totalEv = #events
-                local firstPressLane = nil
-                local firstPressAt = nil
+                    local initialMusicPos = (musicObj and musicObj:IsA("Sound") and musicObj.IsPlaying) and musicObj.TimePosition or 0
+                    local fallbackStartAt = workspace:GetServerTimeNow() - initialMusicPos - 0.008
+                    local function getSongTime()
+                        if not musicObj or not musicObj.Parent then
+                            musicObj = findRhythmMusic()
+                        end
+                        if musicObj and musicObj.Parent and musicObj:IsA("Sound") and musicObj.IsPlaying and musicObj.TimePosition > 0.01 then
+                            fallbackStartAt = workspace:GetServerTimeNow() - musicObj.TimePosition
+                            return musicObj.TimePosition
+                        end
+                        return workspace:GetServerTimeNow() - fallbackStartAt
+                    end
 
-                while not ended and CraftAutoState.Voidspire and evIdx <= totalEv do
-                    if not rg.Parent or not rg.Enabled or not top.Visible then break end
+                    updateCraftStatusUI("Perfecting Voidspire (" .. tostring(#payload.Notes) .. " notes)...")
 
-                    if not touchChecked and firstPressLane and (os.clock() - firstPressAt) >= 0.03 then
-                        touchChecked = true
-                        if touchFolder and touchFolder.Visible then
-                            local lf = touchFolder:FindFirstChild("Lane" .. tostring(firstPressLane))
-                            local pad = lf and lf:FindFirstChild("Pad")
-                            if pad and pad.BackgroundTransparency > 0.75 then
-                                useTouch = not useTouch
+                    local vim = getVIM()
+                    local GuiSvc = game:GetService("GuiService")
+                    local LANE_KEYS = { Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.K, Enum.KeyCode.L }
+                    local LANE_VK = { 0x41, 0x53, 0x4B, 0x4C }
+                    local heldLanes = {}
+                    local useTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+                    local touchFallbackChecked = false
+
+                    local function getTouchCoords(lane)
+                        local touchFolder = rg:FindFirstChild("Touch")
+                        local lf = touchFolder and touchFolder:FindFirstChild("Lane" .. tostring(lane))
+                        if lf and lf:IsA("GuiObject") and lf.AbsoluteSize.X > 0 and lf.AbsoluteSize.Y > 0 then
+                            local pad = lf:FindFirstChild("Pad")
+                            local targetGui = (pad and pad:IsA("GuiObject") and pad.AbsoluteSize.X > 0) and pad or lf
+                            return getGuiObjectScreenCenter(targetGui, rg)
+                        end
+                        if touchFolder and touchFolder:IsA("GuiObject") and touchFolder.AbsoluteSize.X > 0 and touchFolder.AbsoluteSize.Y > 0 then
+                            local gx = touchFolder.AbsolutePosition.X + touchFolder.AbsoluteSize.X * ((lane - 0.5) / 4) + math.random(-5, 5)
+                            local gy = touchFolder.AbsolutePosition.Y + touchFolder.AbsoluteSize.Y * 0.5 + math.random(-5, 5)
+                            if not rg.IgnoreGuiInset then
+                                local okIn, inset = pcall(function() return GuiSvc:GetGuiInset() end)
+                                if okIn and inset then
+                                    gx = gx + inset.X
+                                    gy = gy + inset.Y
+                                end
+                            end
+                            return gx, gy
+                        end
+                        return nil, nil
+                    end
+
+                    local function sendLane(lane, down, forceTouchMode)
+                        local touchMode = (forceTouchMode ~= nil) and forceTouchMode or useTouch
+                        heldLanes[lane] = down or nil
+                        if down then
+                            pcall(function()
+                                local tb = UserInputService:GetFocusedTextBox()
+                                if tb then tb:ReleaseFocus() end
+                            end)
+                        end
+                        if touchMode and vim then
+                            local tx, ty = getTouchCoords(lane)
+                            if tx and ty then
+                                pcall(function() vim:SendTouchEvent(lane - 1, down and 0 or 2, tx, ty) end)
+                                return
                             end
                         end
-                    end
-
-                    local t = workspace:GetServerTimeNow() - estStartAt + lead
-                    while evIdx <= totalEv and t >= events[evIdx].Time do
-                        local cur = events[evIdx]
-                        if cur.Down and not firstPressLane then
-                            firstPressLane = cur.Lane
-                            firstPressAt = os.clock()
+                        if vim and LANE_KEYS[lane] then
+                            pcall(function() vim:SendKeyEvent(down, LANE_KEYS[lane], false, game) end)
+                        elseif down and type(keypress) == "function" and LANE_VK[lane] then
+                            pcall(keypress, LANE_VK[lane])
+                        elseif (not down) and type(keyrelease) == "function" and LANE_VK[lane] then
+                            pcall(keyrelease, LANE_VK[lane])
                         end
-                        sendLane(cur.Lane, cur.Down)
-                        evIdx = evIdx + 1
                     end
-                    RunService.RenderStepped:Wait()
-                end
 
-                for lane = 1, 4 do
-                    if heldLanes[lane] then
-                        sendLane(lane, false)
+                    local evIdx = 1
+                    local totalEv = #events
+                    local firstPressLane = nil
+                    local firstPressAt = nil
+                    local firstPressUsedTouch = useTouch
+
+                    while not ended and CraftAutoState.Voidspire and CraftAutoState.ActiveVoidSid == sid and evIdx <= totalEv do
+                        if not rg.Parent or not rg.Enabled then break end
+
+                        if not touchFallbackChecked and firstPressLane and firstPressUsedTouch and (os.clock() - firstPressAt) >= 0.04 then
+                            touchFallbackChecked = true
+                            local touchFolder = rg:FindFirstChild("Touch")
+                            local lf = touchFolder and touchFolder:FindFirstChild("Lane" .. tostring(firstPressLane))
+                            local pad = lf and lf:FindFirstChild("Pad")
+                            if pad and pad:IsA("GuiObject") and pad.BackgroundTransparency > 0.75 and heldLanes[firstPressLane] then
+                                sendLane(firstPressLane, false, true)
+                                useTouch = false
+                                sendLane(firstPressLane, true, false)
+                            end
+                        end
+
+                        local nowClk = os.clock()
+                        local t = getSongTime() + 0.008
+                        while evIdx <= totalEv and t >= events[evIdx].Time do
+                            local cur = events[evIdx]
+                            if cur.Down and not heldLanes[cur.Lane] and (t - (cur.NoteTime or cur.Time)) > 0.16 then
+                                evIdx = evIdx + 1
+                                continue
+                            end
+
+                            if cur.Down and heldLanes[cur.Lane] then
+                                evIdx = evIdx + 1
+                                continue
+                            elseif (not cur.Down) and (not heldLanes[cur.Lane]) then
+                                evIdx = evIdx + 1
+                                continue
+                            end
+
+                            if cur.Down and not firstPressLane then
+                                firstPressLane = cur.Lane
+                                firstPressAt = nowClk
+                                firstPressUsedTouch = useTouch
+                            end
+                            sendLane(cur.Lane, cur.Down)
+                            evIdx = evIdx + 1
+                        end
+                        RunService.RenderStepped:Wait()
                     end
-                end
 
-                local waitEnd = os.clock() + 6
-                while not ended and os.clock() < waitEnd do
-                    task.wait(0.1)
+                    for lane = 1, 4 do
+                        if heldLanes[lane] then
+                            sendLane(lane, false)
+                        end
+                    end
+
+                    local waitEnd = os.clock() + 6
+                    while not ended and os.clock() < waitEnd do
+                        task.wait(0.1)
+                    end
+                end)
+
+                if endConn then pcall(function() endConn:Disconnect() end) end
+                CraftAutoState.VoidBusy = false
+                if CraftAutoState.ActiveVoidSid == sid then
+                    CraftAutoState.ActiveVoidSid = nil
                 end
+                CraftAutoState.VoidThread = nil
+
+                if finalResult and type(finalResult.Accuracy) == "number" then
+                    CraftAutoState.LastResult = string.format("Voidspire %.0f%%", finalResult.Accuracy * 100)
+                else
+                    CraftAutoState.LastResult = "Voidspire Done"
+                end
+                updateCraftStatusUI(CraftAutoState.Voidspire and "Armed" or "Idle")
             end)
-
-            if endConn then pcall(function() endConn:Disconnect() end) end
-            CraftAutoState.VoidBusy = false
-
-            if finalResult and type(finalResult.Accuracy) == "number" then
-                CraftAutoState.LastResult = string.format("Voidspire %.0f%%", finalResult.Accuracy * 100)
-            else
-                CraftAutoState.LastResult = "Voidspire Done"
-            end
-            updateCraftStatusUI(CraftAutoState.Voidspire and "Armed" or "Idle")
         end
 
         local function setVoidspireAuto(enabled)
             CraftAutoState.Voidspire = enabled
-            _G._QH_RhythmHandlers = _G._QH_RhythmHandlers or {}
-            _G._QH_RhythmHandlers.Voidspire = enabled and runVisibleVoidspireBot or nil
-            pcall(function()
-                local ctrlFolder = ReplicatedStorage:FindFirstChild("Controllers")
-                local mod = ctrlFolder and ctrlFolder:FindFirstChild("RhythmMinigameController")
-                if not mod or not mod:IsA("ModuleScript") then return end
-                local ok, ctrl = pcall(require, mod)
-                if not ok or type(ctrl) ~= "table" then return end
+            if not enabled and CraftAutoState.VoidThread then
+                pcall(function() task.cancel(CraftAutoState.VoidThread) end)
+                CraftAutoState.VoidThread = nil
+                CraftAutoState.VoidBusy = false
+                CraftAutoState.ActiveVoidSid = nil
+            end
 
-                if not ctrl._qhOrigPlay and type(ctrl.Play) == "function" then
-                    ctrl._qhOrigPlay = ctrl.Play
-                    ctrl.Play = function(self, payload)
-                        _G._QH_LastRhythmPayload = payload
-                        local handlers = _G._QH_RhythmHandlers
-                        local loc = LocalPlayer and LocalPlayer:GetAttribute("LocationName")
-                        local isHolidayPayload = type(payload) == "table" and (payload.Theme == "Holiday" or payload.Theme == "Christmas")
-                        local shouldUseVoidAuto = type(handlers) == "table" and type(handlers.Voidspire) == "function"
-                            and (loc == "The Singularity" or (not _G._QH_AutoKnockRhythm and not isHolidayPayload))
-                        if shouldUseVoidAuto then
-                            task.spawn(handlers.Voidspire, payload)
-                        end
-                        if ctrl._qhOrigPlay then
-                            return ctrl._qhOrigPlay(self, payload)
-                        end
+            if enabled and not CraftAutoState.VoidHooked then
+                CraftAutoState.VoidHooked = true
+                pcall(function()
+                    local rePlay = getCraftRemote("RE", "RhythmMinigamePlay")
+                    local reEnded = getCraftRemote("RE", "RhythmMinigameEnded")
+                    if rePlay and rePlay:IsA("RemoteEvent") then
+                        rePlay.OnClientEvent:Connect(function(payload)
+                            _G._QH_LastRhythmPayload = payload
+                            local loc = LocalPlayer and LocalPlayer:GetAttribute("LocationName")
+                            local isHoliday = type(payload) == "table" and (payload.Theme == "Holiday" or payload.Theme == "Christmas")
+                            if CraftAutoState.Voidspire and not _G._QH_XmasRhythmRunning and not (_G._QH_AutoKnockRhythm and (isHoliday or loc == "Christmas Island")) then
+                                task.spawn(startVoidspireRhythm, payload)
+                            end
+                        end)
                     end
-                end
-            end)
+                    if reEnded and reEnded:IsA("RemoteEvent") then
+                        reEnded.OnClientEvent:Connect(function(esid)
+                            if esid == CraftAutoState.ActiveVoidSid then
+                                CraftAutoState.ActiveVoidSid = nil
+                            end
+                        end)
+                    end
+                end)
+            end
             updateCraftStatusUI(enabled and "Armed" or "Idle")
         end
 
         Section_MainTab_RodCrafting:AddToggle("Toggle_AutoPerfectWithering", {
             Title = "Auto Perfect Withering Rod",
-            Description = "Automatically hits every Withering Rod crafting bar on Perfect",
+            Description = "Otomatis tekan setiap bar crafting Withering Rod tepat di zona Perfect",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
-                setWitheringAuto(val)
+                hookWitheringAuto(val)
                 if val then
                     NotifySuccess("Rod Crafting", "Auto Perfect Withering Rod aktif!")
                 else
@@ -17136,7 +17394,7 @@ if MainTab then
 
         Section_MainTab_RodCrafting:AddToggle("Toggle_AutoPerfectVoidspire", {
             Title = "Auto Perfect Voidspire Rod",
-            Description = "Automatically hits and holds every Voidspire rhythm note on Perfect",
+            Description = "Otomatis tekan dan tahan setiap not ritme Voidspire Rod tepat di Perfect",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -17150,6 +17408,1022 @@ if MainTab then
         })
 
         task.defer(updateCraftStatusUI)
+    end)
+end
+
+if MainTab then
+    pcall(function()
+        local Section_MainTab_AutoIndex = MainTab:AddSection("Auto Full Index", "rbxassetid://10723376114")
+
+        local TIER_VALUES = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "SECRET", "FORGOTTEN"}
+        local TIER_NUM_TO_NAME = {
+            [1] = "Common",
+            [2] = "Uncommon",
+            [3] = "Rare",
+            [4] = "Epic",
+            [5] = "Legendary",
+            [6] = "Mythic",
+            [7] = "SECRET",
+            [8] = "FORGOTTEN",
+        }
+
+        local AREA_TO_TELEPORT = {
+            ["Fisherman Island"] = "Fisherman",
+            ["Kohana"] = "Kohana 1",
+            ["Kohana Volcano"] = "Kohana Volcano",
+            ["Coral Reefs"] = "Coral Reefs",
+            ["Crater Island"] = "Crater Island 1",
+            ["Esoteric Depths"] = "Esoteric Depths",
+            ["Tropical Grove"] = "Tropical Grove",
+            ["Sisyphus Statue"] = "Sisyphus Statue",
+            ["Treasure Room"] = "Treasure Room",
+            ["Lost Isle"] = "Lost Isle",
+            ["Underground Cellar"] = "Underground Cellar",
+            ["Ancient Jungle"] = "Ancient Jungle",
+            ["Sacred Temple"] = "Sacred Temple",
+            ["Ancient Ruin"] = "Ancient Ruins",
+            ["Pirate Cove"] = "Pirate Cove",
+            ["Pirate Treasure Room"] = "Pirate Treasure Room",
+            ["Crystal Depths"] = "Crystal Depth",
+            ["Lava Basin"] = "Lava Basin",
+            ["Planetary Observatory"] = "Planetary Observatory",
+            ["Underwater City"] = "Underwater City",
+            ["Sewers"] = "sewer",
+            ["Copper Canyon"] = "Copper Canyon",
+            ["Copper Canyon Mines"] = "Copper Canyon Cave",
+            ["Gloomcap Grotto"] = "Gloomcap Grotto",
+            ["Stingray Shores"] = "Stingray Shores",
+            ["Elemental Island"] = "Elemental Island (Storm Area)",
+            ["Elemental Island - Ice Zone"] = "Elemental Island (Blizzard Area)",
+            ["Elemental Island - Storm Zone"] = "Elemental Island (Storm Area)",
+            ["Elemental Island - Lava Zone"] = "Elemental Island (Volcano Area)",
+            ["Throne Room"] = "Hydra Throne - Lava Area",
+            ["Highwind Isles"] = "Highwind Isles",
+            ["Cloudstone Depths"] = "Cloudstone Depths",
+            ["Cloudstone Temple"] = "Cloudstone Temple",
+            ["Esoteric Grove"] = "Esoteric Grove",
+        }
+
+        local indexState = {
+            Active = false,
+            Thread = nil,
+            CatalogBuilt = false,
+            CatalogAreas = {},
+            FishById = {},
+            FishByName = {},
+            TierNameByNum = {},
+            ExcludeTiers = {},
+            AutoStarterRod = true,
+            UnlockedIds = {},
+            UnlockedNames = {},
+            KnownLockedNames = {},
+            AreaProgress = {},
+            SessionNewCount = 0,
+            ActiveAreaName = nil,
+            ActiveSpotName = nil,
+            ActiveRodText = "-",
+            StatusText = "Idle",
+            LastInfo = "Siap memindai Fish Index",
+            LastRodSwapAt = 0,
+            SavedUserRodUUID = nil,
+            SavedUserRodName = nil,
+            SwappedToStarter = false,
+            GuiHooked = false,
+            RemoteHooked = false,
+            TriedBuyStarter = false,
+        }
+
+        local indexStatusParagraph = Section_MainTab_AutoIndex:AddParagraph({
+            Title = "Auto Full Index Status",
+            Content = "Status: Idle\nTarget Area: -\nTarget Ikan: -\nRod Aktif: -\nProgres: -\nInfo: Siap memindai Fish Index"
+        })
+
+        local function normalizeTierName(raw)
+            if not raw then return "Common" end
+            local s = tostring(raw):lower():gsub("^%s*(.-)%s*$", "%1")
+            if s == "common" then return "Common"
+            elseif s == "uncommon" then return "Uncommon"
+            elseif s == "rare" then return "Rare"
+            elseif s == "epic" then return "Epic"
+            elseif s == "legendary" then return "Legendary"
+            elseif s == "mythic" then return "Mythic"
+            elseif s == "secret" then return "SECRET"
+            elseif s == "forgotten" then return "FORGOTTEN"
+            end
+            return tostring(raw)
+        end
+
+        local function initIndexCatalog()
+            if indexState.CatalogBuilt then return end
+
+            local tierMap = {}
+            for k, v in pairs(TIER_NUM_TO_NAME) do
+                tierMap[k] = v
+            end
+            pcall(function()
+                local tiersMod = ReplicatedStorage:FindFirstChild("Tiers")
+                if tiersMod then
+                    local tTbl = require(tiersMod)
+                    if type(tTbl) == "table" then
+                        for tk, tv in pairs(tTbl) do
+                            if type(tv) == "table" and tv.Name then
+                                local tNum = tonumber(tv.Tier) or tonumber(tk)
+                                if tNum then
+                                    tierMap[tNum] = normalizeTierName(tv.Name)
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+            indexState.TierNameByNum = tierMap
+
+            local ignoreSet = {}
+            pcall(function()
+                local ignMod = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("IgnoreIslandsFromIndex")
+                if ignMod then
+                    local ignTbl = require(ignMod)
+                    if type(ignTbl) == "table" then
+                        for k, v in pairs(ignTbl) do
+                            if type(v) == "string" then
+                                ignoreSet[v:lower()] = true
+                            elseif v == true and type(k) == "string" then
+                                ignoreSet[k:lower()] = true
+                            end
+                        end
+                    end
+                end
+            end)
+
+            local iu = ItemUtility
+            local tu = TierUtility
+            pcall(function()
+                if not iu and ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("ItemUtility") then
+                    iu = require(ReplicatedStorage.Shared.ItemUtility)
+                end
+                if not tu and ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("TierUtility") then
+                    tu = require(ReplicatedStorage.Shared.TierUtility)
+                end
+            end)
+
+            if iu then
+                pcall(function()
+                    if iu.GetFishIdentifiers then
+                        local fishIds = iu:GetFishIdentifiers()
+                        if type(fishIds) == "table" then
+                            for _, idOrName in ipairs(fishIds) do
+                                local okD, d = pcall(function() return iu:GetItemData(idOrName) end)
+                                if okD and type(d) == "table" and type(d.Data) == "table" then
+                                    local fid = tonumber(d.Data.Id)
+                                    local fname = tostring(d.Data.Name or "")
+                                    local tNum = tonumber(d.Data.Tier)
+                                    local tName = tNum and tierMap[tNum] or nil
+                                    if (not tName) and d.Probability and d.Probability.Chance and tu then
+                                        pcall(function()
+                                            local to = tu:GetTierFromRarity(d.Probability.Chance)
+                                            if to and to.Name then
+                                                tName = normalizeTierName(to.Name)
+                                            end
+                                        end)
+                                    end
+                                    tName = tName or "Common"
+                                    local entry = {
+                                        Id = fid,
+                                        Name = fname,
+                                        NameLower = fname:lower(),
+                                        Tier = tName,
+                                        TierNum = tNum or 1,
+                                    }
+                                    if fid then indexState.FishById[fid] = entry end
+                                    if fname ~= "" then indexState.FishByName[fname:lower()] = entry end
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+
+            local areaList = {}
+            pcall(function()
+                local areasMod = ReplicatedStorage:FindFirstChild("Areas")
+                if not areasMod then return end
+                local areasTbl = require(areasMod)
+                if type(areasTbl) ~= "table" then return end
+
+                for areaName, info in pairs(areasTbl) do
+                    if type(areaName) == "string" and type(info) == "table" and type(info.Items) == "table" and #info.Items > 0 then
+                        local spotName = AREA_TO_TELEPORT[areaName]
+                        if (not ignoreSet[areaName:lower()]) and spotName and LOCATIONS[spotName] then
+                            local fishEntries = {}
+                            local seenFish = {}
+                            for _, rawFishName in ipairs(info.Items) do
+                                if type(rawFishName) == "string" and rawFishName ~= "" and not seenFish[rawFishName:lower()] then
+                                    seenFish[rawFishName:lower()] = true
+                                    local fEntry = indexState.FishByName[rawFishName:lower()]
+                                    if not fEntry and iu then
+                                        pcall(function()
+                                            local d = iu:GetItemData(rawFishName)
+                                            if d and d.Data then
+                                                local tNum = tonumber(d.Data.Tier) or 1
+                                                local tName = tierMap[tNum] or "Common"
+                                                if (not tierMap[tNum]) and d.Probability and d.Probability.Chance and tu then
+                                                    local to = tu:GetTierFromRarity(d.Probability.Chance)
+                                                    if to and to.Name then tName = normalizeTierName(to.Name) end
+                                                end
+                                                fEntry = {
+                                                    Id = tonumber(d.Data.Id),
+                                                    Name = tostring(d.Data.Name or rawFishName),
+                                                    NameLower = tostring(d.Data.Name or rawFishName):lower(),
+                                                    Tier = tName,
+                                                    TierNum = tNum,
+                                                }
+                                                if fEntry.Id then indexState.FishById[fEntry.Id] = fEntry end
+                                                indexState.FishByName[fEntry.NameLower] = fEntry
+                                            end
+                                        end)
+                                    end
+                                    if not fEntry then
+                                        fEntry = {
+                                            Id = nil,
+                                            Name = rawFishName,
+                                            NameLower = rawFishName:lower(),
+                                            Tier = "Common",
+                                            TierNum = 1,
+                                        }
+                                    end
+                                    table.insert(fishEntries, fEntry)
+                                end
+                            end
+
+                            if #fishEntries > 0 then
+                                table.insert(areaList, {
+                                    AreaName = areaName,
+                                    SpotName = spotName,
+                                    Order = tonumber(info.Order) or 999,
+                                    FishList = fishEntries,
+                                })
+                            end
+                        end
+                    end
+                end
+            end)
+
+            table.sort(areaList, function(a, b)
+                if a.Order ~= b.Order then return a.Order < b.Order end
+                return a.AreaName < b.AreaName
+            end)
+
+            indexState.CatalogAreas = areaList
+            indexState.CatalogBuilt = true
+        end
+
+        local function markFishUnlocked(idOrNil, nameOrNil)
+            local fid = tonumber(idOrNil)
+            if fid and fid > 0 then
+                indexState.UnlockedIds[fid] = true
+                local known = indexState.FishById[fid]
+                if known then
+                    indexState.UnlockedNames[known.NameLower] = true
+                    indexState.KnownLockedNames[known.NameLower] = nil
+                end
+            end
+            if type(nameOrNil) == "string" and nameOrNil ~= "" and nameOrNil ~= "???" then
+                local nl = nameOrNil:lower()
+                indexState.UnlockedNames[nl] = true
+                indexState.KnownLockedNames[nl] = nil
+                local known = indexState.FishByName[nl]
+                if known and known.Id then
+                    indexState.UnlockedIds[known.Id] = true
+                end
+            end
+        end
+
+        local function scanReplionTableRecursive(tbl, depth)
+            if type(tbl) ~= "table" or depth > 3 then return end
+            for k, v in pairs(tbl) do
+                if type(k) == "number" then
+                    if indexState.FishById[k] and (v == true or (type(v) == "number" and v > 0) or type(v) == "table") then
+                        markFishUnlocked(k, nil)
+                    elseif type(v) == "number" and indexState.FishById[v] then
+                        markFishUnlocked(v, nil)
+                    elseif type(v) == "string" and indexState.FishByName[v:lower()] then
+                        markFishUnlocked(nil, v)
+                    elseif type(v) == "table" then
+                        scanReplionTableRecursive(v, depth + 1)
+                    end
+                elseif type(k) == "string" then
+                    local kl = k:lower()
+                    local kn = tonumber(k)
+                    if kn and indexState.FishById[kn] and (v == true or (type(v) == "number" and v > 0) or type(v) == "table") then
+                        markFishUnlocked(kn, nil)
+                    elseif indexState.FishByName[kl] and (v == true or (type(v) == "number" and v > 0) or type(v) == "table") then
+                        markFishUnlocked(nil, k)
+                    elseif type(v) == "table" then
+                        scanReplionTableRecursive(v, depth + 1)
+                    end
+                end
+            end
+        end
+
+        local function scanMasteryGui()
+            local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+            local mast = pg and pg:FindFirstChild("Mastery")
+            if not mast then return end
+            local main = mast:FindFirstChild("Main")
+            local right = main and main:FindFirstChild("Right")
+            local content = right and right:FindFirstChild("Content")
+            local lc = content and content:FindFirstChild("LeftContent")
+            if not lc then return end
+
+            local top = lc:FindFirstChild("Top")
+            local above = top and top:FindFirstChild("Above")
+            local prog = above and above:FindFirstChild("Progress")
+            local counter = prog and prog:FindFirstChild("Counter")
+            local currentAreaFromCounter = nil
+            if counter and counter:IsA("TextLabel") and type(counter.Text) == "string" then
+                local areaText, caughtStr, totalStr = counter.Text:match("^(.-)%s*Fish:%s*(%d+)%s*/%s*(%d+)")
+                local cNum = tonumber(caughtStr)
+                local tNum = tonumber(totalStr)
+                if areaText and cNum and tNum then
+                    areaText = areaText:gsub("^%s*(.-)%s*$", "%1")
+                    currentAreaFromCounter = areaText
+                    indexState.AreaProgress[areaText:lower()] = { Caught = cNum, Total = tNum }
+                    if cNum >= tNum and tNum > 0 then
+                        for _, areaObj in ipairs(indexState.CatalogAreas) do
+                            if areaObj.AreaName:lower() == areaText:lower() then
+                                for _, f in ipairs(areaObj.FishList) do
+                                    markFishUnlocked(f.Id, f.Name)
+                                end
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+
+            local itemList = lc:FindFirstChild("ItemList")
+            if itemList then
+                for _, sec in ipairs(itemList:GetChildren()) do
+                    local scr = sec:FindFirstChild("Scroll")
+                    if scr then
+                        for _, card in ipairs(scr:GetChildren()) do
+                            if card:IsA("GuiObject") then
+                                local fnLbl = card:FindFirstChild("FishName")
+                                if fnLbl and fnLbl:IsA("TextLabel") then
+                                    local cardName = tostring(card.Name or "")
+                                    local txtName = tostring(fnLbl.Text or "")
+                                    local blank = card:FindFirstChild("Blank")
+                                    local vec = card:FindFirstChild("Vector")
+                                    local blankLock = blank and blank:IsA("GuiObject") and blank.Visible == true
+                                    local darkVec = vec and vec:IsA("ImageLabel") and (vec.ImageColor3.R < 0.35 and vec.ImageColor3.G < 0.35 and vec.ImageColor3.B < 0.35)
+                                    local isLocked = (txtName == "" or txtName == "???" or blankLock or darkVec)
+                                    if isLocked then
+                                        if cardName ~= "" and cardName ~= "???" then
+                                            indexState.KnownLockedNames[cardName:lower()] = true
+                                        end
+                                    else
+                                        if cardName ~= "" then markFishUnlocked(nil, cardName) end
+                                        if txtName ~= "" then markFishUnlocked(nil, txtName) end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        local function syncUnlockedSources()
+            initIndexCatalog()
+
+            local replion = GetPlayerDataReplion()
+            if replion then
+                pcall(function()
+                    local candidateKeys = {
+                        "CaughtFish", "FishCaught", "FishIndex", "Index",
+                        "FishingJournal", "Journal", "UnlockedFish", "DiscoveredFish",
+                        "Mastery", "Bestiary", "FishCollection"
+                    }
+                    for _, key in ipairs(candidateKeys) do
+                        local okK, tbl = pcall(function() return replion:Get(key) end)
+                        if okK and type(tbl) == "table" then
+                            scanReplionTableRecursive(tbl, 1)
+                        end
+                    end
+                    if type(replion.Data) == "table" then
+                        for dk, dv in pairs(replion.Data) do
+                            if type(dk) == "string" and type(dv) == "table" then
+                                local dl = dk:lower()
+                                if dl:find("index") or dl:find("journal") or dl:find("caught") or dl:find("discover") or dl:find("unlock") or dl:find("mastery") or dl:find("bestiary") or dl:find("collection") then
+                                    scanReplionTableRecursive(dv, 1)
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+
+            pcall(scanMasteryGui)
+
+            if not indexState.GuiHooked then
+                local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                local mast = pg and pg:FindFirstChild("Mastery")
+                if mast then
+                    indexState.GuiHooked = true
+                    local main = mast:FindFirstChild("Main")
+                    local lc = main and main:FindFirstChild("Right") and main.Right:FindFirstChild("Content") and main.Right.Content:FindFirstChild("LeftContent")
+                    if lc then
+                        local counter = lc:FindFirstChild("Top") and lc.Top:FindFirstChild("Above") and lc.Top.Above:FindFirstChild("Progress") and lc.Top.Above.Progress:FindFirstChild("Counter")
+                        if counter then
+                            counter:GetPropertyChangedSignal("Text"):Connect(function()
+                                task.defer(function()
+                                    pcall(scanMasteryGui)
+                                end)
+                            end)
+                        end
+                        local il = lc:FindFirstChild("ItemList")
+                        if il then
+                            il.DescendantAdded:Connect(function()
+                                task.defer(function()
+                                    pcall(scanMasteryGui)
+                                end)
+                            end)
+                        end
+                    end
+                end
+            end
+
+            if not indexState.RemoteHooked then
+                indexState.RemoteHooked = true
+                local function onCatchPacket(...)
+                    local args = {...}
+                    for _, arg in ipairs(args) do
+                        if type(arg) == "number" then
+                            local known = indexState.FishById[arg]
+                            if known then
+                                local wasNew = not indexState.UnlockedIds[known.Id]
+                                markFishUnlocked(known.Id, known.Name)
+                                if wasNew and indexState.Active then
+                                    indexState.SessionNewCount = indexState.SessionNewCount + 1
+                                    indexState.LastInfo = "Baru terbuka: " .. known.Name .. " - " .. known.Tier
+                                end
+                            end
+                        elseif type(arg) == "string" then
+                            local known = indexState.FishByName[arg:lower()]
+                            if known then
+                                local wasNew = not (indexState.UnlockedNames[known.NameLower] or (known.Id and indexState.UnlockedIds[known.Id]))
+                                markFishUnlocked(known.Id, known.Name)
+                                if wasNew and indexState.Active then
+                                    indexState.SessionNewCount = indexState.SessionNewCount + 1
+                                    indexState.LastInfo = "Baru terbuka: " .. known.Name .. " - " .. known.Tier
+                                end
+                            end
+                        elseif type(arg) == "table" then
+                            local fid = tonumber(arg.Id or arg.FishId or arg.ItemId)
+                            local fname = arg.Name or arg.Identifier or arg.FishName
+                            if fid or fname then
+                                local known = (fid and indexState.FishById[fid]) or (type(fname) == "string" and indexState.FishByName[fname:lower()])
+                                if known then
+                                    local wasNew = not (indexState.UnlockedNames[known.NameLower] or (known.Id and indexState.UnlockedIds[known.Id]))
+                                    markFishUnlocked(known.Id, known.Name)
+                                    if wasNew and indexState.Active then
+                                        indexState.SessionNewCount = indexState.SessionNewCount + 1
+                                        indexState.LastInfo = "Baru terbuka: " .. known.Name .. " - " .. known.Tier
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+
+                for _, rName in ipairs({"RE/ObtainedNewFishNotification", "RE/FishCaught"}) do
+                    local rem = GetServerRemote(rName)
+                    if rem and rem:IsA("RemoteEvent") then
+                        rem.OnClientEvent:Connect(onCatchPacket)
+                    end
+                end
+            end
+        end
+
+        local function isFishUnlocked(fEntry)
+            if not fEntry then return false end
+            if fEntry.Id and indexState.UnlockedIds[fEntry.Id] then return true end
+            if fEntry.NameLower and indexState.UnlockedNames[fEntry.NameLower] then return true end
+            return false
+        end
+
+        local function evaluateAreas()
+            local results = {}
+            local totalTargetFish = 0
+            local totalUnlockedFish = 0
+            local totalMissingFish = 0
+
+            for _, areaObj in ipairs(indexState.CatalogAreas) do
+                local areaProg = indexState.AreaProgress[areaObj.AreaName:lower()]
+                local areaKnownComplete = areaProg and areaProg.Total > 0 and areaProg.Caught >= areaProg.Total
+
+                local missingList = {}
+                local missingCommon = 0
+                local missingHigher = 0
+                local areaTargetCount = 0
+                local areaUnlockedCount = 0
+
+                for _, fEntry in ipairs(areaObj.FishList) do
+                    local tierExcluded = indexState.ExcludeTiers[fEntry.Tier] == true
+                    if not tierExcluded then
+                        areaTargetCount = areaTargetCount + 1
+                        local unlocked = areaKnownComplete or isFishUnlocked(fEntry)
+                        if unlocked then
+                            areaUnlockedCount = areaUnlockedCount + 1
+                        else
+                            table.insert(missingList, fEntry)
+                            if fEntry.Tier == "Common" then
+                                missingCommon = missingCommon + 1
+                            else
+                                missingHigher = missingHigher + 1
+                            end
+                        end
+                    end
+                end
+
+                totalTargetFish = totalTargetFish + areaTargetCount
+                totalUnlockedFish = totalUnlockedFish + areaUnlockedCount
+                totalMissingFish = totalMissingFish + #missingList
+
+                if #missingList > 0 then
+                    table.insert(results, {
+                        AreaName = areaObj.AreaName,
+                        SpotName = areaObj.SpotName,
+                        Order = areaObj.Order,
+                        TargetCount = areaTargetCount,
+                        UnlockedCount = areaUnlockedCount,
+                        MissingList = missingList,
+                        MissingCommon = missingCommon,
+                        MissingHigher = missingHigher,
+                    })
+                end
+            end
+
+            return results, totalTargetFish, totalUnlockedFish, totalMissingFish
+        end
+
+        local function getRodDisplayName(rodData)
+            if type(rodData) ~= "table" then return nil end
+            local rid = tonumber(rodData.Id) or 0
+            local rName = rodData.Name or rodData.Identifier
+            if ItemUtility and rid > 0 then
+                pcall(function()
+                    local d = ItemUtility:GetItemData(rid)
+                    if d and d.Data and d.Data.Name then
+                        rName = tostring(d.Data.Name)
+                    end
+                end)
+            end
+            return rName and tostring(rName) or ("Rod #" .. tostring(rid))
+        end
+
+        local function getHeldToolName()
+            local char = LocalPlayer and LocalPlayer.Character
+            if not char then return nil end
+            for _, c in ipairs(char:GetChildren()) do
+                if c:IsA("Tool") then
+                    return c.Name
+                end
+            end
+            return nil
+        end
+
+        local function getCurrentEquippedRodDisplay()
+            local eq = getPlayerEquippedRodData()
+            if eq then
+                return getRodDisplayName(eq) or "Rod Aktif"
+            end
+            return getHeldToolName() or getEquippedRodName() or "Rod Aktif"
+        end
+
+        local function findStarterRodEntry()
+            local replion = GetPlayerDataReplion()
+            if not replion then return nil end
+            local ok, inv = pcall(function() return replion:GetExpect("Inventory") end)
+            if not ok or type(inv) ~= "table" or type(inv["Fishing Rods"]) ~= "table" then
+                return nil
+            end
+
+            for _, rod in ipairs(inv["Fishing Rods"]) do
+                if type(rod) == "table" and rod.UUID then
+                    local rid = tonumber(rod.Id) or 0
+                    local rName = getRodDisplayName(rod) or ""
+                    if rid == 1 or rName:lower() == "starter rod" then
+                        return { UUID = rod.UUID, Id = 1, Name = "Starter Rod" }
+                    end
+                end
+            end
+
+            if not indexState.TriedBuyStarter then
+                indexState.TriedBuyStarter = true
+                local coins = 0
+                pcall(function() coins = tonumber(replion:Get("Coins")) or 0 end)
+                if coins >= 50 then
+                    local buyRF = GetServerRemote("RF/PurchaseFishingRod")
+                    if buyRF then
+                        pcall(function() buyRF:InvokeServer(1) end)
+                        task.wait(0.4)
+                        return findStarterRodEntry()
+                    end
+                end
+            end
+
+            return nil
+        end
+
+        local function setIndexFluentToggle(idx, val)
+            local opts = Fluent and Fluent.Options
+            local opt = opts and opts[idx]
+            if opt and type(opt.SetValue) == "function" then
+                pcall(function() opt:SetValue(val) end)
+                return true
+            end
+            return false
+        end
+
+        local function isAnyFishingRunning()
+            if Config.UB and Config.UB.Active == true then return true end
+            if Config.amblatant == true or (Config.YTTA and Config.YTTA.Active == true) then return true end
+            if Config.AutoCatch == true then return true end
+            if Config.InstantV2 and Config.InstantV2.Active == true then return true end
+            if Config.PerfectionEnchant == true then return true end
+            local gameAuto = false
+            pcall(function()
+                local rep = GetPlayerDataReplion()
+                if rep and rep:Get("AutoFishing") == true then gameAuto = true end
+            end)
+            return gameAuto
+        end
+
+        local function pauseActiveFishingForIndex()
+            local opts = Fluent and Fluent.Options
+            local gameAuto = false
+            pcall(function()
+                local rep = GetPlayerDataReplion()
+                if rep and rep:Get("AutoFishing") == true then gameAuto = true end
+            end)
+            local snap = {
+                ub = (Config.UB and Config.UB.Active == true) or (opts and opts.Toggle_QuantumFishingBeta and opts.Toggle_QuantumFishingBeta.Value == true) or false,
+                ytta = (Config.amblatant == true) or (Config.YTTA and Config.YTTA.Active == true) or (opts and opts.Toggle_QuantumYTTA and opts.Toggle_QuantumYTTA.Value == true) or false,
+                legit = (Config.AutoCatch == true) or (opts and opts.Toggle_LegitFishingAutoCatch and opts.Toggle_LegitFishingAutoCatch.Value == true) or false,
+                instantV2 = (Config.InstantV2 and Config.InstantV2.Active == true) or (opts and opts.Toggle_EnableInstantFishingV2 and opts.Toggle_EnableInstantFishingV2.Value == true) or false,
+                perfection = (Config.PerfectionEnchant == true) or (opts and opts.Toggle_PerfectionEnchant and opts.Toggle_PerfectionEnchant.Value == true) or false,
+                gameAuto = gameAuto,
+            }
+            if not (snap.ub or snap.ytta or snap.legit or snap.instantV2 or snap.perfection or snap.gameAuto) then
+                return nil
+            end
+            if snap.ub then
+                if not setIndexFluentToggle("Toggle_QuantumFishingBeta", false) or (Config.UB and Config.UB.Active) then
+                    pcall(onToggleUB, false)
+                end
+            end
+            if snap.ytta then
+                if not setIndexFluentToggle("Toggle_QuantumYTTA", false) or Config.amblatant or (Config.YTTA and Config.YTTA.Active) then
+                    pcall(onToggleYTTA, false)
+                end
+            end
+            if snap.legit then
+                if not setIndexFluentToggle("Toggle_LegitFishingAutoCatch", false) or Config.AutoCatch then
+                    pcall(onToggleLegitFishing, false)
+                end
+            end
+            if snap.instantV2 then
+                if not setIndexFluentToggle("Toggle_EnableInstantFishingV2", false) or (Config.InstantV2 and Config.InstantV2.Active) then
+                    pcall(stopInstantV2)
+                end
+            end
+            if snap.perfection then
+                if not setIndexFluentToggle("Toggle_PerfectionEnchant", false) or Config.PerfectionEnchant then
+                    Config.PerfectionEnchant = false
+                end
+            end
+            if snap.gameAuto then
+                pcall(setGameAutoFishing, false)
+            end
+            task.wait(0.15)
+            return snap
+        end
+
+        local function resumeActiveFishingForIndex(snap)
+            if not snap then return end
+            if snap.perfection then
+                if not setIndexFluentToggle("Toggle_PerfectionEnchant", true) then
+                    Config.PerfectionEnchant = true
+                    pcall(setGameAutoFishing, true)
+                end
+            end
+            if snap.ub then
+                if not setIndexFluentToggle("Toggle_QuantumFishingBeta", true) and not (Config.UB and Config.UB.Active) then
+                    needCast = true
+                    pcall(onToggleUB, true)
+                end
+            elseif snap.ytta then
+                if not setIndexFluentToggle("Toggle_QuantumYTTA", true) and not Config.amblatant then
+                    pcall(onToggleYTTA, true)
+                end
+            elseif snap.instantV2 then
+                if not setIndexFluentToggle("Toggle_EnableInstantFishingV2", true) and not (Config.InstantV2 and Config.InstantV2.Active) then
+                    pcall(startInstantV2)
+                end
+            elseif snap.legit then
+                if not setIndexFluentToggle("Toggle_LegitFishingAutoCatch", true) and not Config.AutoCatch then
+                    pcall(onToggleLegitFishing, true)
+                end
+            elseif snap.gameAuto and not snap.perfection then
+                pcall(setGameAutoFishing, true)
+            end
+        end
+
+        local function equipRodByUUID(targetUUID, displayName)
+            if not targetUUID then return false end
+            if os.clock() - indexState.LastRodSwapAt < 1.8 then
+                return false
+            end
+            indexState.LastRodSwapAt = os.clock()
+
+            local pausedSnap = pauseActiveFishingForIndex()
+            local RE_EquipItem = Events.equipItemRemote or GetServerRemote("RE/EquipItem")
+            local RE_EquipTool = Events.equipToolRemote or Events.equip or GetServerRemote("RE/EquipToolFromHotbar")
+            if RE_EquipItem then
+                pcall(function()
+                    if RE_EquipItem:IsA("RemoteEvent") then
+                        RE_EquipItem:FireServer(targetUUID, "Fishing Rods")
+                    elseif RE_EquipItem:IsA("RemoteFunction") then
+                        RE_EquipItem:InvokeServer(targetUUID, "Fishing Rods")
+                    end
+                end)
+                task.wait(0.25)
+            end
+            if RE_EquipTool then
+                pcall(function() RE_EquipTool:FireServer(1) end)
+                task.wait(0.2)
+            end
+            resumeActiveFishingForIndex(pausedSnap)
+
+            indexState.ActiveRodText = displayName or getCurrentEquippedRodDisplay()
+            indexState.LastInfo = "Ganti rod ke " .. indexState.ActiveRodText
+            return true
+        end
+
+        local function syncIndexStarterRod(needStarter)
+            if needStarter then
+                local curEq = getPlayerEquippedRodData()
+                local curId = curEq and tonumber(curEq.Id) or nil
+                local heldName = getHeldToolName()
+                local holdingStarter = (curId == 1) or (heldName and heldName:lower():find("starter rod", 1, true) ~= nil)
+
+                if not holdingStarter then
+                    if not indexState.SwappedToStarter and curEq and curEq.UUID and curId ~= 1 then
+                        indexState.SavedUserRodUUID = curEq.UUID
+                        indexState.SavedUserRodName = getRodDisplayName(curEq)
+                    end
+                    local starter = findStarterRodEntry()
+                    if starter then
+                        if equipRodByUUID(starter.UUID, "Starter Rod") then
+                            indexState.SwappedToStarter = true
+                        end
+                        return
+                    end
+                    local char = LocalPlayer and LocalPlayer.Character
+                    local bp = LocalPlayer and LocalPlayer:FindFirstChild("Backpack")
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    local starterTool = (char and char:FindFirstChild("Starter Rod")) or (bp and bp:FindFirstChild("Starter Rod"))
+                    if starterTool and hum then
+                        if not indexState.SwappedToStarter and heldName and heldName:lower() ~= "starter rod" then
+                            indexState.SavedUserRodName = heldName
+                        end
+                        pcall(function() hum:EquipTool(starterTool) end)
+                        indexState.SwappedToStarter = true
+                        indexState.ActiveRodText = "Starter Rod"
+                        return
+                    end
+                end
+                indexState.ActiveRodText = getCurrentEquippedRodDisplay()
+                return
+            end
+
+            if indexState.SwappedToStarter then
+                if indexState.SavedUserRodUUID then
+                    local restoreUUID = indexState.SavedUserRodUUID
+                    local restoreName = indexState.SavedUserRodName or "Rod Awal"
+                    if equipRodByUUID(restoreUUID, restoreName) then
+                        indexState.SwappedToStarter = false
+                        indexState.SavedUserRodUUID = nil
+                        indexState.SavedUserRodName = nil
+                    end
+                    return
+                elseif indexState.SavedUserRodName then
+                    local char = LocalPlayer and LocalPlayer.Character
+                    local bp = LocalPlayer and LocalPlayer:FindFirstChild("Backpack")
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    local prevTool = (bp and bp:FindFirstChild(indexState.SavedUserRodName)) or (char and char:FindFirstChild(indexState.SavedUserRodName))
+                    if prevTool and hum then
+                        pcall(function() hum:EquipTool(prevTool) end)
+                    end
+                    indexState.SwappedToStarter = false
+                    indexState.SavedUserRodName = nil
+                else
+                    indexState.SwappedToStarter = false
+                end
+            end
+
+            indexState.ActiveRodText = getCurrentEquippedRodDisplay()
+        end
+
+        local function updateIndexStatusUI(activeAreaInfo, totalTarget, totalUnlocked, totalMissing)
+            if not indexStatusParagraph then return end
+            local targetAreaText = "-"
+            local targetFishText = "-"
+            local areaProgText = string.format("%d/%d Terbuka | Sisa: %d", totalUnlocked or 0, totalTarget or 0, totalMissing or 0)
+
+            if activeAreaInfo then
+                targetAreaText = activeAreaInfo.AreaName .. " -> " .. activeAreaInfo.SpotName
+                local names = {}
+                for i = 1, math.min(3, #activeAreaInfo.MissingList) do
+                    local f = activeAreaInfo.MissingList[i]
+                    table.insert(names, f.Name .. " [" .. f.Tier .. "]")
+                end
+                local extra = #activeAreaInfo.MissingList > 3 and (" +" .. (#activeAreaInfo.MissingList - 3) .. " lagi") or ""
+                targetFishText = string.format("%d ikan - Common: %d | Atas: %d - %s%s", #activeAreaInfo.MissingList, activeAreaInfo.MissingCommon, activeAreaInfo.MissingHigher, table.concat(names, ", "), extra)
+                areaProgText = string.format("Pulau %d/%d | Total %d/%d | Baru Sesi: %d", activeAreaInfo.UnlockedCount, activeAreaInfo.TargetCount, totalUnlocked or 0, totalTarget or 0, indexState.SessionNewCount)
+            elseif indexState.CatalogBuilt then
+                targetAreaText = "Semua Pulau Selesai"
+                targetFishText = "Tidak ada ikan kosong yang ditargetkan"
+            end
+
+            pcall(function()
+                indexStatusParagraph:SetDesc(table.concat({
+                    "Status: " .. indexState.StatusText,
+                    "Target Area: " .. targetAreaText,
+                    "Target Ikan: " .. targetFishText,
+                    "Rod Aktif: " .. indexState.ActiveRodText,
+                    "Progres: " .. areaProgText,
+                    "Info: " .. indexState.LastInfo,
+                }, "\n"))
+            end)
+        end
+
+        local function refreshIndexSnapshot()
+            syncUnlockedSources()
+            local incomplete, totalTarget, totalUnlocked, totalMissing = evaluateAreas()
+            local picked = nil
+            if indexState.ActiveAreaName then
+                for _, item in ipairs(incomplete) do
+                    if item.AreaName == indexState.ActiveAreaName then
+                        picked = item
+                        break
+                    end
+                end
+            end
+            if not picked then
+                picked = incomplete[1]
+            end
+            indexState.ActiveRodText = getCurrentEquippedRodDisplay()
+            updateIndexStatusUI(picked, totalTarget, totalUnlocked, totalMissing)
+            return picked, incomplete, totalTarget, totalUnlocked, totalMissing
+        end
+
+        local function stopAutoFullIndex()
+            indexState.Active = false
+            indexState.StatusText = "Idle"
+            if indexState.SwappedToStarter then
+                task.spawn(function()
+                    pcall(syncIndexStarterRod, false)
+                end)
+            end
+            pcall(refreshIndexSnapshot)
+        end
+
+        local function startAutoFullIndex()
+            if indexState.Active then return end
+            indexState.Active = true
+            indexState.StatusText = "Memindai Index..."
+            indexState.LastInfo = "Memulai Auto Full Index - nyalakan Auto Fishing manual"
+
+            indexState.Thread = task.spawn(function()
+                while indexState.Active do
+                    local okLoop, errLoop = pcall(function()
+                        local picked, incomplete, totalTarget, totalUnlocked, totalMissing = refreshIndexSnapshot()
+                        if not picked then
+                            indexState.StatusText = "Selesai"
+                            indexState.LastInfo = "Semua ikan target pada lokasi Teleport sudah lengkap"
+                            if indexState.SwappedToStarter then
+                                syncIndexStarterRod(false)
+                            end
+                            updateIndexStatusUI(nil, totalTarget, totalUnlocked, totalMissing)
+                            NotifySuccess("Auto Full Index", "Semua target ikan Index sudah lengkap!")
+                            local idxToggle = Fluent and Fluent.Options and Fluent.Options["Toggle_AutoFullIndex"]
+                            indexState.Active = false
+                            if idxToggle and type(idxToggle.SetValue) == "function" then
+                                pcall(function() idxToggle:SetValue(false) end)
+                            end
+                            return
+                        end
+
+                        indexState.ActiveAreaName = picked.AreaName
+                        indexState.ActiveSpotName = picked.SpotName
+
+                        local spotPos = LOCATIONS[picked.SpotName]
+                        local hrp = getHRP()
+                        if spotPos and hrp then
+                            local targetCF = typeof(spotPos) == "CFrame" and spotPos or CFrame.new(spotPos + Vector3.new(0, 3, 0))
+                            if targetCF and (hrp.Position - targetCF.Position).Magnitude > 28 then
+                                indexState.StatusText = "Pindah ke " .. picked.SpotName
+                                updateIndexStatusUI(picked, totalTarget, totalUnlocked, totalMissing)
+                                local pausedSnap = pauseActiveFishingForIndex()
+                                TeleportTo(targetCF)
+                                task.wait(0.45)
+                                resumeActiveFishingForIndex(pausedSnap)
+                            end
+                        end
+
+                        local needStarter = indexState.AutoStarterRod and (picked.MissingCommon > 0)
+                        syncIndexStarterRod(needStarter)
+
+                        local fishingOn = isAnyFishingRunning()
+                        if not fishingOn then
+                            indexState.StatusText = "Siap di " .. picked.SpotName .. " - Nyalakan Auto Fishing manual"
+                        elseif needStarter then
+                            indexState.StatusText = "Memancing Common dengan Starter Rod"
+                        else
+                            indexState.StatusText = "Memancing Tier Atas dengan Rod Kamu"
+                        end
+
+                        updateIndexStatusUI(picked, totalTarget, totalUnlocked, totalMissing)
+                    end)
+
+                    if not okLoop then
+                        indexState.LastInfo = "Penyesuaian proses: " .. tostring(errLoop):sub(1, 45)
+                    end
+                    task.wait(1.2)
+                end
+            end)
+        end
+
+        Section_MainTab_AutoIndex:AddDropdown("MultiDropdown_AutoIndexExcludeTiers", {
+            Title = "Exclude Fish Tiers",
+            Description = "Pilih tier ikan yang ingin dilewati agar tidak ditargetkan saat Auto Full Index",
+            Values = TIER_VALUES,
+            Default = {},
+            Multi = true,
+            Callback = function(val)
+                indexState.ExcludeTiers = {}
+                for k, v in pairs(val or {}) do
+                    local tierName = typeof(k) == "string" and k or (typeof(v) == "string" and v or nil)
+                    if v and tierName then
+                        indexState.ExcludeTiers[normalizeTierName(tierName)] = true
+                    end
+                end
+                pcall(refreshIndexSnapshot)
+            end
+        })
+
+        Section_MainTab_AutoIndex:AddToggle("Toggle_AutoIndexStarterRod", {
+            Title = "Auto Switch Starter Rod",
+            Description = "Otomatis memakai Starter Rod hanya saat area target masih butuh ikan Common, lalu kembali ke rod yang kamu equip sebelumnya",
+            Default = true,
+            Callback = function(val)
+                indexState.AutoStarterRod = val == true
+                pcall(refreshIndexSnapshot)
+            end
+        })
+
+        Section_MainTab_AutoIndex:AddButton({
+            Title = "Sync Index Progress",
+            Description = "Perbarui daftar ikan yang belum terbuka dan cek spot Teleport berikutnya",
+            Callback = function()
+                local picked, incomplete, totalTarget, totalUnlocked, totalMissing = refreshIndexSnapshot()
+                if picked then
+                    NotifyInfo("Auto Full Index", "Tersisa " .. tostring(totalMissing) .. " ikan target, fokus berikut di " .. picked.SpotName)
+                else
+                    NotifySuccess("Auto Full Index", "Semua ikan target pada spot Teleport sudah lengkap!")
+                end
+            end
+        })
+
+        Section_MainTab_AutoIndex:AddToggle("Toggle_AutoFullIndex", {
+            Title = "Auto Full Index",
+            Description = "Otomatis pindah ke spot Teleport yang masih kurang ikannya dan memancing hingga Index lengkap",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                if val then
+                    startAutoFullIndex()
+                    NotifySuccess("Auto Full Index", "Auto Full Index aktif!")
+                else
+                    stopAutoFullIndex()
+                    NotifyInfo("Auto Full Index", "Auto Full Index dimatikan.")
+                end
+            end
+        })
+
+        task.defer(refreshIndexSnapshot)
     end)
 end
 
@@ -24238,14 +25512,22 @@ if EventTab then
             RhythmMissCount = 0,
             AutoClock = false,
             AutoSkating = false,
+            AutoDrinks = false,
             HouseThread = nil,
             ClockThread = nil,
             SkatingThread = nil,
+            DrinkThread = nil,
+            NoclipConn = nil,
             HouseReturnCF = nil,
             ClockReturnCF = nil,
             SkatingReturnCF = nil,
             KnockedCount = 0,
             ClaimedPresents = 0,
+            DrinksBought = 0,
+            DrinkArgMode = nil,
+            DrinkStatusText = "Idle",
+            LastDrinkMsg = "None",
+            SelectedDrinks = {},
             LastReward = "None",
             StatusText = "Idle"
         }
@@ -24550,30 +25832,6 @@ if EventTab then
         local _activeRhythmSid = nil
         local _rhythmBotThread = nil
         local _rhythmHooked = false
-        local _activeLaneInput = nil
-        local _laneInputHooked = false
-
-        local function ensureLaneInputClockHook()
-            if _laneInputHooked then return end
-            pcall(function()
-                local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
-                local rmc = ctrls and ctrls:FindFirstChild("RhythmMinigameController")
-                local liMod = rmc and rmc:FindFirstChild("LaneInput")
-                if not liMod or not liMod:IsA("ModuleScript") then return end
-                local ok, LI = pcall(require, liMod)
-                if not ok or type(LI) ~= "table" or type(LI.SetEnabled) ~= "function" then return end
-                _laneInputHooked = true
-                local origSetEnabled = LI.SetEnabled
-                LI.SetEnabled = function(self, enabled, ...)
-                    if enabled == true then
-                        _activeLaneInput = self
-                    elseif _activeLaneInput == self then
-                        _activeLaneInput = nil
-                    end
-                    return origSetEnabled(self, enabled, ...)
-                end
-            end)
-        end
 
         local function isRhythmActive()
             if _activeRhythmSid ~= nil then return true end
@@ -24589,7 +25847,7 @@ if EventTab then
             return false
         end
 
-        local function buildRhythmBotEvents(payload)
+        local function buildSafeHolidayEvents(payload)
             if type(payload) ~= "table" or type(payload.Notes) ~= "table" then
                 return {}
             end
@@ -24605,6 +25863,11 @@ if EventTab then
                 return (a.Lane or 0) < (b.Lane or 0)
             end)
 
+            local function perfectOffsetSeconds()
+                local bell = (math.random() + math.random() - 1.0) * 0.014 - 0.004
+                return math.clamp(bell, -0.018, 0.010)
+            end
+
             local pressTimeByNote = {}
             local idx = 1
             while idx <= #rawNotes do
@@ -24614,16 +25877,16 @@ if EventTab then
                 end
                 local chordCount = j - idx + 1
                 if chordCount == 1 then
-                    local jitter = math.random(-17, 13) / 1000
-                    pressTimeByNote[rawNotes[idx]] = rawNotes[idx].Time + jitter
+                    local note = rawNotes[idx]
+                    pressTimeByNote[note] = math.max(0, note.Time + perfectOffsetSeconds())
                 else
-                    local span = math.min(0.032, (chordCount - 1) * 0.013)
-                    local startOff = -span * 0.55
-                    local step = span / math.max(chordCount - 1, 1)
+                    local gap = math.random(18, 22) / 1000
+                    local center = -0.005 + (math.random(-2, 2) / 1000)
+                    local baseT = rawNotes[idx].Time + center - ((chordCount - 1) * gap * 0.5)
                     for k = 0, chordCount - 1 do
-                        local n = rawNotes[idx + k]
+                        local note = rawNotes[idx + k]
                         local micro = math.random(-2, 2) / 1000
-                        pressTimeByNote[n] = n.Time + startOff + k * step + micro
+                        pressTimeByNote[note] = math.max(0, math.clamp(baseT + k * gap + micro, note.Time - 0.020, note.Time + 0.012))
                     end
                 end
                 idx = j + 1
@@ -24641,55 +25904,41 @@ if EventTab then
                 local prevPressT = nil
                 for i, note in ipairs(list) do
                     local pressT = pressTimeByNote[note] or note.Time
-                    if prevPressT and (pressT - prevPressT) < 0.105 then
-                        pressT = prevPressT + 0.105
+                    if prevPressT and (pressT - prevPressT) < 0.118 then
+                        pressT = prevPressT + 0.118
                     end
                     prevPressT = pressT
 
                     local nextNote = list[i + 1]
                     local nextPressT = nextNote and (pressTimeByNote[nextNote] or nextNote.Time) or nil
-                    if nextPressT and nextPressT < pressT + 0.105 then
-                        nextPressT = pressT + 0.105
+                    if nextPressT and nextPressT < pressT + 0.118 then
+                        nextPressT = pressT + 0.118
                     end
                     table.insert(events, { Time = pressT, Lane = lane, Down = true, NoteTime = note.Time })
 
                     local relT
                     if type(note.Length) == "number" and note.Length > 0 then
-                        relT = note.Time + note.Length + math.random(8, 22) / 1000
-                        if nextPressT and relT > nextPressT - 0.055 then
-                            relT = math.max(pressT + 0.055, nextPressT - 0.055)
+                        local relJitter = math.random(-12, 26) / 1000
+                        relT = note.Time + note.Length + relJitter
+                        if relT < pressT + 0.058 then
+                            relT = pressT + 0.058
+                        end
+                        if nextPressT and relT > nextPressT - 0.045 then
+                            relT = math.max(pressT + 0.055, nextPressT - 0.045)
                         end
                     else
-                        local tapHold = 0.106 + math.random(0, 22) / 1000
+                        local tapHold = (math.random(72, 134) / 1000)
                         if nextPressT then
                             local safeRoom = nextPressT - pressT
-                            if safeRoom >= 0.215 then
-                                relT = pressT + tapHold
-                            else
-                                relT = pressT + math.max(0.052, safeRoom * 0.5)
-                            end
+                            relT = pressT + math.min(tapHold, math.max(0.052, safeRoom * 0.55))
                         else
                             relT = pressT + tapHold
                         end
                     end
-                    table.insert(events, { Time = relT, Lane = lane, Down = false, NoteTime = note.Time, MaxTime = nextPressT and (nextPressT - 0.045) or (relT + 0.08) })
+                    table.insert(events, { Time = relT, Lane = lane, Down = false, NoteTime = note.Time })
                 end
             end
 
-            table.sort(events, function(a, b)
-                if math.abs(a.Time - b.Time) > 1e-6 then return a.Time < b.Time end
-                if a.Down ~= b.Down then return not a.Down end
-                return a.Lane < b.Lane
-            end)
-
-            for k = 2, #events do
-                local prev = events[k - 1]
-                local cur = events[k]
-                if (cur.Time - prev.Time) < 0.014 then
-                    local bumped = prev.Time + 0.014
-                    cur.Time = cur.MaxTime and math.min(bumped, cur.MaxTime) or bumped
-                end
-            end
             table.sort(events, function(a, b)
                 if math.abs(a.Time - b.Time) > 1e-6 then return a.Time < b.Time end
                 if a.Down ~= b.Down then return not a.Down end
@@ -24698,7 +25947,7 @@ if EventTab then
             return events
         end
 
-        local function startXmasRhythmSession(payload)
+        local function startXmasRhythmV2(payload)
             if type(payload) ~= "table" or type(payload.SessionId) ~= "string" or type(payload.Notes) ~= "table" then
                 return
             end
@@ -24706,86 +25955,102 @@ if EventTab then
                 return
             end
 
-            ensureLaneInputClockHook()
             if _rhythmBotThread then
                 pcall(function() task.cancel(_rhythmBotThread) end)
                 _rhythmBotThread = nil
             end
 
             local sid = payload.SessionId
-            local events = buildRhythmBotEvents(payload)
+            local events = buildSafeHolidayEvents(payload)
             if #events == 0 then return end
 
             _rhythmBotThread = task.spawn(function()
-                local waitReady = os.clock() + 45
-                local li = nil
-                local rg = nil
-                local musicObj = nil
+                _G._QH_XmasRhythmRunning = true
                 local ss = game:GetService("SoundService")
+                local GuiSvc = game:GetService("GuiService")
                 local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                local rg = nil
+                local top = nil
+                local musicObj = nil
 
+                local function findHolidayMusic()
+                    if musicObj and musicObj.Parent and musicObj:IsA("Sound") then return musicObj end
+                    local s1 = ss and ss:FindFirstChild("RhythmMinigameMusic", true)
+                    if s1 and s1:IsA("Sound") then return s1 end
+                    return nil
+                end
+
+                local waitStart = os.clock()
+                local waitReady = waitStart + 45
                 while os.clock() < waitReady do
                     if not (_G._QH_AutoKnockRhythm or xmasState.AutoHouses or xmasState.AutoRhythm) then
+                        _G._QH_XmasRhythmRunning = false
                         _rhythmBotThread = nil
                         return
                     end
                     if _activeRhythmSid ~= sid then
+                        _G._QH_XmasRhythmRunning = false
                         _rhythmBotThread = nil
                         return
                     end
                     pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
                     rg = pgui and pgui:FindFirstChild("RhythmMinigame")
-                    if _activeLaneInput and _activeLaneInput.Enabled and type(_activeLaneInput.GetTime) == "function" then
-                        li = _activeLaneInput
-                        break
-                    end
-                    musicObj = ss and ss:FindFirstChild("RhythmMinigameMusic")
-                    if not _laneInputHooked and musicObj and musicObj:IsA("Sound") and musicObj.IsPlaying and musicObj.TimePosition >= 0.01 then
-                        break
+                    top = rg and rg:FindFirstChild("Top")
+                    local cdLbl = rg and rg:FindFirstChild("Countdown")
+                    local rulesGrp = rg and rg:FindFirstChild("Rules")
+                    local introDone = (not cdLbl or not cdLbl.Visible) and (not rulesGrp or not rulesGrp.Visible)
+                    musicObj = findHolidayMusic()
+                    if rg and rg:IsA("ScreenGui") and rg.Enabled and introDone then
+                        if (musicObj and musicObj.IsPlaying and musicObj.TimePosition >= 0.02 and musicObj.TimePosition < 5.0)
+                            or (top and top.Visible and (os.clock() - waitStart) > 1.2) then
+                            break
+                        end
                     end
                     RunSvc.RenderStepped:Wait()
                 end
 
-                if not rg or not rg.Parent then
+                if not (rg and rg.Parent and rg.Enabled) then
+                    _G._QH_XmasRhythmRunning = false
                     _rhythmBotThread = nil
                     return
                 end
 
-                local fallbackStartAt = Workspace:GetServerTimeNow() - (musicObj and musicObj:IsA("Sound") and musicObj.TimePosition or 0)
+                local initPos = (musicObj and musicObj:IsA("Sound") and musicObj.IsPlaying) and musicObj.TimePosition or 0
+                local fallbackStartAt = Workspace:GetServerTimeNow() - initPos
                 local function getSongTime()
-                    if li and type(li.GetTime) == "function" then
-                        local okT, tv = pcall(li.GetTime)
-                        if okT and type(tv) == "number" then
-                            return tv
-                        end
+                    if not musicObj or not musicObj.Parent then
+                        musicObj = findHolidayMusic()
+                    end
+                    if musicObj and musicObj.Parent and musicObj:IsA("Sound") and musicObj.IsPlaying and musicObj.TimePosition > 0.01 then
+                        fallbackStartAt = Workspace:GetServerTimeNow() - musicObj.TimePosition
+                        return musicObj.TimePosition
                     end
                     return Workspace:GetServerTimeNow() - fallbackStartAt
                 end
 
-                updateXmasStatusUI("Playing Rhythm (" .. tostring(#payload.Notes) .. " notes)...")
+                updateXmasStatusUI("Playing Safe Rhythm (" .. tostring(#payload.Notes) .. " notes)...")
 
                 local okVim, vim = pcall(function()
                     local s = game:GetService("VirtualInputManager")
                     return (type(cloneref) == "function") and cloneref(s) or s
                 end)
                 vim = okVim and vim or nil
-                local GuiSvc = game:GetService("GuiService")
 
                 local LANE_KEYS = { Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.K, Enum.KeyCode.L }
                 local LANE_VK = { 0x41, 0x53, 0x4B, 0x4C }
                 local heldLanes = {}
-                local laneLastPressAt = {}
-                local laneLastChangeAt = {}
                 local inputTimestamps = {}
-                local liMode = li and li.Mode or nil
-                local useTouch = (liMode == "Touch") or (liMode == nil and UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+                local useTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
                 local touchFallbackChecked = false
 
                 local function getTouchCoords(lane)
-                    local ta = (li and li.TouchArea) or rg:FindFirstChild("Touch")
-                    if ta and ta:IsA("GuiObject") and ta.AbsoluteSize.X > 0 and ta.AbsoluteSize.Y > 0 then
-                        local gx = ta.AbsolutePosition.X + ta.AbsoluteSize.X * ((lane - 0.5) / 4) + math.random(-6, 6)
-                        local gy = ta.AbsolutePosition.Y + ta.AbsoluteSize.Y * 0.5 + math.random(-6, 6)
+                    local touchFolder = rg:FindFirstChild("Touch")
+                    local lf = touchFolder and touchFolder:FindFirstChild("Lane" .. tostring(lane))
+                    if lf and lf:IsA("GuiObject") and lf.AbsoluteSize.X > 0 and lf.AbsoluteSize.Y > 0 then
+                        local pad = lf:FindFirstChild("Pad")
+                        local target = (pad and pad:IsA("GuiObject") and pad.AbsoluteSize.X > 0) and pad or lf
+                        local gx = target.AbsolutePosition.X + target.AbsoluteSize.X * 0.5 + math.random(-4, 4)
+                        local gy = target.AbsolutePosition.Y + target.AbsoluteSize.Y * 0.5 + math.random(-4, 4)
                         if not rg.IgnoreGuiInset then
                             local okIn, inset = pcall(function() return GuiSvc:GetGuiInset() end)
                             if okIn and inset then
@@ -24795,11 +26060,9 @@ if EventTab then
                         end
                         return gx, gy
                     end
-                    local touchFolder = rg:FindFirstChild("Touch")
-                    local lf = touchFolder and touchFolder:FindFirstChild("Lane" .. tostring(lane))
-                    if lf and lf:IsA("GuiObject") then
-                        local gx = lf.AbsolutePosition.X + lf.AbsoluteSize.X * 0.5
-                        local gy = lf.AbsolutePosition.Y + lf.AbsoluteSize.Y * 0.5
+                    if touchFolder and touchFolder:IsA("GuiObject") and touchFolder.AbsoluteSize.X > 0 and touchFolder.AbsoluteSize.Y > 0 then
+                        local gx = touchFolder.AbsolutePosition.X + touchFolder.AbsoluteSize.X * ((lane - 0.5) / 4) + math.random(-4, 4)
+                        local gy = touchFolder.AbsolutePosition.Y + touchFolder.AbsoluteSize.Y * 0.5 + math.random(-4, 4)
                         if not rg.IgnoreGuiInset then
                             local okIn, inset = pcall(function() return GuiSvc:GetGuiInset() end)
                             if okIn and inset then
@@ -24816,9 +26079,11 @@ if EventTab then
                     local touchMode = (forceTouchMode ~= nil) and forceTouchMode or useTouch
                     heldLanes[lane] = down or nil
                     local clk = os.clock()
-                    laneLastChangeAt[lane] = clk
                     if down then
-                        laneLastPressAt[lane] = clk
+                        pcall(function()
+                            local tb = UserInputService:GetFocusedTextBox()
+                            if tb then tb:ReleaseFocus() end
+                        end)
                     end
                     table.insert(inputTimestamps, clk)
                     if touchMode and vim then
@@ -24842,21 +26107,21 @@ if EventTab then
                 local firstPressLane = nil
                 local firstPressAt = nil
                 local firstPressUsedTouch = useTouch
-                local lastGlobalSendAt = 0
 
                 while evIdx <= totalEv do
                     if not (_G._QH_AutoKnockRhythm or xmasState.AutoHouses or xmasState.AutoRhythm) then break end
                     if _activeRhythmSid ~= sid then break end
                     if not rg.Parent or not rg.Enabled then break end
-                    if li and not li.Enabled then break end
 
-                    if not touchFallbackChecked and firstPressLane and firstPressUsedTouch and (os.clock() - firstPressAt) >= 0.035 then
+                    if not touchFallbackChecked and firstPressLane and firstPressUsedTouch and (os.clock() - firstPressAt) >= 0.045 then
                         touchFallbackChecked = true
-                        if li and type(li.IsDown) == "function" and not li:IsDown(firstPressLane) and heldLanes[firstPressLane] then
+                        local touchFolder = rg:FindFirstChild("Touch")
+                        local lf = touchFolder and touchFolder:FindFirstChild("Lane" .. tostring(firstPressLane))
+                        local pad = lf and lf:FindFirstChild("Pad")
+                        if pad and pad:IsA("GuiObject") and pad.BackgroundTransparency > 0.75 and heldLanes[firstPressLane] then
                             sendLane(firstPressLane, false, true)
                             useTouch = false
                             sendLane(firstPressLane, true, false)
-                            lastGlobalSendAt = os.clock()
                         end
                     end
 
@@ -24865,15 +26130,13 @@ if EventTab then
                         table.remove(inputTimestamps, 1)
                     end
 
-                    local t = getSongTime() + 0.004
-                    local sentThisFrame = 0
+                    local t = getSongTime() + 0.007
                     while evIdx <= totalEv and t >= events[evIdx].Time do
                         local cur = events[evIdx]
                         if cur.Down and not heldLanes[cur.Lane] and (t - (cur.NoteTime or cur.Time)) > 0.16 then
                             evIdx = evIdx + 1
                             continue
                         end
-
                         if cur.Down and heldLanes[cur.Lane] then
                             evIdx = evIdx + 1
                             continue
@@ -24882,14 +26145,7 @@ if EventTab then
                             continue
                         end
 
-                        if sentThisFrame >= 1 or (nowClk - lastGlobalSendAt) < 0.014 or #inputTimestamps >= 26 then
-                            break
-                        end
-
-                        if cur.Down and (nowClk - (laneLastPressAt[cur.Lane] or 0)) < 0.102 then
-                            break
-                        end
-                        if (nowClk - (laneLastChangeAt[cur.Lane] or 0)) < 0.045 then
+                        if cur.Down and #inputTimestamps >= 22 then
                             break
                         end
 
@@ -24899,8 +26155,6 @@ if EventTab then
                             firstPressUsedTouch = useTouch
                         end
                         sendLane(cur.Lane, cur.Down)
-                        lastGlobalSendAt = nowClk
-                        sentThisFrame = sentThisFrame + 1
                         evIdx = evIdx + 1
                     end
                     RunSvc.RenderStepped:Wait()
@@ -24908,20 +26162,21 @@ if EventTab then
 
                 for lane = 1, 4 do
                     if heldLanes[lane] then
+                        task.wait(0.045)
                         sendLane(lane, false)
                     end
                 end
+                _G._QH_XmasRhythmRunning = false
                 _rhythmBotThread = nil
             end)
         end
 
         local function ensureKnockRhythmHook(enabled)
             _G._QH_AutoKnockRhythm = enabled
-            if enabled then
-                ensureLaneInputClockHook()
-            elseif _rhythmBotThread then
+            if not enabled and _rhythmBotThread then
                 pcall(function() task.cancel(_rhythmBotThread) end)
                 _rhythmBotThread = nil
+                _G._QH_XmasRhythmRunning = false
             end
             if not _rhythmHooked then
                 _rhythmHooked = true
@@ -24931,7 +26186,7 @@ if EventTab then
                     rePlay.OnClientEvent:Connect(function(payload)
                         if type(payload) == "table" and type(payload.SessionId) == "string" then
                             _activeRhythmSid = payload.SessionId
-                            startXmasRhythmSession(payload)
+                            startXmasRhythmV2(payload)
                         end
                     end)
                 end
@@ -24939,6 +26194,7 @@ if EventTab then
                     reEnded.OnClientEvent:Connect(function(esid)
                         if esid == _activeRhythmSid then
                             _activeRhythmSid = nil
+                            _G._QH_XmasRhythmRunning = false
                         end
                     end)
                 end
@@ -24953,38 +26209,111 @@ if EventTab then
             end)
         end
 
-        local function getDoorStandCFrame(door)
-            if door.StandCF then
-                return door.StandCF
+        local function setXmasNoclip(enabled)
+            if xmasState.NoclipConn then
+                pcall(function() xmasState.NoclipConn:Disconnect() end)
+                xmasState.NoclipConn = nil
             end
+            if enabled then
+                xmasState.NoclipConn = RunSvc.Stepped:Connect(function()
+                    local char = LocalPlayer and LocalPlayer.Character
+                    if char then
+                        for _, part in ipairs(char:GetDescendants()) do
+                            if part:IsA("BasePart") and part.CanCollide then
+                                part.CanCollide = false
+                            end
+                        end
+                    end
+                end)
+            else
+                if not _G.Noclip then
+                    pcall(RestoreCharacterCollision, LocalPlayer and LocalPlayer.Character)
+                end
+            end
+        end
+
+        local function getDoorStandCFrame(door)
             local basePos = (door.RootPart and door.RootPart.Position) or door.Pos or XMAS_HOUSES_CENTER
+            if door.StandCF then
+                local sp = door.StandCF.Position
+                return CFrame.lookAt(sp, Vector3.new(basePos.X, sp.Y, basePos.Z))
+            end
+
             local rp = RaycastParams.new()
             rp.FilterType = Enum.RaycastFilterType.Exclude
+            local ex = {}
             local char = LocalPlayer and LocalPlayer.Character
-            if char then rp.FilterDescendantsInstances = { char } end
-            local hit = Workspace:Raycast(basePos + Vector3.new(0, 4, 0), Vector3.new(0, -16, 0), rp)
-            if hit then
-                return CFrame.new(hit.Position + Vector3.new(0, 3, 0))
+            if char then table.insert(ex, char) end
+            if door.Model then table.insert(ex, door.Model) end
+            rp.FilterDescendantsInstances = ex
+
+            local cf = door.RootPart and door.RootPart.CFrame or CFrame.new(basePos)
+            local rawDirs = {
+                cf.LookVector,
+                -cf.LookVector,
+                cf.RightVector,
+                -cf.RightVector,
+            }
+
+            local bestScore = -1e9
+            local bestStandPos = nil
+
+            for _, rawDir in ipairs(rawDirs) do
+                local horiz = Vector3.new(rawDir.X, 0, rawDir.Z)
+                if horiz.Magnitude > 0.05 then
+                    local dir = horiz.Unit
+                    local probe = basePos + dir * 3.8
+                    local wallHit = Workspace:Raycast(basePos + Vector3.new(0, 0.5, 0), dir * 4.5, rp)
+                    local floorHit = Workspace:Raycast(probe + Vector3.new(0, 3.5, 0), Vector3.new(0, -11, 0), rp)
+                    if floorHit and floorHit.Position.Y <= basePos.Y + 0.8 and floorHit.Position.Y >= basePos.Y - 5.5 then
+                        local skyHit = Workspace:Raycast(floorHit.Position + Vector3.new(0, 1.2, 0), Vector3.new(0, 12, 0), rp)
+                        local score = 0
+                        if not wallHit or (wallHit.Position - basePos).Magnitude >= 3.2 then
+                            score = score + 100
+                        else
+                            score = score - 100
+                        end
+                        if not skyHit then
+                            score = score + 60
+                        else
+                            score = score + math.min(30, (skyHit.Position.Y - floorHit.Position.Y) * 2)
+                        end
+                        if score > bestScore then
+                            bestScore = score
+                            bestStandPos = floorHit.Position + Vector3.new(0, 3.0, 0)
+                        end
+                    end
+                end
+            end
+
+            if bestStandPos then
+                return CFrame.lookAt(bestStandPos, Vector3.new(basePos.X, bestStandPos.Y, basePos.Z))
+            end
+
+            local fallbackHit = Workspace:Raycast(basePos + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), rp)
+            if fallbackHit then
+                local sp = fallbackHit.Position + Vector3.new(0, 3.0, 0)
+                return CFrame.lookAt(sp, Vector3.new(basePos.X, sp.Y, basePos.Z))
             end
             return CFrame.new(basePos - Vector3.new(0, 1.8, 0))
         end
 
-        local function triggerDoorPrompt(prompt)
-            if not prompt or not prompt:IsA("ProximityPrompt") then return false end
-            pcall(function()
-                prompt.RequiresLineOfSight = false
-                prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance or 10, 20)
-            end)
-            if not prompt.Enabled then return false end
+        local function triggerDoorPromptOnce(prompt, useNativeFirst)
+            if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Enabled then return false end
+            if useNativeFirst ~= false then
+                local hold = math.max(tonumber(prompt.HoldDuration) or 0.3, 0.1)
+                local okBegin = pcall(function() prompt:InputHoldBegin() end)
+                if okBegin then
+                    task.wait(hold + 0.15)
+                    pcall(function() prompt:InputHoldEnd() end)
+                    return true
+                end
+            end
             if typeof(fireproximityprompt) == "function" then
                 local ok = pcall(function() fireproximityprompt(prompt) end)
                 if ok then return true end
             end
-            local hold = tonumber(prompt.HoldDuration) or 0
-            pcall(function() prompt:InputHoldBegin() end)
-            task.wait(hold + 0.15)
-            pcall(function() prompt:InputHoldEnd() end)
-            return true
+            return false
         end
 
         local function isLootboxSpinActive()
@@ -24995,6 +26324,7 @@ if EventTab then
 
         local function knockAllReadyDoorsOnce(keepActiveCheck)
             ensureKnockRhythmHook(true)
+            setXmasNoclip(true)
             local reResult = getNetRemote("RE", "HolidayLootboxResult")
 
             local doors = getHolidayDoors()
@@ -25003,9 +26333,9 @@ if EventTab then
             for _, door in ipairs(doors) do
                 if keepActiveCheck and not keepActiveCheck() then break end
 
-                while (not keepActiveCheck or keepActiveCheck()) and isRhythmActive() do
-                    updateXmasStatusUI("Waiting Rhythm to finish...")
-                    task.wait(0.25)
+                while (not keepActiveCheck or keepActiveCheck()) and (isRhythmActive() or isLootboxSpinActive()) do
+                    updateXmasStatusUI("Waiting previous door...")
+                    task.wait(0.3)
                 end
                 if keepActiveCheck and not keepActiveCheck() then break end
 
@@ -25019,7 +26349,7 @@ if EventTab then
                     TeleportTo(destCF)
 
                     if not door.RootPart or not door.Prompt then
-                        for _ = 1, 15 do
+                        for _ = 1, 16 do
                             if keepActiveCheck and not keepActiveCheck() then break end
                             task.wait(0.15)
                             local refreshed = getHolidayDoors()
@@ -25036,11 +26366,12 @@ if EventTab then
                     if door.RootPart then
                         destCF = getDoorStandCFrame(door)
                         TeleportTo(destCF)
-                        task.wait(0.35)
+                        task.wait(0.70)
+                        setXmasNoclip(false)
 
                         local prompt = door.RootPart:FindFirstChild("KnockPrompt")
                         local waitPrompt = 0
-                        while prompt and not prompt.Enabled and waitPrompt < 1.5 do
+                        while prompt and not prompt.Enabled and waitPrompt < 2.0 do
                             if keepActiveCheck and not keepActiveCheck() then break end
                             task.wait(0.1)
                             waitPrompt = waitPrompt + 0.1
@@ -25064,12 +26395,12 @@ if EventTab then
                                 end)
                             end
 
-                            triggerDoorPrompt(prompt)
+                            triggerDoorPromptOnce(prompt, true)
 
                             local startWait = os.clock()
                             local sawRhythm = false
-                            local retriedPrompt = false
-                            while (not keepActiveCheck or keepActiveCheck()) and os.clock() - startWait < 8 do
+                            local usedFallback = false
+                            while (not keepActiveCheck or keepActiveCheck()) and (os.clock() - startWait) < 8 do
                                 if isRhythmActive() then
                                     sawRhythm = true
                                     break
@@ -25078,30 +26409,31 @@ if EventTab then
                                     gotResult = true
                                     break
                                 end
-                                if not retriedPrompt and (os.clock() - startWait) > 3.5 and prompt.Parent and prompt.Enabled then
-                                    retriedPrompt = true
-                                    triggerDoorPrompt(prompt)
+                                if not usedFallback and (os.clock() - startWait) > 1.4 and prompt.Parent and prompt.Enabled then
+                                    usedFallback = true
+                                    triggerDoorPromptOnce(prompt, false)
                                 end
-                                task.wait(0.15)
+                                task.wait(0.2)
                             end
 
                             if sawRhythm or isRhythmActive() then
-                                local playDeadline = os.clock() + 120
+                                local playDeadline = os.clock() + 140
                                 while (not keepActiveCheck or keepActiveCheck()) and isRhythmActive() and os.clock() < playDeadline do
-                                    updateXmasStatusUI("Playing Rhythm (" .. tostring(door.HouseId) .. ")...")
-                                    task.wait(0.25)
+                                    updateXmasStatusUI("Playing Safe Rhythm (" .. tostring(door.HouseId) .. ")...")
+                                    task.wait(0.3)
                                 end
                             end
 
-                            local resWait = os.clock() + 12
+                            local resWait = os.clock() + 14
                             while (not keepActiveCheck or keepActiveCheck()) and os.clock() < resWait do
                                 local doneCd = getDoorRemaining(door.HouseId, getDoorCooldownMap()) > 0
-                                if (gotResult or doneCd) and not isLootboxSpinActive() and not isRhythmActive() then
+                                local inCut = LocalPlayer and LocalPlayer:GetAttribute("InCutscene") == true
+                                if (gotResult or doneCd) and not isLootboxSpinActive() and not isRhythmActive() and not inCut then
                                     gotResult = true
                                     break
                                 end
                                 updateXmasStatusUI("Unboxing " .. tostring(door.HouseId) .. "...")
-                                task.wait(0.25)
+                                task.wait(0.3)
                             end
 
                             if resConn then pcall(function() resConn:Disconnect() end) end
@@ -25114,10 +26446,16 @@ if EventTab then
                             end
                         end
                     end
-                    task.wait(1.0)
+                    task.wait(1.6)
+                    if keepActiveCheck and keepActiveCheck() then
+                        setXmasNoclip(true)
+                    end
                 end
             end
 
+            if not xmasState.AutoHouses then
+                setXmasNoclip(false)
+            end
             if not xmasState.AutoHouses and not xmasState.AutoRhythm then
                 ensureKnockRhythmHook(false)
             end
@@ -25143,6 +26481,7 @@ if EventTab then
                         xmasState.HouseReturnCF = nil
                     end
                     ensureKnockRhythmHook(true)
+                    setXmasNoclip(true)
                     xmasState.HouseThread = task.spawn(function()
                         while xmasState.AutoHouses do
                             local doors, readyCount = updateXmasStatusUI()
@@ -25172,6 +26511,7 @@ if EventTab then
                         if not xmasState.AutoRhythm then
                             ensureKnockRhythmHook(false)
                         end
+                        setXmasNoclip(false)
                         xmasState.HouseThread = nil
                     end)
                     NotifySuccess("Christmas", "Auto Gift Houses ON!")
@@ -25179,6 +26519,7 @@ if EventTab then
                     if not xmasState.AutoRhythm then
                         ensureKnockRhythmHook(false)
                     end
+                    setXmasNoclip(false)
                     xmasState.HouseReturnCF = nil
                     updateXmasStatusUI("Idle")
                     NotifyInfo("Christmas", "Auto Gift Houses OFF.")
@@ -25426,6 +26767,271 @@ if EventTab then
             end
         })
 
+        local Section_EventTab_Drinks = EventTab:AddSection("Christmas Drink Stand", "rbxassetid://10734952273")
+
+        local DrinksStatusParagraph = Section_EventTab_Drinks:AddParagraph({
+            Title = "Drink Stand Live Status",
+            Content = "Status Auto Buy : <font color='#B4B4B4'><b>OFF</b></font>\n- <b>Dipilih:</b> Memuat...\n- <b>Stock Tas:</b> 0 | <b>Dibeli Sesi:</b> 0"
+        })
+
+        local drinkCatalog = {}
+        local drinkByLabel = {}
+        local drinkLabels = {}
+        local drinkDefault = {}
+        pcall(function()
+            local sharedFolder = ReplicatedStorage:FindFirstChild("Shared")
+            local dsMod = sharedFolder and sharedFolder:FindFirstChild("DrinkStand")
+            if dsMod and dsMod:IsA("ModuleScript") then
+                local ok, tbl = pcall(require, dsMod)
+                if ok and type(tbl) == "table" then
+                    for idx, entry in ipairs(tbl) do
+                        if type(entry) == "table" then
+                            local rw = type(entry.RewardInfo) == "table" and entry.RewardInfo or {}
+                            local idf = tostring(rw.Identifier or entry.Identifier or entry.Name or ("Drink " .. tostring(idx)))
+                            local price = tonumber(entry.Price) or 0
+                            table.insert(drinkCatalog, { Index = idx, Identifier = idf, Price = price })
+                        end
+                    end
+                end
+            end
+        end)
+        if #drinkCatalog == 0 then
+            drinkCatalog = {
+                { Index = 1, Identifier = "Hot Cocoa", Price = 500 },
+                { Index = 2, Identifier = "Peppermint Mocha", Price = 500 },
+            }
+        end
+        for _, item in ipairs(drinkCatalog) do
+            local lbl = item.Price > 0 and string.format("%s - %d Coins", item.Identifier, item.Price) or item.Identifier
+            table.insert(drinkLabels, lbl)
+            drinkByLabel[lbl] = item
+            drinkDefault[lbl] = true
+            xmasState.SelectedDrinks[item.Identifier] = true
+        end
+
+        local function getDrinksInventorySummary()
+            local counts = {}
+            local coinsVal = nil
+            pcall(function()
+                local rep = GetPlayerDataReplion()
+                if not rep then return end
+                coinsVal = rep:Get("Coins")
+                local inv = rep:GetExpect("Inventory")
+                if type(inv) == "table" and type(inv.Drinks) == "table" then
+                    for _, it in ipairs(inv.Drinks) do
+                        if type(it) == "table" then
+                            local nm = tostring(it.Identifier or it.Name or "")
+                            if nm == "" and ItemUtility and it.Id then
+                                local d = ItemUtility:GetItemData(it.Id)
+                                if d and d.Data and d.Data.Name then nm = tostring(d.Data.Name) end
+                            end
+                            local q = tonumber(it.Quantity) or 1
+                            if nm ~= "" then
+                                counts[nm] = (counts[nm] or 0) + q
+                            end
+                        end
+                    end
+                end
+            end)
+            return counts, coinsVal
+        end
+
+        local function updateDrinksStatusUI(overrideStatus)
+            if overrideStatus then xmasState.DrinkStatusText = overrideStatus end
+            pcall(function()
+                local selList = {}
+                for _, item in ipairs(drinkCatalog) do
+                    if xmasState.SelectedDrinks[item.Identifier] then
+                        table.insert(selList, item.Identifier)
+                    end
+                end
+                local counts, coinsVal = getDrinksInventorySummary()
+                local stockParts = {}
+                for _, item in ipairs(drinkCatalog) do
+                    table.insert(stockParts, string.format("%s: %d", item.Identifier, counts[item.Identifier] or 0))
+                end
+                local coinsStr = coinsVal and tostring(math.floor(tonumber(coinsVal) or 0)) or "?"
+                local statusBadge = xmasState.AutoDrinks
+                    and "<font color='#39FF14'><b>AKTIF</b></font>"
+                    or "<font color='#B4B4B4'><b>NONAKTIF</b></font>"
+                local msg = string.format(
+                    "Status Auto Buy: %s | <b>State:</b> <font color='#87CEEB'>%s</font>\n" ..
+                    "- <b>Dipilih:</b> <font color='#FFD700'>%s</font>\n" ..
+                    "- <b>Coins:</b> <font color='#00FFFF'>%s</font> | <b>Dibeli Sesi:</b> <font color='#39FF14'>%d</font>\n" ..
+                    "- <b>Stok Tas:</b> %s\n" ..
+                    "- <b>Info Terakhir:</b> %s",
+                    statusBadge,
+                    tostring(xmasState.DrinkStatusText or "Idle"),
+                    #selList > 0 and table.concat(selList, ", ") or "Kosong",
+                    coinsStr,
+                    xmasState.DrinksBought or 0,
+                    table.concat(stockParts, " | "),
+                    tostring(xmasState.LastDrinkMsg or "None")
+                )
+                SafeUpdateParagraph(DrinksStatusParagraph, msg)
+            end)
+        end
+
+        local function purchaseXmasDrink(entry)
+            local rfPurchase = getNetRemote("RF", "PurchaseDrink")
+            if not rfPurchase or not rfPurchase:IsA("RemoteFunction") then
+                return false, "Shop belum tersedia."
+            end
+            local function interpretResult(ok, res1, res2)
+                if not ok then return false, tostring(res1 or "") end
+                if res1 == true then return true, "Purchased" end
+                if type(res1) == "table" then
+                    if res1.Success == true or res1.ok == true or res1.success == true then
+                        return true, tostring(res1.Message or res1.msg or "Purchased")
+                    end
+                    return false, tostring(res1.Message or res1.msg or res1.Reason or res1.error or "")
+                end
+                if res1 == false then
+                    return false, tostring(res2 or "")
+                end
+                if res1 ~= nil then
+                    return true, tostring(res1)
+                end
+                return false, tostring(res2 or "")
+            end
+
+            local fallbackIds = { ["Hot Cocoa"] = 61, ["Peppermint Mocha"] = 62 }
+            local modes = xmasState.DrinkArgMode and { xmasState.DrinkArgMode } or { "Index", "Identifier", "ItemId" }
+            local lastMsg = ""
+
+            for _, mode in ipairs(modes) do
+                local arg = nil
+                if mode == "Index" then arg = entry.Index
+                elseif mode == "Identifier" then arg = entry.Identifier
+                elseif mode == "ItemId" then arg = fallbackIds[entry.Identifier] end
+
+                if arg ~= nil then
+                    local ok, r1, r2 = pcall(function()
+                        return rfPurchase:InvokeServer(arg)
+                    end)
+                    local success, msg = interpretResult(ok, r1, r2)
+                    if success then
+                        xmasState.DrinkArgMode = mode
+                        xmasState.DrinksBought = (xmasState.DrinksBought or 0) + 1
+                        xmasState.LastDrinkMsg = "Beli " .. entry.Identifier
+                        return true, msg
+                    end
+                    lastMsg = msg
+                    local low = msg:lower()
+                    if low:find("coin") or low:find("money") or low:find("afford") or low:find("full") or low:find("cooldown") or low:find("limit") or low:find("max") then
+                        xmasState.DrinkArgMode = mode
+                        xmasState.LastDrinkMsg = msg
+                        return false, msg
+                    end
+                end
+            end
+            local finalErr = (lastMsg ~= "" and lastMsg or "Gagal membeli minuman.")
+            xmasState.LastDrinkMsg = finalErr
+            return false, finalErr
+        end
+
+        local function buySelectedXmasDrinksOnce()
+            local boughtAny = false
+            local lastErr = nil
+            for _, entry in ipairs(drinkCatalog) do
+                if xmasState.SelectedDrinks[entry.Identifier] then
+                    local ok, msg = purchaseXmasDrink(entry)
+                    if ok then
+                        boughtAny = true
+                    else
+                        lastErr = msg
+                    end
+                    task.wait(0.2)
+                end
+            end
+            return boughtAny, lastErr
+        end
+
+        Section_EventTab_Drinks:AddDropdown("MultiDropdown_XmasDrinks", {
+            Title = "Select Christmas Drinks",
+            Description = "Pilih minuman Christmas yang ingin dibeli otomatis di Drink Stand",
+            Values = drinkLabels,
+            Default = drinkDefault,
+            Multi = true,
+            Callback = function(val)
+                local picked = {}
+                for k, v in pairs(val or {}) do
+                    local lbl = (type(k) == "string" and v) and k or (type(v) == "string" and v or nil)
+                    if lbl and drinkByLabel[lbl] then
+                        picked[drinkByLabel[lbl].Identifier] = true
+                    end
+                end
+                xmasState.SelectedDrinks = picked
+                updateDrinksStatusUI()
+            end
+        })
+
+        Section_EventTab_Drinks:AddButton({
+            Title = "Buy Selected Drinks Now",
+            Description = "Beli 1x semua minuman Christmas pilihan sekarang",
+            Callback = function()
+                if next(xmasState.SelectedDrinks) == nil then
+                    NotifyWarning("Christmas Drinks", "Pilih minimal 1 minuman dulu!")
+                    return
+                end
+                task.spawn(function()
+                    updateDrinksStatusUI("Membeli 1x...")
+                    local ok, errMsg = buySelectedXmasDrinksOnce()
+                    updateDrinksStatusUI(xmasState.AutoDrinks and "Auto Buying..." or "Idle")
+                    if ok then
+                        NotifySuccess("Christmas Drinks", "Berhasil membeli minuman pilihan!")
+                    else
+                        NotifyWarning("Christmas Drinks", tostring(errMsg or "Coins kurang atau penuh."))
+                    end
+                end)
+            end
+        })
+
+        Section_EventTab_Drinks:AddToggle("Toggle_AutoBuyXmasDrinks", {
+            Title = "Auto Buy Christmas Drinks",
+            Description = "Otomatis beli minuman Christmas pilihan secara berkala di Drink Stand",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                xmasState.AutoDrinks = val
+                if xmasState.DrinkThread then
+                    pcall(function() task.cancel(xmasState.DrinkThread) end)
+                    xmasState.DrinkThread = nil
+                end
+                if val then
+                    xmasState.DrinkThread = task.spawn(function()
+                        while xmasState.AutoDrinks do
+                            if next(xmasState.SelectedDrinks) ~= nil then
+                                updateDrinksStatusUI("Auto Buying...")
+                                local ok, errMsg = buySelectedXmasDrinksOnce()
+                                updateDrinksStatusUI()
+                                if not ok then
+                                    local low = tostring(errMsg or ""):lower()
+                                    if low:find("coin") or low:find("money") or low:find("afford") or low:find("full") or low:find("limit") then
+                                        task.wait(3.0)
+                                    else
+                                        task.wait(1.2)
+                                    end
+                                else
+                                    task.wait(0.6)
+                                end
+                            else
+                                updateDrinksStatusUI("Pilih Minuman")
+                                task.wait(1.0)
+                            end
+                        end
+                        xmasState.DrinkThread = nil
+                    end)
+                    NotifySuccess("Christmas Drinks", "Auto Buy Christmas Drinks ON!")
+                else
+                    updateDrinksStatusUI("Idle")
+                    NotifyInfo("Christmas Drinks", "Auto Buy Christmas Drinks OFF.")
+                end
+            end
+        })
+
+        task.defer(updateDrinksStatusUI)
+
         local Section_EventTab_TP = EventTab:AddSection("Christmas Teleports", "rbxassetid://10734886004")
 
         Section_EventTab_TP:AddButton({
@@ -25478,6 +27084,7 @@ if EventTab then
         task.spawn(function()
             while true do
                 pcall(updateXmasStatusUI)
+                pcall(updateDrinksStatusUI)
                 task.wait(2)
             end
         end)
