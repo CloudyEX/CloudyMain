@@ -1398,7 +1398,7 @@ local aa = {
         SaveManager.Parser = {
             Toggle    = { Save=function(idx,o) return{type="Toggle",idx=idx,value=o.Value} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.value == true) end end },
             Slider    = { Save=function(idx,o) return{type="Slider",idx=idx,value=tonumber(o.Value) or o.Value} end, Load=function(idx,d) local n = tonumber(d.value); if SaveManager.Options[idx] and n then SaveManager.Options[idx]:SetValue(n) end end },
-            Dropdown  = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,multi=o.Multi} end, Load=function(idx,d) if SaveManager.Options[idx] then SaveManager.Options[idx]:SetValue(d.value) end end },
+            Dropdown  = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,multi=o.Multi} end, Load=function(idx,d) local opt=SaveManager.Options[idx]; if opt then local val=d.value; if opt.Multi and type(val)=="table" then local norm={}; for k,v in next,val do if type(k)=="string" and v then norm[k]=true elseif type(k)=="number" and type(v)=="string" then norm[v]=true end end; val=norm end; opt:SetValue(val) end end },
             Colorpicker={ Save=function(idx,o) return{type="Colorpicker",idx=idx,value=o.Value:ToHex(),transparency=o.Transparency} end, Load=function(idx,d) if SaveManager.Options[idx] and type(d.value)=="string" then SaveManager.Options[idx]:SetValueRGB(Color3.fromHex(d.value), tonumber(d.transparency) or 0) end end },
             Keybind   = { Save=function(idx,o) return{type="Keybind",idx=idx,mode=o.Mode,key=o.Value} end, Load=function(idx,d) if SaveManager.Options[idx] and d.key then SaveManager.Options[idx]:SetValue(d.key, d.mode) end end },
             Input     = { Save=function(idx,o) return{type="Input",idx=idx,text=tostring(o.Value or "")} end, Load=function(idx,d) if SaveManager.Options[idx] and type(d.text)=="string" then SaveManager.Options[idx]:SetValue(d.text) end end },
@@ -6375,7 +6375,7 @@ local aa = {
                 h.Library,
                 {
                     Values = j.Values,
-                    Value = j.Default,
+                    Value = j.Multi and {} or j.Default,
                     Multi = j.Multi,
                     Buttons = {},
                     Opened = false,
@@ -7074,8 +7074,9 @@ local aa = {
                     local D = {}
                     if type(C) == "table" then
                         for E, F in next, C do
-                            if F and table.find(l.Values, E) then
-                                D[E] = true
+                            local keyStr = (type(E) == "string" and F) and E or (type(E) == "number" and type(F) == "string" and F or nil)
+                            if keyStr and table.find(l.Values, keyStr) then
+                                D[keyStr] = true
                             end
                         end
                     end
@@ -7129,7 +7130,8 @@ local aa = {
                 end
             elseif type(j.Default) == "table" then
                 for C, D in next, j.Default do
-                    local E = table.find(l.Values, D)
+                    local keyStr = (type(C) == "string" and D) and C or (type(D) == "string" and D or nil)
+                    local E = keyStr and table.find(l.Values, keyStr) or nil
                     if E then
                         table.insert(B, E)
                     end
