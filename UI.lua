@@ -1387,7 +1387,17 @@ local aa = {
             nd.SubContent = existing and (smart .. "\n" .. existing) or smart
             return nd
         end
+        local _lastNotifyAt = {}
         function x.Notify(C, D)
+            if type(D) == "table" then
+                local dedupeKey = tostring(D.Title or "") .. "|" .. tostring(D.Content or "") .. "|" .. tostring(D.SubContent or "")
+                local now = os.clock()
+                local prev = _lastNotifyAt[dedupeKey]
+                if prev and (now - prev) < 4.5 then
+                    return nil
+                end
+                _lastNotifyAt[dedupeKey] = now
+            end
             return t:New(parseNotifyError(D))
         end
 
@@ -4676,12 +4686,14 @@ local aa = {
                     v.Root.Size = newSize
                 end
             end
+            local _winDestroyed = false
             local function getSafeViewportSize()
                 local cam = workspace.CurrentCamera or j
                 local vp = cam and cam.ViewportSize
-                local vx = (vp and vp.X and vp.X > 50) and vp.X or 1280
-                local vy = (vp and vp.Y and vp.Y > 50) and vp.Y or 720
-                return vx, vy
+                local hasReal = (vp and vp.X and vp.X > 120 and vp.Y and vp.Y > 120) and true or false
+                local vx = hasReal and vp.X or 1280
+                local vy = hasReal and vp.Y or 720
+                return vx, vy, hasReal
             end
 
             local function resolveFloatIcon(rawIcon)
@@ -4713,7 +4725,7 @@ local aa = {
             local floatSize = math.clamp(tonumber(t.MinimizeIconSize or t.FloatingIconSize) or 64, 48, 128)
             local halfFloat = math.ceil(floatSize / 2)
 
-            local initVpX, initVpY = getSafeViewportSize()
+            local initVpX, initVpY, _initVpReal = getSafeViewportSize()
             local minInitX = halfFloat + 8
             local maxInitX = math.max(minInitX, initVpX - halfFloat - 8)
             local minInitY = math.max(halfFloat + 8, 54)
@@ -4721,7 +4733,13 @@ local aa = {
             local initFloatX = math.clamp(math.floor(initVpX * 0.88), minInitX, maxInitX)
             local initFloatY = math.clamp(math.floor(initVpY * 0.22), minInitY, maxInitY)
 
-            local floatGui = (u and (u.PopupGUI or u.GUI)) or t.Parent
+            local floatGui = createProtectedGui({DisplayOrder = 10000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumToggle")
+            if not floatGui or not floatGui.Parent then
+                if floatGui and not floatGui.Parent then
+                    pcall(function() floatGui:Destroy() end)
+                end
+                floatGui = (u and (u.PopupGUI or u.GUI)) or t.Parent
+            end
             local floatBtn = s("TextButton", {
                 Name = _randomGuiName(),
                 Size = UDim2.fromOffset(floatSize, floatSize),
@@ -4748,31 +4766,73 @@ local aa = {
                 BorderSizePixel = 0,
                 Image = "",
                 ImageColor3 = Color3.fromRGB(255, 255, 255),
+                ImageTransparency = 0,
                 ScaleType = Enum.ScaleType.Fit,
                 ZIndex = 1001,
+                Visible = true,
                 Parent = floatBtn,
             })
 
             local floatIconScale = s("UIScale", {
                 Scale = 1,
-                Parent = floatIconImg,
+                Parent = floatBtn,
             })
 
+            local _floatApplyToken = 0
             local function applyFloatIcon(iconData)
+                _floatApplyToken = _floatApplyToken + 1
+                local myToken = _floatApplyToken
+                local primaryImg = ""
+                local fallbackAssetId = nil
                 if type(iconData) == "table" then
-                    floatIconImg.Image = iconData.Image or ""
+                    primaryImg = iconData.Image or ""
+                    floatIconImg.Image = primaryImg
                     floatIconImg.ImageRectOffset = iconData.ImageRectOffset or Vector2.new()
                     floatIconImg.ImageRectSize = iconData.ImageRectSize or Vector2.new()
                 else
-                    floatIconImg.Image = tostring(iconData or "")
+                    primaryImg = tostring(iconData or "")
+                    local numId = primaryImg:match("id=(%d+)") or primaryImg:match("rbxassetid://(%d+)")
+                    if numId then
+                        fallbackAssetId = "rbxassetid://" .. numId
+                    end
+                    floatIconImg.Image = primaryImg
                     floatIconImg.ImageRectOffset = Vector2.new()
                     floatIconImg.ImageRectSize = Vector2.new()
+                end
+                floatIconImg.Visible = true
+                floatIconImg.ImageTransparency = 0
+                if primaryImg ~= "" then
+                    task.spawn(function()
+                        pcall(function()
+                            local cp = _svc("ContentProvider")
+                            if cp and cp.PreloadAsync then
+                                cp:PreloadAsync({floatIconImg})
+                            end
+                        end)
+                        task.wait(1.5)
+                        if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
+                        local loaded = false
+                        pcall(function() loaded = floatIconImg.IsLoaded == true end)
+                        if not loaded then
+                            floatIconImg.Image = ""
+                            task.wait(0.05)
+                            if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
+                            floatIconImg.Image = primaryImg
+                            task.wait(2.0)
+                            if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
+                            pcall(function() loaded = floatIconImg.IsLoaded == true end)
+                            if not loaded and fallbackAssetId and fallbackAssetId ~= primaryImg then
+                                floatIconImg.Image = fallbackAssetId
+                            end
+                        end
+                    end)
                 end
             end
             applyFloatIcon(v.MinimizeIcon)
 
             v.FloatingButton = floatBtn
             v.FloatingIconImage = floatIconImg
+            v.FloatingGui = floatGui
 
             local rs = _svc("RunService")
             local floatTweenSvc = _svc("TweenService")
@@ -4821,6 +4881,32 @@ local aa = {
                 fDragConn = rs.RenderStepped:Connect(function()
                     if not fDragging or not floatBtn or not floatBtn.Parent then
                         stopFloatDragLoop()
+                        return
+                    end
+                    local inputReleased = false
+                    if fIsTouch then
+                        if not fDragInput or fDragInput.UserInputState == Enum.UserInputState.End or fDragInput.UserInputState == Enum.UserInputState.Cancel then
+                            inputReleased = true
+                        end
+                    else
+                        if not h:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+                            inputReleased = true
+                        end
+                    end
+                    if inputReleased then
+                        local wasMoved = fDragMoved
+                        fDragging = false
+                        fDragInput = nil
+                        fIsTouch = false
+                        fDragMoved = false
+                        stopFloatDragLoop()
+                        tweenFloatIconScale(fHovered and 1.06 or 1)
+                        if not wasMoved then
+                            _lastFloatTapTick = tick()
+                            v:Minimize()
+                        else
+                            _lastFloatDragEndTick = tick()
+                        end
                         return
                     end
                     local curPointer = fIsTouch and fTouchPos or h:GetMouseLocation()
@@ -4920,19 +5006,80 @@ local aa = {
                 fDragMoved = false
             end)
 
-            local _floatVpConn = nil
-            local _floatCam = workspace.CurrentCamera or j
-            if _floatCam then
-                _floatVpConn = _floatCam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-                    if not floatBtn or not floatBtn.Parent then return end
-                    local vpX, vpY = getSafeViewportSize()
-                    local curX = floatBtn.Position.X.Scale * vpX + floatBtn.Position.X.Offset
-                    local curY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
-                    local clampedX, clampedY = clampFloatPos(curX, curY)
-                    floatBtn.Position = UDim2.fromOffset(math.floor(clampedX), math.floor(clampedY))
-                end)
-                m.AddSignal(_floatVpConn)
+            local function ensureFloatAliveAndVisible()
+                if _winDestroyed then return end
+                if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
+                    if not floatGui.Parent then
+                        local fallbackParent = (u and (u.PopupGUI or u.GUI)) or t.Parent
+                        if fallbackParent then
+                            floatGui = fallbackParent
+                            if floatBtn then floatBtn.Parent = floatGui end
+                        end
+                    end
+                    if floatGui:IsA("ScreenGui") and not floatGui.Enabled then floatGui.Enabled = true end
+                    if floatBtn and floatBtn.Parent ~= floatGui then
+                        floatBtn.Parent = floatGui
+                    end
+                end
+                if floatBtn then
+                    if not floatBtn.Visible then floatBtn.Visible = true end
+                    local vpX, vpY, hasReal = getSafeViewportSize()
+                    if hasReal then
+                        if not _initVpReal then
+                            _initVpReal = true
+                            local minX = halfFloat + 8
+                            local maxX = math.max(minX, vpX - halfFloat - 8)
+                            local minY = math.max(halfFloat + 8, 54)
+                            local maxY = math.max(minY, vpY - halfFloat - 8)
+                            floatBtn.Position = UDim2.fromOffset(
+                                math.clamp(math.floor(vpX * 0.88), minX, maxX),
+                                math.clamp(math.floor(vpY * 0.22), minY, maxY)
+                            )
+                        else
+                            local curX = floatBtn.Position.X.Scale * vpX + floatBtn.Position.X.Offset
+                            local curY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
+                            local clampedX, clampedY = clampFloatPos(curX, curY)
+                            if math.abs(curX - clampedX) > 2 or math.abs(curY - clampedY) > 2 then
+                                floatBtn.Position = UDim2.fromOffset(math.floor(clampedX), math.floor(clampedY))
+                            end
+                        end
+                    end
+                end
+                if floatIconImg then
+                    if not floatIconImg.Visible then floatIconImg.Visible = true end
+                    if floatIconImg.ImageTransparency ~= 0 then floatIconImg.ImageTransparency = 0 end
+                end
             end
+
+            local _floatVpConn = nil
+            local function bindFloatViewportConn()
+                if _floatVpConn then
+                    pcall(function() _floatVpConn:Disconnect() end)
+                    _floatVpConn = nil
+                end
+                local cam = workspace.CurrentCamera or j
+                if cam then
+                    _floatVpConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(ensureFloatAliveAndVisible)
+                end
+                ensureFloatAliveAndVisible()
+            end
+            bindFloatViewportConn()
+            m.AddSignal(workspace:GetPropertyChangedSignal("CurrentCamera"), bindFloatViewportConn)
+            m.AddSignal(floatBtn:GetPropertyChangedSignal("Visible"), ensureFloatAliveAndVisible)
+            m.AddSignal(floatBtn:GetPropertyChangedSignal("Parent"), function()
+                task.defer(ensureFloatAliveAndVisible)
+            end)
+            if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
+                m.AddSignal(floatGui:GetPropertyChangedSignal("Enabled"), ensureFloatAliveAndVisible)
+            end
+            task.spawn(function()
+                for _ = 1, 8 do
+                    if _winDestroyed then break end
+                    ensureFloatAliveAndVisible()
+                    if _initVpReal then break end
+                    task.wait(0.25)
+                end
+            end)
 
             function v.SetMinimizeIcon(self, iconId)
                 local resolved = resolveFloatIcon(iconId)
@@ -5192,7 +5339,7 @@ local aa = {
             function v.Show(M)
                 v.Minimized = false
                 v.Root.Visible = true
-                floatBtn.Visible = true
+                ensureFloatAliveAndVisible()
                 pcall(function()
                     if v.TabsAPI and v.TabsAPI.UpdateActiveScrollbar then
                         v.TabsAPI:UpdateActiveScrollbar()
@@ -5202,7 +5349,7 @@ local aa = {
             function v.Hide(M)
                 v.Minimized = true
                 v.Root.Visible = false
-                floatBtn.Visible = true
+                ensureFloatAliveAndVisible()
                 pcall(function()
                     if v.TabsAPI and v.TabsAPI.Tabs then
                         for _, tab in ipairs(v.TabsAPI.Tabs) do
@@ -5216,7 +5363,7 @@ local aa = {
                 _lastMinTick = tick()
                 v.Minimized = not v.Minimized
                 v.Root.Visible = not v.Minimized
-                floatBtn.Visible = true
+                ensureFloatAliveAndVisible()
                 pcall(function()
                     if v.TabsAPI then
                         if v.Minimized then
@@ -5241,6 +5388,7 @@ local aa = {
                 end
             end
             function v.Destroy(M)
+                _winDestroyed = true
                 stopFloatDragLoop()
                 if _floatVpConn then
                     pcall(function() _floatVpConn:Disconnect() end)
@@ -5248,6 +5396,9 @@ local aa = {
                 end
                 if floatBtn then
                     pcall(function() floatBtn:Destroy() end)
+                end
+                if floatGui and floatGui ~= (u and u.PopupGUI) and floatGui ~= (u and u.GUI) then
+                    pcall(function() floatGui:Destroy() end)
                 end
                 if _winRenderConn then
                     pcall(function() _winRenderConn:Disconnect() end)
