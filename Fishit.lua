@@ -1,3 +1,366 @@
+do
+    local TweenService = game:GetService("TweenService")
+    local Players = game:GetService("Players")
+    local CoreGui = game:GetService("CoreGui")
+
+    local discordUrl = "https://discord.gg/B88SVQBmJ"
+    local guiName = "QH_FreeNoticeGate"
+
+    local function resolveGuiParent()
+        if type(gethui) == "function" then
+            local ok, ui = pcall(gethui)
+            if ok and typeof(ui) == "Instance" then
+                return ui
+            end
+        end
+        local okCore = pcall(function() return CoreGui.Name end)
+        if okCore then
+            return CoreGui
+        end
+        local lp = Players.LocalPlayer
+        return lp and lp:WaitForChild("PlayerGui", 5)
+    end
+
+    local parentGui = resolveGuiParent()
+    if parentGui then
+        for _, child in ipairs(parentGui:GetChildren()) do
+            if child.Name == guiName then
+                pcall(function() child:Destroy() end)
+            end
+        end
+
+        local screen = Instance.new("ScreenGui")
+        screen.Name = guiName
+        screen.ResetOnSpawn = false
+        screen.IgnoreGuiInset = true
+        screen.DisplayOrder = 999999
+        screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+        local backdrop = Instance.new("Frame")
+        backdrop.Size = UDim2.fromScale(1, 1)
+        backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        backdrop.BackgroundTransparency = 1
+        backdrop.BorderSizePixel = 0
+        backdrop.Parent = screen
+
+        local card = Instance.new("Frame")
+        card.AnchorPoint = Vector2.new(0.5, 0.5)
+        card.Position = UDim2.fromScale(0.5, 0.5)
+        card.Size = UDim2.fromOffset(396, 228)
+        card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        card.BackgroundTransparency = 0
+        card.BorderSizePixel = 0
+        card.ClipsDescendants = true
+        card.Parent = backdrop
+
+        local uiScale = Instance.new("UIScale")
+        uiScale.Scale = 0.94
+        uiScale.Parent = card
+
+        local sizeConstraint = Instance.new("UISizeConstraint")
+        sizeConstraint.MaxSize = Vector2.new(420, 260)
+        sizeConstraint.MinSize = Vector2.new(300, 228)
+        sizeConstraint.Parent = card
+
+        local cardCorner = Instance.new("UICorner")
+        cardCorner.CornerRadius = UDim.new(0, 8)
+        cardCorner.Parent = card
+
+        local cardGrad = Instance.new("UIGradient")
+        cardGrad.Rotation = 135
+        cardGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(38, 38, 43)),
+            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(16, 16, 19)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 10))
+        })
+        cardGrad.Parent = card
+
+        local cardStroke = Instance.new("UIStroke")
+        cardStroke.Thickness = 1.25
+        cardStroke.Color = Color3.fromRGB(255, 255, 255)
+        cardStroke.Transparency = 0.15
+        cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        cardStroke.Parent = card
+
+        local strokeGrad = Instance.new("UIGradient")
+        strokeGrad.Rotation = 35
+        strokeGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(0.35, Color3.fromRGB(120, 120, 130)),
+            ColorSequenceKeypoint.new(0.7, Color3.fromRGB(45, 45, 52)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 210, 220))
+        })
+        strokeGrad.Parent = cardStroke
+
+        local sheen = Instance.new("Frame")
+        sheen.Size = UDim2.new(0.42, 0, 1.8, 0)
+        sheen.Position = UDim2.new(-0.55, 0, -0.4, 0)
+        sheen.Rotation = 18
+        sheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        sheen.BackgroundTransparency = 0.9
+        sheen.BorderSizePixel = 0
+        sheen.ZIndex = 2
+        sheen.Parent = card
+
+        local sheenGrad = Instance.new("UIGradient")
+        sheenGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.5, 0.25),
+            NumberSequenceKeypoint.new(1, 1)
+        })
+        sheenGrad.Parent = sheen
+
+        local content = Instance.new("Frame")
+        content.Size = UDim2.fromScale(1, 1)
+        content.BackgroundTransparency = 1
+        content.ZIndex = 3
+        content.Parent = card
+
+        local pad = Instance.new("UIPadding")
+        pad.PaddingTop = UDim.new(0, 18)
+        pad.PaddingBottom = UDim.new(0, 18)
+        pad.PaddingLeft = UDim.new(0, 20)
+        pad.PaddingRight = UDim.new(0, 20)
+        pad.Parent = content
+
+        local tag = Instance.new("TextLabel")
+        tag.Size = UDim2.new(1, 0, 0, 14)
+        tag.Position = UDim2.fromOffset(0, 0)
+        tag.BackgroundTransparency = 1
+        tag.Font = Enum.Font.GothamBold
+        tag.Text = "QUANTUM HUB"
+        tag.TextSize = 11
+        tag.TextColor3 = Color3.fromRGB(162, 162, 172)
+        tag.TextXAlignment = Enum.TextXAlignment.Left
+        tag.ZIndex = 3
+        tag.Parent = content
+
+        local title = Instance.new("TextLabel")
+        title.Size = UDim2.new(1, 0, 0, 22)
+        title.Position = UDim2.fromOffset(0, 18)
+        title.BackgroundTransparency = 1
+        title.Font = Enum.Font.GothamBold
+        title.Text = "Script Gratis - Tidak Dijual"
+        title.TextSize = 16
+        title.TextColor3 = Color3.fromRGB(246, 246, 249)
+        title.TextXAlignment = Enum.TextXAlignment.Left
+        title.TextTruncate = Enum.TextTruncate.AtEnd
+        title.ZIndex = 3
+        title.Parent = content
+
+        local divider = Instance.new("Frame")
+        divider.Size = UDim2.new(1, 0, 0, 1)
+        divider.Position = UDim2.fromOffset(0, 48)
+        divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        divider.BackgroundTransparency = 0.85
+        divider.BorderSizePixel = 0
+        divider.ZIndex = 3
+        divider.Parent = content
+
+        local body = Instance.new("TextLabel")
+        body.Size = UDim2.new(1, 0, 0, 56)
+        body.Position = UDim2.fromOffset(0, 58)
+        body.BackgroundTransparency = 1
+        body.Font = Enum.Font.Gotham
+        body.Text = "Script ini 100% gratis dan tidak pernah dijual. Kalau ada yang jual atau minta bayaran buat pakai script ini, langsung lapor ke Discord kami."
+        body.TextSize = 13
+        body.TextColor3 = Color3.fromRGB(196, 196, 204)
+        body.TextWrapped = true
+        body.TextXAlignment = Enum.TextXAlignment.Left
+        body.TextYAlignment = Enum.TextYAlignment.Top
+        body.LineHeight = 1.22
+        body.ZIndex = 3
+        body.Parent = content
+
+        local linkBox = Instance.new("Frame")
+        linkBox.Size = UDim2.new(1, 0, 0, 28)
+        linkBox.Position = UDim2.fromOffset(0, 120)
+        linkBox.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+        linkBox.BorderSizePixel = 0
+        linkBox.ZIndex = 3
+        linkBox.Parent = content
+
+        local linkBoxCorner = Instance.new("UICorner")
+        linkBoxCorner.CornerRadius = UDim.new(0, 6)
+        linkBoxCorner.Parent = linkBox
+
+        local linkBoxStroke = Instance.new("UIStroke")
+        linkBoxStroke.Thickness = 1
+        linkBoxStroke.Color = Color3.fromRGB(48, 48, 56)
+        linkBoxStroke.Parent = linkBox
+
+        local linkText = Instance.new("TextLabel")
+        linkText.Size = UDim2.new(1, -16, 1, 0)
+        linkText.Position = UDim2.fromOffset(8, 0)
+        linkText.BackgroundTransparency = 1
+        linkText.Font = Enum.Font.Code
+        linkText.Text = discordUrl
+        linkText.TextSize = 12
+        linkText.TextColor3 = Color3.fromRGB(212, 212, 220)
+        linkText.TextXAlignment = Enum.TextXAlignment.Left
+        linkText.ZIndex = 3
+        linkText.Parent = linkBox
+
+        local btnRow = Instance.new("Frame")
+        btnRow.Size = UDim2.new(1, 0, 0, 34)
+        btnRow.Position = UDim2.new(0, 0, 1, -34)
+        btnRow.BackgroundTransparency = 1
+        btnRow.ZIndex = 3
+        btnRow.Parent = content
+
+        local btnDiscord = Instance.new("TextButton")
+        btnDiscord.Size = UDim2.new(0.5, -4, 1, 0)
+        btnDiscord.Position = UDim2.fromScale(0, 0)
+        btnDiscord.BackgroundColor3 = Color3.fromRGB(28, 28, 33)
+        btnDiscord.AutoButtonColor = false
+        btnDiscord.Font = Enum.Font.GothamSemibold
+        btnDiscord.Text = "Link Discord"
+        btnDiscord.TextSize = 13
+        btnDiscord.TextColor3 = Color3.fromRGB(236, 236, 242)
+        btnDiscord.BorderSizePixel = 0
+        btnDiscord.ZIndex = 3
+        btnDiscord.Parent = btnRow
+
+        local btnDiscordCorner = Instance.new("UICorner")
+        btnDiscordCorner.CornerRadius = UDim.new(0, 6)
+        btnDiscordCorner.Parent = btnDiscord
+
+        local btnDiscordStroke = Instance.new("UIStroke")
+        btnDiscordStroke.Thickness = 1
+        btnDiscordStroke.Color = Color3.fromRGB(92, 92, 104)
+        btnDiscordStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        btnDiscordStroke.Parent = btnDiscord
+
+        local btnOk = Instance.new("TextButton")
+        btnOk.Size = UDim2.new(0.5, -4, 1, 0)
+        btnOk.Position = UDim2.new(0.5, 4, 0, 0)
+        btnOk.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+        btnOk.AutoButtonColor = false
+        btnOk.Active = false
+        btnOk.Font = Enum.Font.GothamBold
+        btnOk.Text = "OK (3)"
+        btnOk.TextSize = 13
+        btnOk.TextColor3 = Color3.fromRGB(110, 110, 120)
+        btnOk.BorderSizePixel = 0
+        btnOk.ZIndex = 3
+        btnOk.Parent = btnRow
+
+        local btnOkCorner = Instance.new("UICorner")
+        btnOkCorner.CornerRadius = UDim.new(0, 6)
+        btnOkCorner.Parent = btnOk
+
+        local btnOkStroke = Instance.new("UIStroke")
+        btnOkStroke.Thickness = 1
+        btnOkStroke.Color = Color3.fromRGB(52, 52, 60)
+        btnOkStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        btnOkStroke.Parent = btnOk
+
+        local btnOkGrad = Instance.new("UIGradient")
+        btnOkGrad.Rotation = 90
+        btnOkGrad.Enabled = false
+        btnOkGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(250, 250, 252)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 198, 206))
+        })
+        btnOkGrad.Parent = btnOk
+
+        screen.Parent = parentGui
+
+        TweenService:Create(backdrop, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            BackgroundTransparency = 0.45
+        }):Play()
+        TweenService:Create(uiScale, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Scale = 1
+        }):Play()
+
+        local dismissed = false
+        local okUnlocked = false
+
+        task.spawn(function()
+            while not dismissed and screen.Parent do
+                sheen.Position = UDim2.new(-0.55, 0, -0.4, 0)
+                local tw = TweenService:Create(sheen, TweenInfo.new(1.15, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+                    Position = UDim2.new(1.25, 0, -0.4, 0)
+                })
+                tw:Play()
+                tw.Completed:Wait()
+                task.wait(1.6)
+            end
+        end)
+
+        btnDiscord.MouseEnter:Connect(function()
+            TweenService:Create(btnDiscord, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(40, 40, 46) }):Play()
+        end)
+        btnDiscord.MouseLeave:Connect(function()
+            TweenService:Create(btnDiscord, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(28, 28, 33) }):Play()
+        end)
+        btnDiscord.Activated:Connect(function()
+            pcall(function()
+                if type(setclipboard) == "function" then
+                    setclipboard(discordUrl)
+                elseif type(toclipboard) == "function" then
+                    toclipboard(discordUrl)
+                end
+            end)
+            btnDiscord.Text = "Link Disalin"
+            task.delay(1.5, function()
+                if btnDiscord and btnDiscord.Parent then
+                    btnDiscord.Text = "Link Discord"
+                end
+            end)
+        end)
+
+        task.spawn(function()
+            local unlockAt = os.clock() + 3
+            while not dismissed and screen.Parent do
+                local rem = math.ceil(unlockAt - os.clock())
+                if rem <= 0 then
+                    break
+                end
+                btnOk.Text = string.format("OK (%d)", rem)
+                task.wait(0.1)
+            end
+            if not dismissed and screen.Parent then
+                okUnlocked = true
+                btnOk.Active = true
+                btnOk.Text = "OK"
+                btnOk.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                btnOk.TextColor3 = Color3.fromRGB(10, 10, 12)
+                btnOkGrad.Enabled = true
+                btnOkStroke.Color = Color3.fromRGB(255, 255, 255)
+            end
+        end)
+
+        btnOk.MouseEnter:Connect(function()
+            if okUnlocked then
+                TweenService:Create(btnOk, TweenInfo.new(0.12), { BackgroundColor3 = Color3.fromRGB(228, 228, 234) }):Play()
+            end
+        end)
+        btnOk.MouseLeave:Connect(function()
+            if okUnlocked then
+                TweenService:Create(btnOk, TweenInfo.new(0.12), { BackgroundColor3 = Color3.fromRGB(255, 255, 255) }):Play()
+            end
+        end)
+        btnOk.Activated:Connect(function()
+            if not okUnlocked or dismissed then return end
+            dismissed = true
+        end)
+
+        while not dismissed and screen.Parent do
+            task.wait(0.05)
+        end
+
+        if screen.Parent then
+            local tFade = TweenService:Create(backdrop, TweenInfo.new(0.16), { BackgroundTransparency = 1 })
+            TweenService:Create(card, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
+            TweenService:Create(uiScale, TweenInfo.new(0.16), { Scale = 0.96 }):Play()
+            tFade:Play()
+            task.wait(0.17)
+            pcall(function() screen:Destroy() end)
+        end
+    end
+end
+
 local Fluent = loadstring(game:HttpGet("https://raw.githubusercontent.com/CloudyEX/CloudyMain/refs/heads/main/UI.lua"))()
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -51,7 +414,7 @@ pcall(function()
         SM.Parser = {
             Toggle      = { Save=function(idx,o) return{type="Toggle",idx=idx,value=o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] then opts[idx]:SetValue(d.value==true) end end },
             Slider      = { Save=function(idx,o) return{type="Slider",idx=idx,value=tonumber(o.Value) or o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; local n=tonumber(d.value); if opts and opts[idx] and n then opts[idx]:SetValue(n) end end },
-            Dropdown    = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,multi=o.Multi} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] then opts[idx]:SetValue(d.value) end end },
+            Dropdown    = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,multi=o.Multi} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] then local val=d.value; if opts[idx].Multi and type(val)=="table" then local norm={}; for k,v in pairs(val) do if type(k)=="string" and v then norm[k]=true elseif type(k)=="number" and type(v)=="string" then norm[v]=true end end; val=norm end; opts[idx]:SetValue(val) end end },
             Colorpicker = { Save=function(idx,o) return{type="Colorpicker",idx=idx,value=o.Value:ToHex(),transparency=o.Transparency} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and type(d.value)=="string" then opts[idx]:SetValueRGB(Color3.fromHex(d.value), tonumber(d.transparency) or 0) end end },
             Keybind     = { Save=function(idx,o) return{type="Keybind",idx=idx,mode=o.Mode,key=o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and d.key then opts[idx]:SetValue(d.key, d.mode) end end },
             Input       = { Save=function(idx,o) return{type="Input",idx=idx,text=tostring(o.Value or "")} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and type(d.text)=="string" then opts[idx]:SetValue(d.text) end end },
@@ -292,23 +655,37 @@ _G.S.isMobile = UserInputService.TouchEnabled
 
 local _scriptInitialized = false
 local _uiReady = false
+local _notifyHistory = {}
+local _notifyCooldown = 6
+local function _shouldEmitNotify(title, text)
+    if not _scriptInitialized then return false end
+    local key = tostring(title or "") .. "|" .. tostring(text or "")
+    local now = os.clock()
+    local prev = _notifyHistory[key]
+    if prev and (now - prev) < _notifyCooldown then
+        return false
+    end
+    _notifyHistory[key] = now
+    return true
+end
+
 local function NotifySuccess(title, text)
-    if not _scriptInitialized then return end
+    if not _shouldEmitNotify(title, text) then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[OK] "   .. title, Content = text, Duration = 3, Icon = "rbxassetid://10709790387" }) end end)
 end
 
 local function NotifyWarning(title, text)
-    if not _scriptInitialized then return end
+    if not _shouldEmitNotify(title, text) then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[WARN] " .. title, Content = text, Duration = 3, Icon = "rbxassetid://10709753149" }) end end)
 end
 
 local function NotifyError(title, text)
-    if not _scriptInitialized then return end
+    if not _shouldEmitNotify(title, text) then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[ERR] "  .. title, Content = text, Duration = 3, Icon = "rbxassetid://10747383819" }) end end)
 end
 
 local function NotifyInfo(title, text)
-    if not _scriptInitialized then return end
+    if not _shouldEmitNotify(title, text) then return end
     pcall(function() if Fluent and Fluent.Notify then Fluent:Notify({ Title = "[INFO] " .. title, Content = text, Duration = 3, Icon = "rbxassetid://10723415903" }) end end)
 end
 local net
@@ -3298,11 +3675,21 @@ local function RunAutoSellLoop()
     EnsureCatchTrackingHooks()
     if Tasks.AutoSellThread then pcall(function() task.cancel(Tasks.AutoSellThread) end); Tasks.AutoSellThread = nil end
     Tasks.AutoSellThread = task.spawn(function()
+        local warnedNoSellRemote = false
+        local lastSellNotifAt = 0
         while Config.AutoSellState do
             if not Events.sell or not Events.sell.Parent then
                 Events.sell = GetServerRemote("RF/SellAllItems")
-                if not Events.sell then NotifyError("Auto Sell", "Fitur Auto Sell belum siap!"); task.wait(3); continue end
+                if not Events.sell then
+                    if not warnedNoSellRemote then
+                        warnedNoSellRemote = true
+                        NotifyError("Auto Sell", "Fitur Auto Sell belum siap!")
+                    end
+                    task.wait(3)
+                    continue
+                end
             end
+            warnedNoSellRemote = false
 
             local method = Config.AutoSellMethod
             if method == "Timer" then
@@ -3317,7 +3704,10 @@ local function RunAutoSellLoop()
                         if Events.sell:IsA("RemoteFunction") then Events.sell:InvokeServer()
                         elseif Events.sell:IsA("RemoteEvent") then Events.sell:FireServer() end
                     end)
-                    if ok then NotifySuccess("Auto Sell", "Sold all items") end
+                    if ok and (os.clock() - lastSellNotifAt) >= 10 then
+                        lastSellNotifAt = os.clock()
+                        NotifySuccess("Auto Sell", "Sold all items")
+                    end
                 end
             elseif method == "Catch" then
                 EnsureCatchTrackingHooks()
@@ -3333,7 +3723,10 @@ local function RunAutoSellLoop()
                         if Events.sell:IsA("RemoteFunction") then Events.sell:InvokeServer()
                         elseif Events.sell:IsA("RemoteEvent") then Events.sell:FireServer() end
                     end)
-                    if ok then NotifySuccess("Auto Sell", "Sold after " .. tostring(soldTarget) .. " catches") end
+                    if ok and (os.clock() - lastSellNotifAt) >= 10 then
+                        lastSellNotifAt = os.clock()
+                        NotifySuccess("Auto Sell", "Sold after " .. tostring(soldTarget) .. " catches")
+                    end
                 end
             else
                 task.wait(0.5)
@@ -4446,14 +4839,19 @@ RunAutoAtlantisMachine = function()
     if hrp then originalPos = hrp.CFrame end
 
     AtlantisConfig.MachineThread = task.spawn(function()
+        local notifiedAtlantisWait = false
         while AtlantisConfig.AutoAtlantisMachine and AtlantisConfig.IsRunning do
             local ok, err = pcall(function()
                 local fishCount = GetAtlantisFishCount()
                 if fishCount < 5 then
-                    NotifyInfo("Atlantis", "Fish kurang " .. fishCount .. "/5. Menunggu...")
+                    if not notifiedAtlantisWait then
+                        notifiedAtlantisWait = true
+                        NotifyInfo("Atlantis", "Fish kurang " .. fishCount .. "/5. Menunggu...")
+                    end
                     task.wait(5)
                     return
                 end
+                notifiedAtlantisWait = false
                 NotifyInfo("Atlantis", "Fish cukup! " .. fishCount .. " ikan. Mulai sacrifice...")
                 SacrificeAllFishToAtlantis()
             end)
@@ -8550,6 +8948,7 @@ if MainTab then
                 _G.AutoEnchant = val
                 if val then
                     task.spawn(function()
+                        local warnedNoRodEnchant = false
                         while _G.AutoEnchant do
                             UpdateEnchantStatus()
                             pcall(function()
@@ -8577,9 +8976,13 @@ if MainTab then
                                 end
 
                                 if getEquippedRodName() == "None" then
-                                    NotifyWarning("Auto Enchant", "Equip Fishing Rod terlebih dahulu!")
+                                    if not warnedNoRodEnchant then
+                                        warnedNoRodEnchant = true
+                                        NotifyWarning("Auto Enchant", "Equip Fishing Rod terlebih dahulu!")
+                                    end
                                     return
                                 end
+                                warnedNoRodEnchant = false
 
                                 local stones = findEnchantStones()
                                 local actAltar = Events.activate_enchant or Events.activateAltar or GetServerRemote("RE/ActivateEnchantingAltar")
@@ -18247,6 +18650,7 @@ if MainTab then
                 if not tName and tNum and tierMap[tNum] then
                     tName = tierMap[tNum]
                 end
+                if tNum and tNum >= 90 then return nil end
                 tName = tName or "Common"
 
                 local eventsList = nil
@@ -18405,35 +18809,40 @@ if MainTab then
         local function syncUnlockedSources()
             buildIndexCatalog(false)
 
-            indexState.UnlockedIds = {}
-            indexState.UnlockedNames = {}
-
             local replion = GetPlayerDataReplion()
+            local masteryTbl = nil
             if replion then
                 pcall(function()
-                    local masteryTbl = nil
                     local okM, mRes = pcall(function() return replion:Get("CaughtFishMastery") end)
                     if okM and type(mRes) == "table" then
                         masteryTbl = mRes
-                    elseif type(replion.Data) == "table" and type(replion.Data.CaughtFishMastery) == "table" then
-                        masteryTbl = replion.Data.CaughtFishMastery
-                    end
-                    if type(masteryTbl) == "table" then
-                        for fishKey, fishInfo in pairs(masteryTbl) do
-                            local isCaught = (fishInfo == true)
-                                or (type(fishInfo) == "number" and fishInfo > 0)
-                                or (type(fishInfo) == "table" and ((tonumber(fishInfo.Count) or 0) > 0 or fishInfo.Obtained ~= nil or fishInfo.Mutations ~= nil))
-                            if isCaught then
-                                local kNum = tonumber(fishKey)
-                                if kNum then
-                                    markFishUnlocked(kNum, nil)
-                                elseif type(fishKey) == "string" then
-                                    markFishUnlocked(nil, fishKey)
-                                end
-                            end
+                    else
+                        local okE, eRes = pcall(function() return replion:GetExpect("CaughtFishMastery") end)
+                        if okE and type(eRes) == "table" then
+                            masteryTbl = eRes
+                        elseif type(replion.Data) == "table" and type(replion.Data.CaughtFishMastery) == "table" then
+                            masteryTbl = replion.Data.CaughtFishMastery
                         end
                     end
                 end)
+            end
+
+            if type(masteryTbl) == "table" then
+                indexState.UnlockedIds = {}
+                indexState.UnlockedNames = {}
+                for fishKey, fishInfo in pairs(masteryTbl) do
+                    local isCaught = (fishInfo == true)
+                        or (type(fishInfo) == "number" and fishInfo > 0)
+                        or (type(fishInfo) == "table" and ((tonumber(fishInfo.Count) or 0) > 0 or fishInfo.Obtained ~= nil or fishInfo.Mutations ~= nil))
+                    if isCaught then
+                        local kNum = tonumber(fishKey)
+                        if kNum then
+                            markFishUnlocked(kNum, nil)
+                        elseif type(fishKey) == "string" then
+                            markFishUnlocked(nil, fishKey)
+                        end
+                    end
+                end
             end
 
             pcall(function()
@@ -18921,11 +19330,20 @@ if MainTab then
                 end
             end
 
+            local exclList = {}
+            for _, tName in ipairs(TIER_VALUES) do
+                if indexState.ExcludeTiers[tName] then
+                    table.insert(exclList, tName)
+                end
+            end
+            local exclTxt = (#exclList > 0) and table.concat(exclList, ", ") or "-"
+
             pcall(function()
                 indexStatusParagraph:SetDesc(table.concat({
                     "Status: " .. indexState.StatusText,
                     "Target Area: " .. targetAreaText,
                     "Target Ikan: " .. targetFishText,
+                    "Exclude Tier: " .. exclTxt,
                     "Rod Aktif: " .. indexState.ActiveRodText,
                     "Progres: " .. areaProgText,
                     "Info: " .. indexState.LastInfo,
@@ -19053,11 +19471,11 @@ if MainTab then
             end)
         end
 
-        Section_MainTab_AutoIndex:AddDropdown("MultiDropdown_AutoIndexExcludeTiers", {
+        local excludeTierDropdown = Section_MainTab_AutoIndex:AddDropdown("MultiDropdown_AutoIndexExcludeTiers", {
             Title = "Exclude Fish Tiers",
             Description = "Pilih tier ikan yang ingin dilewati agar tidak ditargetkan saat Auto Full Index",
             Values = TIER_VALUES,
-            Default = {"SECRET", "FORGOTTEN"},
+            Default = { SECRET = true, FORGOTTEN = true },
             Multi = true,
             Callback = function(val)
                 indexState.ExcludeTiers = {}
@@ -19070,6 +19488,11 @@ if MainTab then
                 pcall(refreshIndexSnapshot)
             end
         })
+        if excludeTierDropdown and type(excludeTierDropdown.SetValue) == "function" then
+            pcall(function()
+                excludeTierDropdown:SetValue({ SECRET = true, FORGOTTEN = true })
+            end)
+        end
 
         Section_MainTab_AutoIndex:AddToggle("Toggle_AutoIndexStarterRod", {
             Title = "Auto Switch Starter Rod",
@@ -20156,7 +20579,6 @@ if MainTab then
                     for i, crystalData in ipairs(crystals) do
                         if isContinuous and not _G.AutoMining then break end
                         if not isContinuous and not _G.isMining then break end
-                        NotifyInfo("Crystal Mining", "Mining crystal " .. i .. "/" .. #crystals .. "...")
                         triggerMiningTarget(crystalData)
                         task.wait(0.45)
                     end
@@ -20263,10 +20685,8 @@ if MainTab then
                     for i, crystalData in ipairs(crystals) do
                         if isContinuous and not _G.VeilshardMiningActive then break end
                         if not isContinuous and not _G.isVeilshardMining then break end
-                        NotifyInfo("Veilshard", "Mining crystal " .. i .. "/" .. #crystals .. "...")
                         triggerMiningTarget(crystalData)
                         if i < #crystals then
-                            NotifyInfo("Veilshard", "Cooldown 11 detik sebelum crystal berikutnya...")
                             for _ = 1, 11 do
                                 if (isContinuous and not _G.VeilshardMiningActive) or (not isContinuous and not _G.isVeilshardMining) then
                                     break
@@ -22672,6 +23092,7 @@ if ShopTab then
                 BM.AutoBuyThread = nil
             end
             BM.AutoBuyThread = task.spawn(function()
+                local lastBMNotifAt = 0
                 while BM.AutoBuyActive do
                     local sel = BM.SelectedItem
                     if sel then
@@ -22698,11 +23119,14 @@ if ShopTab then
 
                             if okBuy then
                                 UpdateBMStatus("Bought " .. sel.Name .. "!")
-                                pcall(function()
-                                    if Window and Window.Notify then
-                                        Fluent:Notify({ Title = "[OK] Black Market", Content = "Bought " .. sel.Name, Duration = 2, Icon = "rbxassetid://10709790387" })
-                                    end
-                                end)
+                                if (os.clock() - lastBMNotifAt) >= 6 then
+                                    lastBMNotifAt = os.clock()
+                                    pcall(function()
+                                        if Window and Window.Notify then
+                                            Fluent:Notify({ Title = "[OK] Black Market", Content = "Bought " .. sel.Name, Duration = 2, Icon = "rbxassetid://10709790387" })
+                                        end
+                                    end)
+                                end
                                 task.wait(0.6)
                             else
                                 UpdateBMStatus(msg)
