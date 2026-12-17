@@ -400,6 +400,7 @@ local aa = {
             GUI = w,
             ScrollGUI = sw,
             PopupGUI = nw,
+            CreateProtectedGui = createProtectedGui,
             ErrorHandler = nil,
         }
         function x.SetErrorHandler(y, z)
@@ -4086,8 +4087,8 @@ local aa = {
                     MinSize = FIXED_VEC,
                     CurrentPos = 0,
                     Position = UDim2.fromOffset(
-                        math.max(0, math.floor(j.ViewportSize.X / 2 - 525 / 2)),
-                        math.max(0, math.floor(j.ViewportSize.Y / 2 - 290 / 2))
+                        math.max(0, math.floor(((j and j.ViewportSize and j.ViewportSize.X) or 1280) / 2 - 525 / 2)),
+                        math.max(0, math.floor(((j and j.ViewportSize and j.ViewportSize.Y) or 720) / 2 - 290 / 2))
                     )
                 },
                 false
@@ -4733,11 +4734,16 @@ local aa = {
             local initFloatX = math.clamp(math.floor(initVpX * 0.88), minInitX, maxInitX)
             local initFloatY = math.clamp(math.floor(initVpY * 0.22), minInitY, maxInitY)
 
-            local floatGui = createProtectedGui({DisplayOrder = 10000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumToggle")
-            if not floatGui or not floatGui.Parent then
-                if floatGui and not floatGui.Parent then
-                    pcall(function() floatGui:Destroy() end)
+            local floatGui = nil
+            if u and type(u.CreateProtectedGui) == "function" then
+                local okFg, fgRes = pcall(u.CreateProtectedGui, {DisplayOrder = 10000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumToggle")
+                if okFg and typeof(fgRes) == "Instance" and fgRes.Parent then
+                    floatGui = fgRes
+                elseif okFg and typeof(fgRes) == "Instance" and not fgRes.Parent then
+                    pcall(function() fgRes:Destroy() end)
                 end
+            end
+            if not floatGui or not floatGui.Parent then
                 floatGui = (u and (u.PopupGUI or u.GUI)) or t.Parent
             end
             local floatBtn = s("TextButton", {
@@ -5397,7 +5403,7 @@ local aa = {
                 if floatBtn then
                     pcall(function() floatBtn:Destroy() end)
                 end
-                if floatGui and floatGui ~= (u and u.PopupGUI) and floatGui ~= (u and u.GUI) then
+                if floatGui and floatGui ~= (u and u.PopupGUI) and floatGui ~= (u and u.GUI) and floatGui ~= t.Parent then
                     pcall(function() floatGui:Destroy() end)
                 end
                 if _winRenderConn then
