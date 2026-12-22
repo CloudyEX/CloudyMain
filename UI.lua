@@ -766,6 +766,24 @@ local aa = {
                         win.AllElements[frame] = tostring(label):lower()
                     end
                 end
+                if win and win.FeatureRegistry and result and result.Frame then
+                    local cfgTbl = (type(E) == "table" and E) or (type(D) == "table" and D) or {}
+                    local titleTxt = tostring((type(D) == "string" and (cfgTbl.Title or D)) or cfgTbl.Title or "")
+                    local descTxt = tostring(cfgTbl.Description or cfgTbl.Content or "")
+                    local secTitle = tostring(C.Title or "")
+                    local tabTitle = tostring(C.TabTitle or C.Name or "")
+                    if titleTxt ~= "" then
+                        table.insert(win.FeatureRegistry, {
+                            frame = result.Frame,
+                            origParent = result.Frame.Parent,
+                            origLayoutOrder = result.Frame.LayoutOrder,
+                            title = titleTxt,
+                            secTitle = secTitle,
+                            tabTitle = tabTitle,
+                            searchText = string.lower(titleTxt .. " " .. descTxt .. " " .. secTitle .. " " .. tabTitle),
+                        })
+                    end
+                end
                 return result
             end
         end
@@ -3501,6 +3519,8 @@ local aa = {
                 end
                 local colMod2 = {
                     Type = "Section",
+                    Title = title2,
+                    TabTitle = w,
                     Container = contentBg2,
                     ScrollFrame = x.Container,
                     _elementCount = 0,
@@ -3521,6 +3541,9 @@ local aa = {
         function o.SelectTab(p, q)
             local r = o.Window
             if not r then return end
+            if r._isFeatureSearchActive and r._clearFeatureSearch then
+                r._clearFeatureSearch(true)
+            end
             local tabObj, tabIdx = o:GetTab(q)
             if not tabObj then return end
             _selectToken = _selectToken + 1
@@ -4002,10 +4025,78 @@ local aa = {
                     pc = "Desktop PC", laptop = "Laptop", smartphone = "Mobile",
                     tablet = "Tablet", console = "Console",
                 }
+                local _featSearchBar = j.New("Frame", {
+                    Name = "_FeatureSearchBar",
+                    Size = UDim2.fromOffset(142, 26),
+                    Position = UDim2.new(1, -76, 0, 6),
+                    AnchorPoint = Vector2.new(1, 0),
+                    BackgroundTransparency = 0.72,
+                    BorderSizePixel = 0,
+                    Active = true,
+                    ZIndex = 5,
+                    ThemeTag = { BackgroundColor3 = "Element" },
+                    Parent = o.Frame,
+                }, {
+                    l("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                    l("UIStroke", { Transparency = 0.55, Thickness = 1, ThemeTag = { Color = "ElementBorder" } }),
+                    l("ImageLabel", {
+                        Size = UDim2.fromOffset(12, 12),
+                        Position = UDim2.new(0, 8, 0.5, 0),
+                        AnchorPoint = Vector2.new(0, 0.5),
+                        BackgroundTransparency = 1,
+                        Image = "rbxassetid://10734943674",
+                        ImageTransparency = 0.35,
+                        ZIndex = 6,
+                        ThemeTag = { ImageColor3 = "SubText" },
+                    }),
+                })
+                local _featSearchClear = j.New("TextButton", {
+                    Name = "_FeatureSearchClear",
+                    Size = UDim2.fromOffset(18, 18),
+                    Position = UDim2.new(1, -4, 0.5, 0),
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    BackgroundTransparency = 1,
+                    Text = "",
+                    Visible = false,
+                    ZIndex = 7,
+                    Parent = _featSearchBar,
+                }, {
+                    l("ImageLabel", {
+                        Size = UDim2.fromOffset(10, 10),
+                        Position = UDim2.fromScale(0.5, 0.5),
+                        AnchorPoint = Vector2.new(0.5, 0.5),
+                        BackgroundTransparency = 1,
+                        Image = i.Close,
+                        ImageTransparency = 0.3,
+                        ZIndex = 7,
+                        ThemeTag = { ImageColor3 = "SubText" },
+                    }),
+                })
+                local _featSearchBox = j.New("TextBox", {
+                    Name = "_FeatureSearchBox",
+                    FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
+                    TextSize = 11,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -46, 1, 0),
+                    Position = UDim2.new(0, 24, 0, 0),
+                    PlaceholderText = "Search features...",
+                    ClearTextOnFocus = false,
+                    Text = "",
+                    ClipsDescendants = true,
+                    ZIndex = 6,
+                    ThemeTag = { TextColor3 = "Text", PlaceholderColor3 = "SubText" },
+                    Parent = _featSearchBar,
+                })
+                o.FeatureSearchBar = _featSearchBar
+                o.FeatureSearchBox = _featSearchBox
+                o.FeatureSearchClear = _featSearchClear
+
                 local _devBadge = j.New("Frame", {
                     Name             = "_DeviceBadge",
-                    Size             = UDim2.fromOffset(80, 22),
-                    Position         = UDim2.new(1, -168, 0, 9),
+                    Size             = UDim2.fromOffset(64, 22),
+                    Position         = UDim2.new(1, -224, 0, 8),
+                    AnchorPoint      = Vector2.new(1, 0),
                     BackgroundTransparency = 1,
                     BorderSizePixel  = 0,
                     ZIndex           = 4,
@@ -4663,6 +4754,41 @@ local aa = {
                 },
                 {s("UICorner", {CornerRadius = UDim.new(0, 8)})}
             )
+            v.FeatureRegistry = {}
+            local _searchResultsLayout = s("UIListLayout", {
+                Padding = UDim.new(0, 5),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+            })
+            v.SearchResultsFrame = s(
+                "ScrollingFrame",
+                {
+                    Name = "_FeatureSearchResults",
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ScrollBarThickness = 3,
+                    ScrollBarImageTransparency = 0.4,
+                    CanvasSize = UDim2.new(0, 0, 0, 0),
+                    Visible = false,
+                    ZIndex = 3,
+                    ThemeTag = { ScrollBarImageColor3 = "SubText" },
+                    Parent = v.ContainerClip,
+                },
+                {
+                    _searchResultsLayout,
+                    s("UIPadding", {
+                        PaddingLeft = UDim.new(0, 4),
+                        PaddingRight = UDim.new(0, 6),
+                        PaddingTop = UDim.new(0, 2),
+                        PaddingBottom = UDim.new(0, 10),
+                    }),
+                }
+            )
+            _searchResultsLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+                if v.SearchResultsFrame then
+                    v.SearchResultsFrame.CanvasSize = UDim2.new(0, 0, 0, _searchResultsLayout.AbsoluteContentSize.Y + 12)
+                end
+            end)
             local sizeConstraint = s("UISizeConstraint", {
                 MinSize = Vector2.new(440, 250),
                 MaxSize = Vector2.new(3840, 2160),
@@ -5217,6 +5343,16 @@ local aa = {
                     _dragTarget.InputBegan,
                     function(M)
                     if (M.UserInputType == Enum.UserInputType.MouseButton1 or M.UserInputType == Enum.UserInputType.Touch) and not _isDragging then
+                        local fsBar = v.TitleBar and v.TitleBar.FeatureSearchBar
+                        if fsBar and fsBar.Visible then
+                            local fsBox = v.TitleBar.FeatureSearchBox
+                            if fsBox and fsBox:IsFocused() then return end
+                            local px, py = M.Position.X, M.Position.Y
+                            local ap, as = fsBar.AbsolutePosition, fsBar.AbsoluteSize
+                            if px >= ap.X and px <= (ap.X + as.X) and py >= ap.Y and py <= (ap.Y + as.Y) then
+                                return
+                            end
+                        end
                         _isDragging = true
                         _dragInput = M
                         _isTouch = (M.UserInputType == Enum.UserInputType.Touch)
@@ -5460,6 +5596,192 @@ local aa = {
             end
             local N = e(p.Tab):Init(v)
             v.TabsAPI = N
+
+            do
+                local _borrowedFeatures = {}
+                local _searchHeaderNodes = {}
+                local _featSearchGen = 0
+                local _suppressSearchEvent = false
+
+                local function restoreBorrowedFeatures()
+                    for _, hNode in ipairs(_searchHeaderNodes) do
+                        if hNode and hNode.Parent then
+                            pcall(function() hNode:Destroy() end)
+                        end
+                    end
+                    table.clear(_searchHeaderNodes)
+                    for _, rec in ipairs(_borrowedFeatures) do
+                        if rec.frame and rec.frame.Parent and rec.origParent and rec.origParent.Parent then
+                            rec.frame.LayoutOrder = rec.origLayoutOrder or 0
+                            rec.frame.Visible = (rec.wasVisible ~= false)
+                            rec.frame.Parent = rec.origParent
+                        end
+                    end
+                    table.clear(_borrowedFeatures)
+                end
+
+                local function applyFeatureSearch(rawQuery)
+                    local q = tostring(rawQuery or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+                    local clearBtn = v.TitleBar and v.TitleBar.FeatureSearchClear
+                    if clearBtn then clearBtn.Visible = (q ~= "") end
+
+                    if q == "" then
+                        v._isFeatureSearchActive = false
+                        restoreBorrowedFeatures()
+                        if v.SearchResultsFrame then
+                            v.SearchResultsFrame.Visible = false
+                        end
+                        local curIdx = N.SelectedTab
+                        local curTab = curIdx and N.Tabs[curIdx]
+                        local curCont = curIdx and N.Containers[curIdx]
+                        for _, cont in next, N.Containers do
+                            cont.Visible = (cont == curCont)
+                        end
+                        if curTab then
+                            v.TabDisplay.Text = curTab.Name
+                            if curTab._sectionSyncs then
+                                for _, syncFn in ipairs(curTab._sectionSyncs) do
+                                    pcall(syncFn)
+                                end
+                            end
+                            if curCont and curTab._listLayout then
+                                curCont.CanvasSize = UDim2.new(0, 0, 0, curTab._listLayout.AbsoluteContentSize.Y + 8)
+                            end
+                        end
+                        return
+                    end
+
+                    v._isFeatureSearchActive = true
+                    restoreBorrowedFeatures()
+                    for _, cont in next, N.Containers do
+                        cont.Visible = false
+                    end
+
+                    local words = {}
+                    for w in string.gmatch(q, "%S+") do
+                        table.insert(words, w)
+                    end
+
+                    local resultsParent = v.SearchResultsFrame
+                    if not resultsParent then return end
+
+                    local lastGroupKey = nil
+                    local layoutOrder = 0
+                    local matchCount = 0
+
+                    for _, rec in ipairs(v.FeatureRegistry or {}) do
+                        if rec.frame and rec.frame.Parent and rec.origParent and rec.origParent.Parent then
+                            local matched = true
+                            for _, w in ipairs(words) do
+                                if not rec.searchText:find(w, 1, true) then
+                                    matched = false
+                                    break
+                                end
+                            end
+                            if matched then
+                                matchCount = matchCount + 1
+                                local groupTitle = rec.tabTitle ~= "" and rec.tabTitle or "Features"
+                                if rec.secTitle ~= "" then
+                                    groupTitle = groupTitle .. "  >  " .. rec.secTitle
+                                end
+                                if groupTitle ~= lastGroupKey then
+                                    lastGroupKey = groupTitle
+                                    layoutOrder = layoutOrder + 1
+                                    local grpLbl = s("TextLabel", {
+                                        Size = UDim2.new(1, 0, 0, 18),
+                                        BackgroundTransparency = 1,
+                                        Text = string.upper(groupTitle),
+                                        FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal),
+                                        TextSize = 10,
+                                        TextXAlignment = Enum.TextXAlignment.Left,
+                                        TextYAlignment = Enum.TextYAlignment.Bottom,
+                                        LayoutOrder = layoutOrder,
+                                        ThemeTag = { TextColor3 = "SubText" },
+                                        Parent = resultsParent,
+                                    })
+                                    table.insert(_searchHeaderNodes, grpLbl)
+                                end
+                                layoutOrder = layoutOrder + 1
+                                rec.wasVisible = rec.frame.Visible
+                                rec.frame.Parent = resultsParent
+                                rec.frame.Visible = true
+                                rec.frame.LayoutOrder = layoutOrder
+                                table.insert(_borrowedFeatures, rec)
+                            end
+                        end
+                    end
+
+                    if matchCount == 0 then
+                        local emptyLbl = s("TextLabel", {
+                            Size = UDim2.new(1, 0, 0, 56),
+                            BackgroundTransparency = 1,
+                            Text = "No features found for \"" .. tostring(rawQuery) .. "\"",
+                            FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+                            TextSize = 12,
+                            TextXAlignment = Enum.TextXAlignment.Center,
+                            TextYAlignment = Enum.TextYAlignment.Center,
+                            LayoutOrder = 1,
+                            ThemeTag = { TextColor3 = "SubText" },
+                            Parent = resultsParent,
+                        })
+                        table.insert(_searchHeaderNodes, emptyLbl)
+                    end
+
+                    resultsParent.CanvasPosition = Vector2.new(0, 0)
+                    resultsParent.Visible = true
+                    v.TabDisplay.Text = string.format("Search Features (%d)", matchCount)
+                end
+
+                v._clearFeatureSearch = function(skipRestoreTab)
+                    _featSearchGen = _featSearchGen + 1
+                    local fBox = v.TitleBar and v.TitleBar.FeatureSearchBox
+                    if fBox and fBox.Text ~= "" then
+                        _suppressSearchEvent = true
+                        fBox.Text = ""
+                        _suppressSearchEvent = false
+                    end
+                    local clearBtn = v.TitleBar and v.TitleBar.FeatureSearchClear
+                    if clearBtn then clearBtn.Visible = false end
+                    v._isFeatureSearchActive = false
+                    restoreBorrowedFeatures()
+                    if v.SearchResultsFrame then
+                        v.SearchResultsFrame.Visible = false
+                    end
+                    if not skipRestoreTab then
+                        applyFeatureSearch("")
+                    end
+                end
+
+                local featBox = v.TitleBar and v.TitleBar.FeatureSearchBox
+                local featClear = v.TitleBar and v.TitleBar.FeatureSearchClear
+                if featBox then
+                    m.AddSignal(featBox:GetPropertyChangedSignal("Text"), function()
+                        if _suppressSearchEvent then return end
+                        _featSearchGen = _featSearchGen + 1
+                        local myGen = _featSearchGen
+                        local txt = featBox.Text
+                        if txt == "" then
+                            applyFeatureSearch("")
+                            return
+                        end
+                        task.delay(0.08, function()
+                            if myGen ~= _featSearchGen then return end
+                            applyFeatureSearch(featBox.Text)
+                        end)
+                    end)
+                    m.AddSignal(h.InputBegan, function(inp, gp)
+                        if inp.KeyCode == Enum.KeyCode.Escape and featBox:IsFocused() then
+                            v._clearFeatureSearch(false)
+                            featBox:ReleaseFocus()
+                        end
+                    end)
+                end
+                if featClear then
+                    m.AddSignal(featClear.MouseButton1Click, function()
+                        v._clearFeatureSearch(false)
+                    end)
+                end
+            end
             v.SelectorFrame = D
             D.Visible = false
             local function updateSelector(instant)
