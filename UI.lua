@@ -1421,6 +1421,14 @@ local aa = {
         end
 
         local httpService = _svc("HttpService")
+        local function _fsIsFolder(p) if typeof(isfolder) ~= "function" then return false end local ok, r = pcall(isfolder, p) return ok and r == true end
+        local function _fsMakeFolder(p) if typeof(makefolder) ~= "function" then return false end return pcall(makefolder, p) end
+        local function _fsIsFile(p) if typeof(isfile) ~= "function" then return false end local ok, r = pcall(isfile, p) return ok and r == true end
+        local function _fsRead(p) if typeof(readfile) ~= "function" then return nil end local ok, r = pcall(readfile, p) return ok and r or nil end
+        local function _fsWrite(p, c) if typeof(writefile) ~= "function" then return false, "writefile unavailable" end return pcall(writefile, p, c) end
+        local function _fsList(p) if typeof(listfiles) ~= "function" then return {} end local ok, r = pcall(listfiles, p) return (ok and type(r) == "table") and r or {} end
+        local function _fsDel(p) if typeof(delfile) ~= "function" then return false end return pcall(delfile, p) end
+
         local SaveManager = {}
         SaveManager.Folder = "FluentSettings"
         SaveManager.Ignore = {}
@@ -1446,9 +1454,7 @@ local aa = {
             table.insert(paths, norm)
             table.insert(paths, norm.."/settings")
             for _, p2 in ipairs(paths) do
-                pcall(function()
-                    if not isfolder(p2) then makefolder(p2) end
-                end)
+                if not _fsIsFolder(p2) then _fsMakeFolder(p2) end
             end
         end
         function SaveManager:SetLibrary(lib) self.Library=lib; self.Options=lib.Options end
@@ -1470,7 +1476,7 @@ local aa = {
             end
             local ok,enc=pcall(httpService.JSONEncode,httpService,data)
             if not ok then return false,"encode failed" end
-            local okW, errW = pcall(writefile, self.Folder.."/settings/"..name..".json", enc)
+            local okW, errW = _fsWrite(self.Folder.."/settings/"..name..".json", enc)
             if not okW then return false, tostring(errW) end
             return true
         end
@@ -1479,8 +1485,10 @@ local aa = {
             name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
             if name == "" then return false,"no config selected" end
             local f=self.Folder.."/settings/"..name..".json"
-            if not isfile(f) then return false,"invalid file" end
-            local ok,dec=pcall(httpService.JSONDecode,httpService,readfile(f))
+            if not _fsIsFile(f) then return false,"invalid file" end
+            local raw=_fsRead(f)
+            if not raw then return false,"read error" end
+            local ok,dec=pcall(httpService.JSONDecode,httpService,raw)
             if not ok or type(dec) ~= "table" or type(dec.objects) ~= "table" then return false,"decode error" end
             self.Options = self.Options or (self.Library and self.Library.Options) or {}
             local nonToggles, toggles = {}, {}
@@ -1509,16 +1517,15 @@ local aa = {
             name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
             if name == "" then return false,"no config selected" end
             local f = self.Folder.."/settings/"..name..".json"
-            if not isfile(f) then return false,"invalid file" end
-            local okD, errD = pcall(delfile, f)
+            if not _fsIsFile(f) then return false,"invalid file" end
+            local okD, errD = _fsDel(f)
             if not okD then return false, tostring(errD) end
             return true
         end
         function SaveManager:RefreshConfigList()
             self:BuildFolderTree()
             local out = {}
-            local okL, list = pcall(listfiles, self.Folder.."/settings")
-            if not okL or type(list) ~= "table" then return out end
+            local list = _fsList(self.Folder.."/settings")
             for _, file in ipairs(list) do
                 local name = tostring(file):match("([^/\\]+)%.json$")
                 if name and name ~= "options" then
@@ -1531,8 +1538,8 @@ local aa = {
         function SaveManager:LoadAutoloadConfig()
             self:BuildFolderTree()
             local ap=self.Folder.."/settings/autoload.txt"
-            if isfile(ap) then
-                local name=(tostring(readfile(ap) or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+            if _fsIsFile(ap) then
+                local name=(tostring(_fsRead(ap) or ""):gsub("^%s+", ""):gsub("%s+$", ""))
                 if name == "" then return end
                 local ok,err=self:Load(name)
                 if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed to load: "..tostring(err),Duration=7}) end
@@ -1578,8 +1585,8 @@ local aa = {
                 local ok,err=self:Delete(name)
                 if not ok then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed: "..tostring(err),Duration=7}) end
                 local ap = self.Folder.."/settings/autoload.txt"
-                if isfile(ap) and (tostring(readfile(ap) or ""):gsub("^%s+",""):gsub("%s+$","")) == name then
-                    pcall(delfile, ap)
+                if _fsIsFile(ap) and (tostring(_fsRead(ap) or ""):gsub("^%s+",""):gsub("%s+$","")) == name then
+                    _fsDel(ap)
                 end
                 self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Deleted %q",name),Duration=7})
                 if opts.SaveManager_ConfigList then
@@ -1598,20 +1605,20 @@ local aa = {
             autoBtn=sec:AddButton({Title="Set as autoload", Icon="solar/star-bold", Description="Current autoload: none",Callback=function()
                 local opts = SaveManager.Options or (SaveManager.Library and SaveManager.Library.Options) or {}
                 local name=opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
-                local curAuto = isfile(_autoPath) and (tostring(readfile(_autoPath) or ""):gsub("^%s+",""):gsub("%s+$","")) or ""
+                local curAuto = _fsIsFile(_autoPath) and (tostring(_fsRead(_autoPath) or ""):gsub("^%s+",""):gsub("%s+$","")) or ""
                 if type(name)=="string" and name ~= "" and curAuto == name then
-                    pcall(delfile, _autoPath)
+                    _fsDel(_autoPath)
                     autoBtn:SetDesc("Current autoload: none")
                     self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Autoload disabled",Duration=7})
                 else
                     if type(name)~="string" or name=="" then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="No config selected",Duration=7}) end
-                    writefile(_autoPath,name)
+                    _fsWrite(_autoPath,name)
                     autoBtn:SetDesc("Current autoload: "..name)
                     self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Set %q to autoload",name),Duration=7})
                 end
             end})
-            if isfile(_autoPath) then
-                local curAuto = (tostring(readfile(_autoPath) or ""):gsub("^%s+",""):gsub("%s+$",""))
+            if _fsIsFile(_autoPath) then
+                local curAuto = (tostring(_fsRead(_autoPath) or ""):gsub("^%s+",""):gsub("%s+$",""))
                 if curAuto ~= "" then autoBtn:SetDesc("Current autoload: "..curAuto) end
             end
             SaveManager:SetIgnoreIndexes({"SaveManager_ConfigList","SaveManager_ConfigName"})
@@ -1628,7 +1635,7 @@ local aa = {
             local parts=self.Folder:split("/"); local paths={}
             for idx=1,#parts do paths[#paths+1]=table.concat(parts,"/",1,idx) end
             table.insert(paths,self.Folder); table.insert(paths,self.Folder.."/settings")
-            for _,str in ipairs(paths) do if not isfolder(str) then makefolder(str) end end
+            for _,str in ipairs(paths) do if not _fsIsFolder(str) then _fsMakeFolder(str) end end
         end
         function InterfaceManager:GetFavorites()
             if type(self.Settings.Favorites) ~= "table" then self.Settings.Favorites = {} end
@@ -1649,17 +1656,23 @@ local aa = {
             end
             pcall(function() self:SaveSettings() end)
         end
-        function InterfaceManager:SaveSettings() writefile(self.Folder.."/options.json",httpService:JSONEncode(InterfaceManager.Settings)) end
+        function InterfaceManager:SaveSettings()
+            local okEnc, enc = pcall(httpService.JSONEncode, httpService, InterfaceManager.Settings)
+            if okEnc and enc then _fsWrite(self.Folder.."/options.json", enc) end
+        end
         function InterfaceManager:LoadSettings()
             local path=self.Folder.."/options.json"
-            if isfile(path) then
-                local ok,dec=pcall(httpService.JSONDecode,httpService,readfile(path))
-                if ok and type(dec)=="table" then
-                    for i,v in next,dec do
-                        if i=="Favorites" then
-                            InterfaceManager.Settings.Favorites = type(v)=="table" and v or {}
-                        else
-                            InterfaceManager.Settings[i]=v
+            if _fsIsFile(path) then
+                local raw = _fsRead(path)
+                if raw then
+                    local ok,dec=pcall(httpService.JSONDecode,httpService,raw)
+                    if ok and type(dec)=="table" then
+                        for i,v in next,dec do
+                            if i=="Favorites" then
+                                InterfaceManager.Settings.Favorites = type(v)=="table" and v or {}
+                            else
+                                InterfaceManager.Settings[i]=v
+                            end
                         end
                     end
                 end
@@ -1832,7 +1845,7 @@ local aa = {
         function FloatingButtonManager:SetIgnoreIndexes(list) end
         function FloatingButtonManager:BuildFolderTree()
             local paths={self.Folder,self.Folder.."/settings"}
-            for _,p2 in ipairs(paths) do if not isfolder(p2) then makefolder(p2) end end
+            for _,p2 in ipairs(paths) do if not _fsIsFolder(p2) then _fsMakeFolder(p2) end end
         end
         FloatingButtonManager:BuildFolderTree()
 
@@ -1865,13 +1878,16 @@ local aa = {
             end
             local ok,enc=pcall(httpService.JSONEncode,httpService,data)
             if not ok then return false,"encode failed" end
-            writefile(path,enc)
+            local okW, errW = _fsWrite(path,enc)
+            if not okW then return false, tostring(errW) end
             return true
         end
         function FloatingButtonManager:Load(name)
             local path=self.Folder.."/settings/"..name..".json"
-            if not isfile(path) then return false,"no such file" end
-            local ok,dec=pcall(httpService.JSONDecode,httpService,readfile(path))
+            if not _fsIsFile(path) then return false,"no such file" end
+            local raw=_fsRead(path)
+            if not raw then return false,"read failed" end
+            local ok,dec=pcall(httpService.JSONDecode,httpService,raw)
             if not ok then return false,"decode failed" end
             for id,saved in pairs(dec) do
                 local entry=self.Buttons[id]
@@ -1892,7 +1908,7 @@ local aa = {
             return true
         end
         function FloatingButtonManager:RefreshConfigList()
-            local list=listfiles(self.Folder.."/settings")
+            local list=_fsList(self.Folder.."/settings")
             local out={}
             for _,file in ipairs(list) do
                 if file:sub(-5)==".json" then
@@ -1904,8 +1920,9 @@ local aa = {
         end
         function FloatingButtonManager:LoadAutoloadConfig()
             local autoPath=self.Folder.."/settings/autoload.txt"
-            if isfile(autoPath) then
-                local name=readfile(autoPath)
+            if _fsIsFile(autoPath) then
+                local name=_fsRead(autoPath)
+                if not name or name == "" then return end
                 local ok,err=self:Load(name)
                 if not ok then
                     return self.Library:Notify({Title="Floating Buttons",Content="Failed to load autoload layout: "..tostring(err),Duration=5})
@@ -1947,7 +1964,7 @@ local aa = {
                 local name=self.Library.Options.FB_ConfigList.Value
                 if not name or name=="" then return self.Library:Notify({Title="Floating Buttons",Content="No layout selected",Duration=5}) end
                 local path=self.Folder.."/settings/"..name..".json"
-                if isfile(path) then delfile(path) end
+                if _fsIsFile(path) then _fsDel(path) end
                 self.Library:Notify({Title="Floating Buttons",Content=string.format("Deleted layout %q",name),Duration=5})
                 self.Library.Options.FB_ConfigList:SetValues(self:RefreshConfigList())
                 self.Library.Options.FB_ConfigList:SetValue(nil)
@@ -1960,19 +1977,19 @@ local aa = {
             local AutoloadButton
             AutoloadButton=section:AddButton({Title="Set as autoload",Icon="solar/star-bold",Description="Current autoload layout: none",Callback=function()
                 local name=self.Library.Options.FB_ConfigList.Value
-                if isfile(autoPath) then
-                    delfile(autoPath)
+                if _fsIsFile(autoPath) then
+                    _fsDel(autoPath)
                     AutoloadButton:SetDesc("Current autoload layout: none")
                     self.Library:Notify({Title="Floating Buttons",Content="Autoload disabled",Duration=5})
                 else
                     if not name or name=="" then return self.Library:Notify({Title="Floating Buttons",Content="No layout selected",Duration=5}) end
-                    writefile(autoPath,name)
+                    _fsWrite(autoPath,name)
                     AutoloadButton:SetDesc("Current autoload layout: "..name)
                     self.Library:Notify({Title="Floating Buttons",Content=string.format("Set %q to autoload",name),Duration=5})
                 end
             end})
-            if isfile(autoPath) then
-                local nm=readfile(autoPath)
+            if _fsIsFile(autoPath) then
+                local nm=_fsRead(autoPath)
                 if nm and nm~="" then AutoloadButton:SetDesc("Current autoload layout: "..nm) end
             end
             self:SetIgnoreIndexes({"FB_ConfigList","FB_ConfigName"})
@@ -2021,7 +2038,7 @@ local aa = {
             local key = tostring(#src).."_"..src:sub(1,40):gsub("[^%w]","")
             if map[key] then
                 local cp = map[key]
-                if isfile(cp) then
+                if _fsIsFile(cp) then
                     local ok,a = pcall(getcustomasset, cp)
                     if ok and a and a~="" then return a end
                 end
@@ -2037,14 +2054,14 @@ local aa = {
             if not (dlOk and body) then return "" end
             local isFtyp = #body >= 8 and body:sub(5,8) == "ftyp"
             local fname = self:_rname(isFtyp and "ogg" or ext)
-            writefile(fname, body)
-            if isfile(fname) then
+            _fsWrite(fname, body)
+            if _fsIsFile(fname) then
                 local ok2,a = pcall(getcustomasset, fname)
                 if ok2 and a and a~="" then
                     map[key] = fname
                     pcall(function()
                         local ok3,enc = pcall(hs.JSONEncode, hs, map)
-                        if ok3 then writefile(mapPath, enc) end
+                        if ok3 then _fsWrite(mapPath, enc) end
                     end)
                     return a
                 end
@@ -2074,7 +2091,7 @@ local aa = {
             local key = tostring(#src).."_"..src:sub(1,40):gsub("[^%w]","")
             if map[key] then
                 local cp = dir.."/"..map[key]
-                if isfile(cp) then
+                if _fsIsFile(cp) then
                     local ok,a = pcall(getcustomasset, cp)
                     if ok and a and a~="" then return a end
                 end
@@ -2090,16 +2107,16 @@ local aa = {
                     local peek = r.Body:sub(1,15):lower()
                     if peek:find("<!doctype") or peek:find("<html") then return end
                     body = r.Body
-                    writefile(path, body)
+                    _fsWrite(path, body)
                 end
             end)
-            if reqOk and body and isfile(path) then
+            if reqOk and body and _fsIsFile(path) then
                 local ok2,a = pcall(getcustomasset, path)
                 if ok2 and a and a~="" then
                     map[key] = fname
                     pcall(function()
                         local ok3,enc = pcall(hs.JSONEncode, hs, map)
-                        if ok3 then writefile(mapPath, enc) end
+                        if ok3 then _fsWrite(mapPath, enc) end
                     end)
                     return a
                 end
@@ -2279,10 +2296,11 @@ local aa = {
     end,
     [10] = function()
         local c, d, e, f, g = b(10)
+        local _lpDlg = _svc("Players") and _svc("Players").LocalPlayer
         local h, i, j, k =
             _svc("UserInputService"),
-            _svc("Players").LocalPlayer:GetMouse(),
-            _svc("Workspace").CurrentCamera,
+            _lpDlg and _lpDlg:GetMouse() or nil,
+            _svc("Workspace") and _svc("Workspace").CurrentCamera or nil,
             d.Parent.Parent
         local l, m = e(k.Packages.Flipper), e(k.Creator)
         local n, o, p, q = l.Spring.new, l.Instant.new, m.New, {Window = nil}
@@ -3189,6 +3207,21 @@ local aa = {
                 y:GetPropertyChangedSignal "AbsoluteContentSize",
                 function()
                     x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 8)
+                    if x._updateScrollbar then x._updateScrollbar() end
+                end
+            )
+            j.AddSignal(
+                x.ContainerFrame:GetPropertyChangedSignal "Visible",
+                function()
+                    if x.ContainerFrame.Visible then
+                        task.defer(function()
+                            if x._sectionSyncs then
+                                for _, syncFn in ipairs(x._sectionSyncs) do pcall(syncFn) end
+                            end
+                            x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 8)
+                            if x._updateScrollbar then x._updateScrollbar() end
+                        end)
+                    end
                 end
             )
             x.Motor, x.SetTransparency = j.SpringMotor(1, x.Frame, "BackgroundTransparency")
@@ -3516,11 +3549,12 @@ local aa = {
                     end)
                 else
                     applyArrow2(false, false)
+                    task.defer(syncTabCanvas)
                 end
                 local colMod2 = {
                     Type = "Section",
                     Title = title2,
-                    TabTitle = w,
+                    TabTitle = x.Name or tostring(w),
                     Container = contentBg2,
                     ScrollFrame = x.Container,
                     _elementCount = 0,
@@ -4011,8 +4045,9 @@ local aa = {
                             return "console", "rbxassetid://10723395215"
                         end
                         if kbd then
-                            local vp = _svc("Workspace").CurrentCamera.ViewportSize
-                            if vp.X > 0 and vp.X <= 1366 then
+                            local cam = _svc("Workspace") and _svc("Workspace").CurrentCamera
+                            local vp = cam and cam.ViewportSize
+                            if vp and vp.X > 0 and vp.X <= 1366 then
                                 return "laptop", "rbxassetid://10723423881"
                             end
                             return "pc", "rbxassetid://10734896881"
@@ -4146,10 +4181,11 @@ local aa = {
     end,
     [17] = function()
         local c, d, e, f, g = b(17)
+        local _lpDlg = _svc("Players") and _svc("Players").LocalPlayer
         local h, i, j, k =
             _svc("UserInputService"),
-            _svc("Players").LocalPlayer:GetMouse(),
-            _svc("Workspace").CurrentCamera,
+            _lpDlg and _lpDlg:GetMouse() or nil,
+            _svc("Workspace") and _svc("Workspace").CurrentCamera or nil,
             d.Parent.Parent
         local l, m, n, o, p = e(k.Packages.Flipper), e(k.Creator), e(k.Acrylic), e(d.Parent.Assets), d.Parent
         local q, r, s = l.Spring.new, l.Instant.new, m.New
@@ -6744,11 +6780,12 @@ local aa = {
     end,
     [22] = function()
         local aa, ab, ac, ad, ae = b(22)
+        local _lpDd = _svc("Players") and _svc("Players").LocalPlayer
         local af, ag, ah, ai, aj =
             _svc("TweenService"),
             _svc("UserInputService"),
-            _svc("Players").LocalPlayer:GetMouse(),
-            _svc("Workspace").CurrentCamera,
+            _lpDd and _lpDd:GetMouse() or nil,
+            _svc("Workspace") and _svc("Workspace").CurrentCamera or nil,
             ab.Parent.Parent
         local c, d = ac(aj.Creator), ac(aj.Packages.Flipper)
         local e, f, g = c.New, aj.Components, {}
