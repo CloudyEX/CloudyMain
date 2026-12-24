@@ -453,14 +453,38 @@ local aa = {
             end)
         end
         function x.SafeCallback(y, z, ...)
-            if not z then return end
+            if z == nil then return end
+            if type(z) ~= "function" then
+                local mt = (type(z) == "table") and getmetatable(z) or nil
+                if not (mt and type(mt.__call) == "function") then return end
+            end
             local A, B = pcall(z, ...)
             if not A then
-                local C, D = B:find ":%d+: "
-                local msg = D and B:sub(D + 1) or B
+                local rawErr = tostring(B or "unknown error")
+                local lineNo = rawErr:match(":(%d+):")
+                local C, D = rawErr:find(":%d+: ")
+                local msg = D and rawErr:sub(D + 1) or rawErr
+                local defLine = nil
+                if type(debug) == "table" and type(debug.info) == "function" then
+                    local okI, _, dl = pcall(debug.info, z, "sl")
+                    if okI and tonumber(dl) and dl > 0 then
+                        defLine = tostring(dl)
+                    end
+                end
+                local ctxParts = {}
+                if x.SaveManager and x.SaveManager._loadingIdx then
+                    table.insert(ctxParts, "Opt: " .. tostring(x.SaveManager._loadingIdx))
+                end
+                if lineNo then
+                    table.insert(ctxParts, "Line " .. tostring(lineNo))
+                elseif defLine then
+                    table.insert(ctxParts, "Line " .. tostring(defLine))
+                end
+                local subCtx = (#ctxParts > 0) and table.concat(ctxParts, " | ") or nil
+                warn("[QuantumUI Callback Error]", subCtx or "", rawErr)
                 if x.ErrorHandler then pcall(x.ErrorHandler, msg, B) end
                 local notifyOk = pcall(function()
-                    x:Notify {Title = "Callback error", Content = msg, Type = "Error", Duration = 5}
+                    x:Notify {Title = "Callback error", Content = msg, SubContent = subCtx, Type = "Error", Duration = 7}
                 end)
                 if not notifyOk then
                     fallbackError("Callback error", msg)
@@ -1609,16 +1633,20 @@ local aa = {
             end
             self._loading = true
             for _, opt in ipairs(nonToggles) do
+                self._loadingIdx = opt.idx
                 pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
             end
+            self._loadingIdx = nil
             task.spawn(function()
                 task.wait(0.05)
                 for _, opt in ipairs(falseToggles) do
                     local existing = opts[opt.idx]
                     if existing and existing.Value ~= false then
+                        self._loadingIdx = opt.idx
                         pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
                     end
                 end
+                self._loadingIdx = nil
                 if #falseToggles > 0 then
                     task.wait()
                 end
@@ -1628,6 +1656,7 @@ local aa = {
                     end)
                 end
                 task.wait(0.15)
+                self._loadingIdx = nil
                 self._loading = false
                 self._readyForAutoSave = true
             end)
@@ -5119,7 +5148,7 @@ local aa = {
                 if type(rawIcon) == "table" and rawIcon.Image then
                     return rawIcon
                 end
-                local str = tostring(rawIcon or "126397329085771")
+                local str = tostring(rawIcon or "112661682100144")
                 local thumbId = str:match("^rbxthumb://.-id=(%d+)")
                 if thumbId then
                     return "rbxassetid://" .. thumbId
@@ -5137,10 +5166,10 @@ local aa = {
                         return resolved
                     end
                 end
-                return "rbxassetid://126397329085771"
+                return "rbxassetid://112661682100144"
             end
 
-            v.MinimizeIcon = resolveFloatIcon(t.MinimizeIcon or t.FloatingIcon or "126397329085771")
+            v.MinimizeIcon = resolveFloatIcon(t.MinimizeIcon or t.FloatingIcon or "112661682100144")
 
             local floatSize = math.clamp(tonumber(t.MinimizeIconSize or t.FloatingIconSize) or 64, 48, 128)
             local halfFloat = math.ceil(floatSize / 2)
@@ -6383,9 +6412,9 @@ local aa = {
                 local bgParent = x.Window.AcrylicPaint.Frame
                 if bgParent then
                     local bgImg = bgParent:FindFirstChild("__ThemeBG")
-                    local bgVal = (thm and thm.Background) or "rbxassetid://101735255353235"
+                    local bgVal = (thm and thm.Background) or "rbxassetid://98121690146820"
                     if tostring(bgVal) == "" then
-                        bgVal = "rbxassetid://101735255353235"
+                        bgVal = "rbxassetid://98121690146820"
                     end
                     if bgVal and tostring(bgVal) ~= "" then
                         if not bgImg then
@@ -6410,6 +6439,25 @@ local aa = {
                         end
                         bgImg.Image = tostring(bgVal)
                         bgImg.ImageColor3 = Color3.fromRGB(255, 255, 255)
+                        do
+                            local numBgId = tostring(bgVal):match("^rbxassetid://(%d+)$") or tostring(bgVal):match("^(%d+)$")
+                            if numBgId then
+                                local expectBg = tostring(bgVal)
+                                task.spawn(function()
+                                    pcall(function()
+                                        local cp = _svc("ContentProvider")
+                                        if cp and cp.PreloadAsync then cp:PreloadAsync({bgImg}) end
+                                    end)
+                                    task.wait(0.8)
+                                    if not bgImg or not bgImg.Parent or bgImg.Image ~= expectBg then return end
+                                    local loaded = false
+                                    pcall(function() loaded = bgImg.IsLoaded == true end)
+                                    if not loaded then
+                                        bgImg.Image = "rbxthumb://type=Asset&id=" .. numBgId .. "&w=420&h=420"
+                                    end
+                                end)
+                            end
+                        end
                         local isTrans = (_UIState.WindowTransparent ~= false)
                         local themeTrans = thm and thm.BackgroundTransparency
                         bgImg.ImageTransparency = themeTrans or (isTrans and 0.74 or 0.68)
@@ -10577,7 +10625,7 @@ local aa = {
         af["Quantum"] = {
             Name = "Quantum",
             Accent = Color3.fromRGB(220, 225, 232),
-            Background = "rbxassetid://101735255353235",
+            Background = "rbxassetid://98121690146820",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(18, 20, 24),
             AcrylicBorder = Color3.fromRGB(140, 145, 155),
@@ -10655,7 +10703,7 @@ local aa = {
         af["Emerald"] = {
             Name = "Emerald",
             Accent = Color3.fromRGB(16, 160, 95),
-            Background = "rbxassetid://101735255353235",
+            Background = "rbxassetid://98121690146820",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(8, 16, 11),
             AcrylicBorder = Color3.fromRGB(14, 120, 70),
@@ -10715,7 +10763,7 @@ local aa = {
         af["HUT RI 81"] = {
             Name = "HUT RI 81",
             Accent = Color3.fromRGB(220, 20, 30),
-            Background = "rbxassetid://101735255353235",
+            Background = "rbxassetid://98121690146820",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(160, 16, 24),
             AcrylicBorder = Color3.fromRGB(220, 30, 40),
@@ -10793,7 +10841,7 @@ local aa = {
         af["Blood Red"] = {
             Name = "Blood Red",
             Accent = Color3.fromRGB(200, 20, 30),
-            Background = "rbxassetid://101735255353235",
+            Background = "rbxassetid://98121690146820",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(25, 5, 8),
             AcrylicBorder = Color3.fromRGB(140, 15, 20),
@@ -10853,7 +10901,7 @@ local aa = {
         af["Rimuru Tempest"] = {
             Name = "Rimuru Tempest",
             Accent = Color3.fromRGB(0, 195, 255),
-            Background = "rbxassetid://101735255353235",
+            Background = "rbxassetid://98121690146820",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(8, 18, 32),
             AcrylicBorder = Color3.fromRGB(0, 140, 230),
@@ -10931,7 +10979,7 @@ local aa = {
         af["Solar"] = {
             Name = "Solar",
             Accent = Color3.fromRGB(255, 200, 20),
-            Background = "rbxassetid://101735255353235",
+            Background = "rbxassetid://98121690146820",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(24, 18, 6),
             AcrylicBorder = Color3.fromRGB(180, 130, 20),
@@ -11009,7 +11057,7 @@ local aa = {
         af["Neko"] = {
             Name = "Neko",
             Accent = Color3.fromRGB(255, 105, 180),
-            Background = "rbxassetid://101735255353235",
+            Background = "rbxassetid://98121690146820",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(28, 12, 22),
             AcrylicBorder = Color3.fromRGB(230, 90, 165),
