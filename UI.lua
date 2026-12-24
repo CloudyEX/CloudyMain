@@ -292,6 +292,7 @@ local aa = {
             gui.ResetOnSpawn = false
             gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
             gui.IgnoreGuiInset = true
+            pcall(function() gui:SetAttribute("_QuantumScriptGui", true) end)
 
             if props then
                 for k, v in pairs(props) do
@@ -529,6 +530,7 @@ local aa = {
             ["file-type-corner"] = "file",
             ["bookmark-check"] = "bookmark",
         }
+        local IconLoading = {}
         local function LoadIconSource(prefix)
             if not prefix or prefix == "" then return nil end
             prefix = prefix:lower()
@@ -551,20 +553,33 @@ local aa = {
                 end
             end)
             if not rawSrc then
-                local okHttp, body = pcall(function()
-                    return game:HttpGet(url, true)
-                end)
-                if okHttp and type(body) == "string" and #body > 128 then
-                    rawSrc = body
-                    pcall(function()
-                        if writefile then
-                            writefile(cacheFile, body)
+                if not IconLoading[prefix] then
+                    IconLoading[prefix] = true
+                    task.spawn(function()
+                        local okHttp, body = pcall(function()
+                            return game:HttpGet(url, true)
+                        end)
+                        if okHttp and type(body) == "string" and #body > 128 then
+                            pcall(function()
+                                if writefile then
+                                    writefile(cacheFile, body)
+                                end
+                            end)
+                            local okParse, result = pcall(function()
+                                return loadstring(body)()
+                            end)
+                            if okParse and type(result) == "table" then
+                                local sprites = result.Spritesheets or result.Sprites or result.spritesheets or result.sprites or {}
+                                local icons = result.Icons or result.icons or result
+                                IconCache[prefix] = { _sprites = sprites, _icons = icons, _raw = result }
+                            else
+                                IconCache[prefix] = false
+                            end
+                        else
+                            IconCache[prefix] = false
                         end
                     end)
                 end
-            end
-            if not rawSrc then
-                IconCache[prefix] = false
                 return nil
             end
             local okParse, result = pcall(function()
@@ -580,31 +595,21 @@ local aa = {
             return IconCache[prefix]
         end
 
-        local DecalThumbAssets = {
-            ["126397329085771"] = true,
-            ["139950445307554"] = true,
-        }
         function x.GetIcon(z, A)
             if A == nil or A == "" then return nil end
             if type(A) == "table" then return A end
             if type(A) == "string" then
-                if A:match("^rbxthumb://") or A:match("^rbxasset://") or A:match("^https?://") then
-                    return A
+                local thumbId = A:match("^rbxthumb://.-id=(%d+)")
+                if thumbId then
+                    return "rbxassetid://" .. thumbId
                 end
-                local rbxId = A:match("^rbxassetid://(%d+)$")
-                if rbxId then
-                    if DecalThumbAssets[rbxId] then
-                        return "rbxthumb://type=Asset&id=" .. rbxId .. "&w=420&h=420"
-                    end
+                if A:match("^rbxthumb://") or A:match("^rbxasset://") or A:match("^https?://") then
                     return A
                 end
                 if A:match("^rbxassetid://") then
                     return A
                 end
                 if A:match("^%d+$") then
-                    if DecalThumbAssets[A] then
-                        return "rbxthumb://type=Asset&id=" .. A .. "&w=420&h=420"
-                    end
                     return "rbxassetid://" .. A
                 end
             end
@@ -3542,13 +3547,17 @@ local aa = {
                     setOpen2(not isOpen2, true)
                 end)
                 if startOpen2 then
+                    local initH = calcContentH()
+                    if initH > 0 then innerH2 = initH end
+                    setOpen2(true, false)
                     task.defer(function()
-                        local initH = calcContentH()
-                        if initH > 0 then innerH2 = initH end
+                        local deferH = calcContentH()
+                        if deferH > 0 then innerH2 = deferH end
                         setOpen2(true, false)
                     end)
                 else
                     applyArrow2(false, false)
+                    syncTabCanvas()
                     task.defer(syncTabCanvas)
                 end
                 local colMod2 = {
@@ -4850,13 +4859,22 @@ local aa = {
                 end
             end
             local _winDestroyed = false
+            local floatGui = nil
             local function getSafeViewportSize()
-                local cam = workspace.CurrentCamera or j
-                local vp = cam and cam.ViewportSize
-                local hasReal = (vp and vp.X and vp.X > 120 and vp.Y and vp.Y > 120) and true or false
-                local vx = hasReal and vp.X or 1280
-                local vy = hasReal and vp.Y or 720
-                return vx, vy, hasReal
+                if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
+                    local okAs, as = pcall(function() return floatGui.AbsoluteSize end)
+                    if okAs and as and as.X > 120 and as.Y > 120 then
+                        return as.X, as.Y, true
+                    end
+                end
+                local cam = workspace.CurrentCamera
+                if cam and cam.Parent then
+                    local okVp, vp = pcall(function() return cam.ViewportSize end)
+                    if okVp and vp and vp.X > 120 and vp.Y > 120 then
+                        return vp.X, vp.Y, true
+                    end
+                end
+                return 1280, 720, false
             end
 
             local function resolveFloatIcon(rawIcon)
@@ -4864,14 +4882,15 @@ local aa = {
                     return rawIcon
                 end
                 local str = tostring(rawIcon or "126397329085771")
-                if str:match("^rbxthumb://") or str:match("^rbxasset://") or str:match("^https?://") then
+                local thumbId = str:match("^rbxthumb://.-id=(%d+)")
+                if thumbId then
+                    return "rbxassetid://" .. thumbId
+                end
+                if str:match("^rbxasset://") or str:match("^https?://") or str:match("^rbxthumb://") then
                     return str
                 end
                 local numId = str:match("^rbxassetid://(%d+)$") or str:match("^(%d+)$")
                 if numId then
-                    if numId == "126397329085771" or numId == "139950445307554" then
-                        return "rbxthumb://type=Asset&id=" .. numId .. "&w=420&h=420"
-                    end
                     return "rbxassetid://" .. numId
                 end
                 if u and u.GetIcon then
@@ -4880,7 +4899,7 @@ local aa = {
                         return resolved
                     end
                 end
-                return "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
+                return "rbxassetid://126397329085771"
             end
 
             v.MinimizeIcon = resolveFloatIcon(t.MinimizeIcon or t.FloatingIcon or "126397329085771")
@@ -4888,15 +4907,6 @@ local aa = {
             local floatSize = math.clamp(tonumber(t.MinimizeIconSize or t.FloatingIconSize) or 64, 48, 128)
             local halfFloat = math.ceil(floatSize / 2)
 
-            local initVpX, initVpY, _initVpReal = getSafeViewportSize()
-            local minInitX = halfFloat + 8
-            local maxInitX = math.max(minInitX, initVpX - halfFloat - 8)
-            local minInitY = math.max(halfFloat + 8, 54)
-            local maxInitY = math.max(minInitY, initVpY - halfFloat - 8)
-            local initFloatX = math.clamp(math.floor(initVpX * 0.88), minInitX, maxInitX)
-            local initFloatY = math.clamp(math.floor(initVpY * 0.22), minInitY, maxInitY)
-
-            local floatGui = nil
             if u and type(u.CreateProtectedGui) == "function" then
                 local okFg, fgRes = pcall(u.CreateProtectedGui, {DisplayOrder = 10000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumToggle")
                 if okFg and typeof(fgRes) == "Instance" and fgRes.Parent then
@@ -4908,6 +4918,15 @@ local aa = {
             if not floatGui or not floatGui.Parent then
                 floatGui = (u and (u.PopupGUI or u.GUI)) or t.Parent
             end
+
+            local initVpX, initVpY, _initVpReal = getSafeViewportSize()
+            local minInitX = halfFloat + 8
+            local maxInitX = math.max(minInitX, initVpX - halfFloat - 8)
+            local minInitY = math.max(halfFloat + 8, 54)
+            local maxInitY = math.max(minInitY, initVpY - halfFloat - 8)
+            local initFloatX = math.clamp(math.floor(initVpX * 0.88), minInitX, maxInitX)
+            local initFloatY = math.clamp(math.floor(initVpY * 0.22), minInitY, maxInitY)
+
             local floatBtn = s("TextButton", {
                 Name = _randomGuiName(),
                 Size = UDim2.fromOffset(floatSize, floatSize),
@@ -4951,7 +4970,6 @@ local aa = {
                 _floatApplyToken = _floatApplyToken + 1
                 local myToken = _floatApplyToken
                 local primaryImg = ""
-                local fallbackAssetId = nil
                 if type(iconData) == "table" then
                     primaryImg = iconData.Image or ""
                     floatIconImg.Image = primaryImg
@@ -4959,10 +4977,6 @@ local aa = {
                     floatIconImg.ImageRectSize = iconData.ImageRectSize or Vector2.new()
                 else
                     primaryImg = tostring(iconData or "")
-                    local numId = primaryImg:match("id=(%d+)") or primaryImg:match("rbxassetid://(%d+)")
-                    if numId then
-                        fallbackAssetId = "rbxassetid://" .. numId
-                    end
                     floatIconImg.Image = primaryImg
                     floatIconImg.ImageRectOffset = Vector2.new()
                     floatIconImg.ImageRectSize = Vector2.new()
@@ -4977,21 +4991,17 @@ local aa = {
                                 cp:PreloadAsync({floatIconImg})
                             end
                         end)
-                        task.wait(1.5)
                         if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                        local loaded = false
-                        pcall(function() loaded = floatIconImg.IsLoaded == true end)
-                        if not loaded then
+                        for _ = 1, 2 do
+                            task.wait(2.5)
+                            if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
+                            local loaded = false
+                            pcall(function() loaded = floatIconImg.IsLoaded == true end)
+                            if loaded then return end
                             floatIconImg.Image = ""
                             task.wait(0.05)
                             if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
                             floatIconImg.Image = primaryImg
-                            task.wait(2.0)
-                            if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                            pcall(function() loaded = floatIconImg.IsLoaded == true end)
-                            if not loaded and fallbackAssetId and fallbackAssetId ~= primaryImg then
-                                floatIconImg.Image = fallbackAssetId
-                            end
                         end
                     end)
                 end
@@ -5031,7 +5041,7 @@ local aa = {
             local fDragInput = nil
             local fIsTouch = false
             local fTouchPos = Vector2.new()
-            local fDragOffset = Vector2.new()
+            local fDragStartBtnPos = Vector2.new()
             local fDragStartMouse = Vector2.new()
             local fDragConn = nil
             local _lastFloatTapTick = 0
@@ -5079,16 +5089,17 @@ local aa = {
                     end
                     local curPointer = fIsTouch and fTouchPos or h:GetMouseLocation()
                     local dragThreshold = fIsTouch and 10 or 6
+                    local delta = curPointer - fDragStartMouse
                     if not fDragMoved then
-                        if (curPointer - fDragStartMouse).Magnitude > dragThreshold then
+                        if delta.Magnitude > dragThreshold then
                             fDragMoved = true
                         else
                             return
                         end
                     end
 
-                    local rawX = curPointer.X - fDragOffset.X
-                    local rawY = curPointer.Y - fDragOffset.Y
+                    local rawX = fDragStartBtnPos.X + delta.X
+                    local rawY = fDragStartBtnPos.Y + delta.Y
                     local newX, newY = clampFloatPos(rawX, rawY)
                     floatBtn.Position = UDim2.fromOffset(math.floor(newX), math.floor(newY))
                 end)
@@ -5120,7 +5131,7 @@ local aa = {
                     local vpX, vpY = getSafeViewportSize()
                     local curCenterX = floatBtn.Position.X.Scale * vpX + floatBtn.Position.X.Offset
                     local curCenterY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
-                    fDragOffset = Vector2.new(curPointer.X - curCenterX, curPointer.Y - curCenterY)
+                    fDragStartBtnPos = Vector2.new(curCenterX, curCenterY)
                     fDragStartMouse = curPointer
                     tweenFloatIconScale(0.90)
                     startFloatDragLoop()
@@ -5184,31 +5195,35 @@ local aa = {
                             if floatBtn then floatBtn.Parent = floatGui end
                         end
                     end
-                    if floatGui:IsA("ScreenGui") and not floatGui.Enabled then floatGui.Enabled = true end
+                    if not floatGui.Enabled then floatGui.Enabled = true end
+                    if floatGui.DisplayOrder < 10000 then floatGui.DisplayOrder = 10000 end
                     if floatBtn and floatBtn.Parent ~= floatGui then
                         floatBtn.Parent = floatGui
                     end
                 end
                 if floatBtn then
                     if not floatBtn.Visible then floatBtn.Visible = true end
-                    local vpX, vpY, hasReal = getSafeViewportSize()
-                    if hasReal then
-                        if not _initVpReal then
-                            _initVpReal = true
-                            local minX = halfFloat + 8
-                            local maxX = math.max(minX, vpX - halfFloat - 8)
-                            local minY = math.max(halfFloat + 8, 54)
-                            local maxY = math.max(minY, vpY - halfFloat - 8)
-                            floatBtn.Position = UDim2.fromOffset(
-                                math.clamp(math.floor(vpX * 0.88), minX, maxX),
-                                math.clamp(math.floor(vpY * 0.22), minY, maxY)
-                            )
-                        else
-                            local curX = floatBtn.Position.X.Scale * vpX + floatBtn.Position.X.Offset
-                            local curY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
-                            local clampedX, clampedY = clampFloatPos(curX, curY)
-                            if math.abs(curX - clampedX) > 2 or math.abs(curY - clampedY) > 2 then
-                                floatBtn.Position = UDim2.fromOffset(math.floor(clampedX), math.floor(clampedY))
+                    if not floatBtn.Active then floatBtn.Active = true end
+                    if not fDragging then
+                        local vpX, vpY, hasReal = getSafeViewportSize()
+                        if hasReal then
+                            if not _initVpReal then
+                                _initVpReal = true
+                                local minX = halfFloat + 8
+                                local maxX = math.max(minX, vpX - halfFloat - 8)
+                                local minY = math.max(halfFloat + 8, 54)
+                                local maxY = math.max(minY, vpY - halfFloat - 8)
+                                floatBtn.Position = UDim2.fromOffset(
+                                    math.clamp(math.floor(vpX * 0.88), minX, maxX),
+                                    math.clamp(math.floor(vpY * 0.22), minY, maxY)
+                                )
+                            else
+                                local curX = floatBtn.Position.X.Scale * vpX + floatBtn.Position.X.Offset
+                                local curY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
+                                local clampedX, clampedY = clampFloatPos(curX, curY)
+                                if math.abs(curX - clampedX) > 2 or math.abs(curY - clampedY) > 2 then
+                                    floatBtn.Position = UDim2.fromOffset(math.floor(clampedX), math.floor(clampedY))
+                                end
                             end
                         end
                     end
@@ -5225,23 +5240,24 @@ local aa = {
                     pcall(function() _floatVpConn:Disconnect() end)
                     _floatVpConn = nil
                 end
-                local cam = workspace.CurrentCamera or j
-                if cam then
+                local cam = workspace.CurrentCamera
+                if cam and cam.Parent then
                     _floatVpConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(ensureFloatAliveAndVisible)
                 end
                 ensureFloatAliveAndVisible()
             end
             bindFloatViewportConn()
             m.AddSignal(workspace:GetPropertyChangedSignal("CurrentCamera"), bindFloatViewportConn)
+            if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
+                m.AddSignal(floatGui:GetPropertyChangedSignal("AbsoluteSize"), ensureFloatAliveAndVisible)
+                m.AddSignal(floatGui:GetPropertyChangedSignal("Enabled"), ensureFloatAliveAndVisible)
+            end
             m.AddSignal(floatBtn:GetPropertyChangedSignal("Visible"), ensureFloatAliveAndVisible)
             m.AddSignal(floatBtn:GetPropertyChangedSignal("Parent"), function()
                 task.defer(ensureFloatAliveAndVisible)
             end)
-            if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
-                m.AddSignal(floatGui:GetPropertyChangedSignal("Enabled"), ensureFloatAliveAndVisible)
-            end
             task.spawn(function()
-                for _ = 1, 8 do
+                for _ = 1, 10 do
                     if _winDestroyed then break end
                     ensureFloatAliveAndVisible()
                     if _initVpReal then break end
@@ -5251,6 +5267,9 @@ local aa = {
 
             function v.SetMinimizeIcon(self, iconId)
                 local resolved = resolveFloatIcon(iconId)
+                if v.MinimizeIcon == resolved and floatIconImg and floatIconImg.Image == tostring(resolved) then
+                    return
+                end
                 v.MinimizeIcon = resolved
                 applyFloatIcon(resolved)
             end
@@ -6100,9 +6119,9 @@ local aa = {
                 local bgParent = x.Window.AcrylicPaint.Frame
                 if bgParent then
                     local bgImg = bgParent:FindFirstChild("__ThemeBG")
-                    local bgVal = (thm and thm.Background) or "rbxassetid://102899305694215"
+                    local bgVal = (thm and thm.Background) or "rbxassetid://101735255353235"
                     if tostring(bgVal) == "" then
-                        bgVal = "rbxassetid://102899305694215"
+                        bgVal = "rbxassetid://101735255353235"
                     end
                     if bgVal and tostring(bgVal) ~= "" then
                         if not bgImg then
@@ -10252,7 +10271,7 @@ local aa = {
         af["Quantum"] = {
             Name = "Quantum",
             Accent = Color3.fromRGB(220, 225, 232),
-            Background = "rbxassetid://102899305694215",
+            Background = "rbxassetid://101735255353235",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(18, 20, 24),
             AcrylicBorder = Color3.fromRGB(140, 145, 155),
@@ -10330,7 +10349,7 @@ local aa = {
         af["Emerald"] = {
             Name = "Emerald",
             Accent = Color3.fromRGB(16, 160, 95),
-            Background = "rbxassetid://102899305694215",
+            Background = "rbxassetid://101735255353235",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(8, 16, 11),
             AcrylicBorder = Color3.fromRGB(14, 120, 70),
@@ -10390,7 +10409,7 @@ local aa = {
         af["HUT RI 81"] = {
             Name = "HUT RI 81",
             Accent = Color3.fromRGB(220, 20, 30),
-            Background = "rbxassetid://102899305694215",
+            Background = "rbxassetid://101735255353235",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(160, 16, 24),
             AcrylicBorder = Color3.fromRGB(220, 30, 40),
@@ -10468,7 +10487,7 @@ local aa = {
         af["Blood Red"] = {
             Name = "Blood Red",
             Accent = Color3.fromRGB(200, 20, 30),
-            Background = "rbxassetid://102899305694215",
+            Background = "rbxassetid://101735255353235",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(25, 5, 8),
             AcrylicBorder = Color3.fromRGB(140, 15, 20),
@@ -10528,7 +10547,7 @@ local aa = {
         af["Rimuru Tempest"] = {
             Name = "Rimuru Tempest",
             Accent = Color3.fromRGB(0, 195, 255),
-            Background = "rbxassetid://102899305694215",
+            Background = "rbxassetid://101735255353235",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(8, 18, 32),
             AcrylicBorder = Color3.fromRGB(0, 140, 230),
@@ -10606,7 +10625,7 @@ local aa = {
         af["Solar"] = {
             Name = "Solar",
             Accent = Color3.fromRGB(255, 200, 20),
-            Background = "rbxassetid://102899305694215",
+            Background = "rbxassetid://101735255353235",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(24, 18, 6),
             AcrylicBorder = Color3.fromRGB(180, 130, 20),
@@ -10684,7 +10703,7 @@ local aa = {
         af["Neko"] = {
             Name = "Neko",
             Accent = Color3.fromRGB(255, 105, 180),
-            Background = "rbxassetid://102899305694215",
+            Background = "rbxassetid://101735255353235",
             BackgroundTransparency = 0.68,
             AcrylicMain = Color3.fromRGB(28, 12, 22),
             AcrylicBorder = Color3.fromRGB(230, 90, 165),
