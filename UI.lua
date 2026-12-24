@@ -4199,16 +4199,36 @@ local aa = {
                     task.defer(function()
                         local lib = p
                         local ic = lib and lib.GetIcon and lib:GetIcon(n.Icon)
+                        local imgUrl = nil
                         if ic and type(ic) == "table" then
                             titleIco.Image = ic.Image or ""
                             titleIco.ImageRectOffset = ic.ImageRectOffset or Vector2.new()
                             titleIco.ImageRectSize = ic.ImageRectSize or Vector2.new()
+                            imgUrl = titleIco.Image
                         elseif ic then
-                            titleIco.Image = tostring(ic)
+                            imgUrl = tostring(ic)
+                            titleIco.Image = imgUrl
                             titleIco.ImageColor3 = Color3.fromRGB(255, 255, 255)
                         else
-                            titleIco.Image = tostring(n.Icon)
+                            imgUrl = tostring(n.Icon)
+                            titleIco.Image = imgUrl
                             titleIco.ImageColor3 = Color3.fromRGB(255, 255, 255)
+                        end
+                        local numId = type(imgUrl) == "string" and imgUrl:match("^rbxassetid://(%d+)$") or nil
+                        if numId then
+                            task.spawn(function()
+                                pcall(function()
+                                    local cp = _svc("ContentProvider")
+                                    if cp and cp.PreloadAsync then cp:PreloadAsync({titleIco}) end
+                                end)
+                                task.wait(0.8)
+                                if not titleIco or not titleIco.Parent then return end
+                                local loaded = false
+                                pcall(function() loaded = titleIco.IsLoaded == true end)
+                                if not loaded then
+                                    titleIco.Image = "rbxthumb://type=Asset&id=" .. numId .. "&w=150&h=150"
+                                end
+                            end)
                         end
                     end)
                 end
@@ -5202,20 +5222,43 @@ local aa = {
                 floatIconImg.Visible = true
                 floatIconImg.ImageTransparency = 0
                 if primaryImg ~= "" then
+                    local numId = primaryImg:match("^rbxassetid://(%d+)$") or primaryImg:match("^(%d+)$")
                     task.spawn(function()
+                        local cp = _svc("ContentProvider")
+                        local function isImgLoaded()
+                            local ok, res = pcall(function() return floatIconImg.IsLoaded == true end)
+                            return ok and res
+                        end
                         pcall(function()
-                            local cp = _svc("ContentProvider")
                             if cp and cp.PreloadAsync then
                                 cp:PreloadAsync({floatIconImg})
                             end
                         end)
                         if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                        for _ = 1, 2 do
-                            task.wait(2.5)
+                        if isImgLoaded() then return end
+
+                        task.wait(0.6)
+                        if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
+                        if isImgLoaded() then return end
+
+                        if numId then
+                            local thumb420 = "rbxthumb://type=Asset&id=" .. numId .. "&w=420&h=420"
+                            floatIconImg.Image = thumb420
+                            floatIconImg.ImageRectOffset = Vector2.new()
+                            floatIconImg.ImageRectSize = Vector2.new()
+                            pcall(function()
+                                if cp and cp.PreloadAsync then cp:PreloadAsync({floatIconImg}) end
+                            end)
+                            task.wait(1.0)
                             if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                            local loaded = false
-                            pcall(function() loaded = floatIconImg.IsLoaded == true end)
-                            if loaded then return end
+                            if isImgLoaded() then return end
+
+                            local thumb150 = "rbxthumb://type=Asset&id=" .. numId .. "&w=150&h=150"
+                            floatIconImg.Image = thumb150
+                            pcall(function()
+                                if cp and cp.PreloadAsync then cp:PreloadAsync({floatIconImg}) end
+                            end)
+                        else
                             floatIconImg.Image = ""
                             task.wait(0.05)
                             if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
@@ -5449,6 +5492,9 @@ local aa = {
                 if floatIconImg then
                     if not floatIconImg.Visible then floatIconImg.Visible = true end
                     if floatIconImg.ImageTransparency ~= 0 then floatIconImg.ImageTransparency = 0 end
+                    if floatIconImg.Image == "" and v.MinimizeIcon then
+                        applyFloatIcon(v.MinimizeIcon)
+                    end
                 end
             end
 
