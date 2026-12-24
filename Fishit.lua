@@ -425,27 +425,28 @@ local isSupported = supportedMaps[tostring(game.PlaceId)] ~= nil
 
 local Window = Fluent:CreateWindow({
     Title = "Quantum | ID",
-    TitleIcon = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420",
+    TitleIcon = "rbxassetid://126397329085771",
     SubTitle = "versi 1.0.4.0 Fish it",
     MinWindowSize = Vector2.new(440, 250),
     Size = UDim2.fromOffset(525, 290),
     Acrylic = false,
     Theme = "Quantum",
     MinimizeKey = Enum.KeyCode.LeftControl,
-    MinimizeIcon = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
+    MinimizeIcon = "rbxassetid://112661682100144"
 })
 
 pcall(function()
     if Window.SetMinimizeIcon then
-        Window:SetMinimizeIcon("rbxthumb://type=Asset&id=126397329085771&w=420&h=420")
+        Window:SetMinimizeIcon("rbxassetid://112661682100144")
     end
 end)
 
 local InfoTab      = Window:AddTab({ Title = "Info", Icon = "rbxassetid://10723415903" })
-local PlayersTab   = Window:AddTab({ Title = "Players", Icon = "rbxassetid://10747373176" })
-local KaitunTab    = Window:AddTab({ Title = "Kaitun", Icon = "rbxassetid://10709818626" })
-local MainTab      = Window:AddTab({ Title = "Automation", Icon = "rbxassetid://10723376114" })
 local ExclusiveTab = Window:AddTab({ Title = "Auto Fishing", Icon = "rbxassetid://10747376931" })
+local MainTab      = Window:AddTab({ Title = "Automation", Icon = "rbxassetid://10723376114" })
+local KaitunTab    = Window:AddTab({ Title = "Kaitun", Icon = "rbxassetid://10709818626" })
+local QuestTab     = Window:AddTab({ Title = "Quest", Icon = "rbxassetid://10723367380" })
+local EventTab     = Window:AddTab({ Title = "Event", Icon = "rbxassetid://10723367380" })
 local CraftAbilityTab = nil
 local AquariumTab  = nil
 local FlyTab       = Window:AddTab({ Title = "Teleport", Icon = "rbxassetid://10734886004" })
@@ -453,250 +454,57 @@ local ShopTab      = Window:AddTab({ Title = "Shop", Icon = "rbxassetid://107349
 local TradeTab     = Window:AddTab({ Title = "Trade", Icon = "rbxassetid://10734952273" })
 local PlazaTab     = Window:AddTab({ Title = "Trade Plaza", Icon = "rbxassetid://10734952273" })
 local ClanTab      = Window:AddTab({ Title = "Clan", Icon = "rbxassetid://10747373176" })
-local EventTab     = Window:AddTab({ Title = "Event", Icon = "rbxassetid://10723367380" })
-local MiscTab      = Window:AddTab({ Title = "Misc", Icon = "rbxassetid://10734963400" })
-local QuestTab     = Window:AddTab({ Title = "Quest", Icon = "rbxassetid://10723367380" })
+local PlayersTab   = Window:AddTab({ Title = "Players", Icon = "rbxassetid://10747373176" })
 local VisualTab    = Window:AddTab({ Title = "Visual", Icon = "rbxassetid://10723346959" })
+local MiscTab      = Window:AddTab({ Title = "Misc", Icon = "rbxassetid://10734963400" })
 local WebhookTab   = Window:AddTab({ Title = "Webhook", Icon = "rbxassetid://10734963400" })
 local ConfigTab    = Window:AddTab({ Title = "Configuration", Icon = "rbxassetid://10734950309" })
 
 pcall(function()
-    local function patchFluentSaveManager(lib)
-        if type(lib) ~= "table" or not lib.SaveManager then return end
-        local SM = lib.SaveManager
-        if SM._qhPatched then return end
-        SM._qhPatched = true
-
-        SM.Parser = {
-            Toggle      = { Save=function(idx,o) return{type="Toggle",idx=idx,value=o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] then opts[idx]:SetValue(d.value==true) end end },
-            Slider      = { Save=function(idx,o) return{type="Slider",idx=idx,value=tonumber(o.Value) or o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; local n=tonumber(d.value); if opts and opts[idx] and n then opts[idx]:SetValue(n) end end },
-            Dropdown    = { Save=function(idx,o) return{type="Dropdown",idx=idx,value=o.Value,multi=o.Multi} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] then local val=d.value; if opts[idx].Multi and type(val)=="table" then local norm={}; for k,v in pairs(val) do if type(k)=="string" and v then norm[k]=true elseif type(k)=="number" and type(v)=="string" then norm[v]=true end end; val=norm end; opts[idx]:SetValue(val) end end },
-            Colorpicker = { Save=function(idx,o) return{type="Colorpicker",idx=idx,value=o.Value:ToHex(),transparency=o.Transparency} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and type(d.value)=="string" then opts[idx]:SetValueRGB(Color3.fromHex(d.value), tonumber(d.transparency) or 0) end end },
-            Keybind     = { Save=function(idx,o) return{type="Keybind",idx=idx,mode=o.Mode,key=o.Value} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and d.key then opts[idx]:SetValue(d.key, d.mode) end end },
-            Input       = { Save=function(idx,o) return{type="Input",idx=idx,text=tostring(o.Value or "")} end, Load=function(idx,d) local opts=SM.Options or lib.Options; if opts and opts[idx] and type(d.text)=="string" then opts[idx]:SetValue(d.text) end end },
-        }
-
-        local function fsIsFolder(p) if typeof(isfolder) ~= "function" then return false end local ok, r = pcall(isfolder, p) return ok and r == true end
-        local function fsMakeFolder(p) if typeof(makefolder) ~= "function" then return false end return pcall(makefolder, p) end
-        local function fsIsFile(p) if typeof(isfile) ~= "function" then return false end local ok, r = pcall(isfile, p) return ok and r == true end
-        local function fsRead(p) if typeof(readfile) ~= "function" then return nil end local ok, r = pcall(readfile, p) return ok and r or nil end
-        local function fsWrite(p, c) if typeof(writefile) ~= "function" then return false, "writefile unavailable" end return pcall(writefile, p, c) end
-        local function fsList(p) if typeof(listfiles) ~= "function" then return {} end local ok, r = pcall(listfiles, p) return (ok and type(r) == "table") and r or {} end
-        local function fsDel(p) if typeof(delfile) ~= "function" then return false end return pcall(delfile, p) end
-
-        function SM:BuildFolderTree()
-            local norm = tostring(self.Folder or "FluentSettings"):gsub("\\", "/")
-            local parts = norm:split("/")
-            local paths = {}
-            for idx = 1, #parts do
-                local sub = table.concat(parts, "/", 1, idx)
-                if sub ~= "" then table.insert(paths, sub) end
-            end
-            table.insert(paths, norm)
-            table.insert(paths, norm .. "/settings")
-            for _, p2 in ipairs(paths) do
-                if not fsIsFolder(p2) then fsMakeFolder(p2) end
-            end
-        end
-
-        function SM:RefreshConfigList()
-            self:BuildFolderTree()
-            local out = {}
-            local list = fsList(self.Folder .. "/settings")
-            for _, file in ipairs(list) do
-                local name = tostring(file):match("([^/\\]+)%.json$")
-                if name and name ~= "options" then
-                    table.insert(out, name)
-                end
-            end
-            table.sort(out)
-            return out
-        end
-
-        function SM:Save(name)
-            if type(name) ~= "string" then return false, "no config selected" end
-            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
-            if name == "" then return false, "invalid config name" end
-            self:BuildFolderTree()
-            local opts = self.Options or (self.Library and self.Library.Options) or lib.Options or {}
-            local data = { objects = {} }
-            for idx, opt in next, opts do
-                if type(opt) == "table" and self.Parser[opt.Type] and not self.Ignore[idx] then
-                    local okS, item = pcall(self.Parser[opt.Type].Save, idx, opt)
-                    if okS and type(item) == "table" then
-                        table.insert(data.objects, item)
-                    end
-                end
-            end
-            local okE, enc = pcall(function() return game:GetService("HttpService"):JSONEncode(data) end)
-            if not okE then return false, "encode failed" end
-            local okW, errW = fsWrite(self.Folder .. "/settings/" .. name .. ".json", enc)
-            if not okW then return false, tostring(errW) end
-            return true
-        end
-
-        function SM:Load(name)
-            if type(name) ~= "string" then return false, "no config selected" end
-            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
-            if name == "" then return false, "no config selected" end
-            local f = self.Folder .. "/settings/" .. name .. ".json"
-            if not fsIsFile(f) then return false, "invalid file" end
-            local raw = fsRead(f)
-            if not raw then return false, "read failed" end
-            local okD, dec = pcall(function() return game:GetService("HttpService"):JSONDecode(raw) end)
-            if not okD or type(dec) ~= "table" or type(dec.objects) ~= "table" then return false, "decode error" end
-            self.Options = self.Options or (self.Library and self.Library.Options) or lib.Options or {}
-            local nonToggles, toggles = {}, {}
-            for _, opt in ipairs(dec.objects) do
-                if type(opt) == "table" and self.Parser[opt.type] then
-                    if opt.type == "Toggle" then
-                        table.insert(toggles, opt)
-                    else
-                        table.insert(nonToggles, opt)
-                    end
-                end
-            end
-            for _, opt in ipairs(nonToggles) do
-                pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
-            end
-            task.spawn(function()
-                task.wait(0.05)
-                for _, opt in ipairs(toggles) do
-                    pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
-                end
-            end)
-            return true
-        end
-
-        function SM:Delete(name)
-            if type(name) ~= "string" then return false, "no config selected" end
-            name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
-            if name == "" then return false, "no config selected" end
-            local f = self.Folder .. "/settings/" .. name .. ".json"
-            if not fsIsFile(f) then return false, "invalid file" end
-            local okDel, errDel = fsDel(f)
-            if not okDel then return false, tostring(errDel) end
-            return true
-        end
-
-        function SM:LoadAutoloadConfig()
-            self:BuildFolderTree()
-            local ap = self.Folder .. "/settings/autoload.txt"
-            if fsIsFile(ap) then
-                local name = (tostring(fsRead(ap) or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-                if name == "" then return end
-                local ok, err = self:Load(name)
-                if not ok then
-                    return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed to load: " .. tostring(err), Duration = 7 })
-                end
-                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Auto loaded %q", name), Duration = 7 })
-            end
-        end
-
-        function SM:BuildConfigSection(tab)
-            assert(self.Library, "Must set SaveManager.Library")
-            self.Options = self.Library.Options
-            local sec = tab:AddSection("Configuration", "rbxassetid://10723367380")
-            sec:AddInput("SaveManager_ConfigName", { Title = "Config name", Icon = "solar/pen-new-round-bold" })
-            sec:AddDropdown("SaveManager_ConfigList", { Title = "Config list", Values = self:RefreshConfigList(), AllowNull = true, NoSearch = true, Icon = "solar/list-bold", DropdownOutsideWindow = true, IsManagerDropdown = true })
-            sec:AddButton({ Title = "Create config", Icon = "solar/diskette-bold", Callback = function()
-                local opts = SM.Options or lib.Options or {}
-                local name = tostring((opts.SaveManager_ConfigName and opts.SaveManager_ConfigName.Value) or "")
-                name = (name:gsub("^%s+", ""):gsub("%s+$", ""))
-                if name == "" then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Invalid name", Duration = 7 }) end
-                local ok, err = self:Save(name)
-                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
-                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Created %q", name), Duration = 7 })
-                if opts.SaveManager_ConfigList then
-                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
-                    opts.SaveManager_ConfigList:SetValue(name)
-                end
-            end })
-            sec:AddButton({ Title = "Load config", Icon = "solar/upload-minimalistic-bold", Callback = function()
-                local opts = SM.Options or lib.Options or {}
-                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
-                local ok, err = self:Load(name)
-                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
-                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Loaded %q", name), Duration = 7 })
-            end })
-            sec:AddButton({ Title = "Overwrite config", Icon = "solar/refresh-bold", Callback = function()
-                local opts = SM.Options or lib.Options or {}
-                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
-                local ok, err = self:Save(name)
-                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
-                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Overwrote %q", name), Duration = 7 })
-            end })
-            sec:AddButton({ Title = "Delete config", Icon = "solar/trash-bin-trash-bold", Callback = function()
-                local opts = SM.Options or lib.Options or {}
-                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
-                local ok, err = self:Delete(name)
-                if not ok then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Failed: " .. tostring(err), Duration = 7 }) end
-                local ap = self.Folder .. "/settings/autoload.txt"
-                if fsIsFile(ap) and (tostring(fsRead(ap) or ""):gsub("^%s+", ""):gsub("%s+$", "")) == name then
-                    fsDel(ap)
-                end
-                self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Deleted %q", name), Duration = 7 })
-                if opts.SaveManager_ConfigList then
-                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
-                    opts.SaveManager_ConfigList:SetValue(nil)
-                end
-            end })
-            sec:AddButton({ Title = "Refresh list", Icon = "solar/restart-bold", Callback = function()
-                local opts = SM.Options or lib.Options or {}
-                if opts.SaveManager_ConfigList then
-                    opts.SaveManager_ConfigList:SetValues(self:RefreshConfigList())
-                    opts.SaveManager_ConfigList:SetValue(nil)
-                end
-            end })
-            local autoBtn, _autoPath = nil, self.Folder .. "/settings/autoload.txt"
-            autoBtn = sec:AddButton({ Title = "Set as autoload", Icon = "solar/star-bold", Description = "Current autoload: none", Callback = function()
-                local opts = SM.Options or lib.Options or {}
-                local name = opts.SaveManager_ConfigList and opts.SaveManager_ConfigList.Value
-                local curAuto = fsIsFile(_autoPath) and (tostring(fsRead(_autoPath) or ""):gsub("^%s+", ""):gsub("%s+$", "")) or ""
-                if type(name) == "string" and name ~= "" and curAuto == name then
-                    fsDel(_autoPath)
-                    autoBtn:SetDesc("Current autoload: none")
-                    self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "Autoload disabled", Duration = 7 })
-                else
-                    if type(name) ~= "string" or name == "" then return self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = "No config selected", Duration = 7 }) end
-                    fsWrite(_autoPath, name)
-                    autoBtn:SetDesc("Current autoload: " .. name)
-                    self.Library:Notify({ Title = "Interface", Content = "Config loader", SubContent = string.format("Set %q to autoload", name), Duration = 7 })
-                end
-            end })
-            if fsIsFile(_autoPath) then
-                local curAuto = (tostring(fsRead(_autoPath) or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-                if curAuto ~= "" then autoBtn:SetDesc("Current autoload: " .. curAuto) end
-            end
-            SM:SetIgnoreIndexes({ "SaveManager_ConfigList", "SaveManager_ConfigName" })
-        end
+    if Fluent.InterfaceManager then
+        Fluent.InterfaceManager:SetLibrary(Fluent)
+        Fluent.InterfaceManager:SetFolder("QuantumID/FishIt")
     end
-
     if Fluent.SaveManager then
-        patchFluentSaveManager(Fluent)
         Fluent.SaveManager:SetLibrary(Fluent)
         Fluent.SaveManager:SetFolder("QuantumID/FishIt")
         Fluent.SaveManager:IgnoreThemeSettings()
         Fluent.SaveManager:BuildConfigSection(ConfigTab)
     end
     if Fluent.InterfaceManager then
-        Fluent.InterfaceManager:SetLibrary(Fluent)
-        Fluent.InterfaceManager:SetFolder("QuantumID/FishIt")
         Fluent.InterfaceManager:BuildInterfaceSection(ConfigTab)
     end
 end)
 
+local _tabBuildErrors = {}
+local function _tabPcall(tabLabel, fn)
+    local ok, err = pcall(fn)
+    if not ok then
+        local msg = tostring(err or "unknown error")
+        table.insert(_tabBuildErrors, tabLabel .. ": " .. msg)
+        warn("[QuantumID Tab Build Error]", tabLabel, msg)
+    end
+    task.wait()
+    return ok, err
+end
+
 local cloneref = (cloneref or clonereference or function(i) return i end)
-local Players = cloneref(game:GetService("Players"))
-local ReplicatedStorage = cloneref(game:GetService("ReplicatedStorage"))
-local RunService = cloneref(game:GetService("RunService"))
-local UserInputService = cloneref(game:GetService("UserInputService"))
-local HttpService = cloneref(game:GetService("HttpService"))
-local Stats = cloneref(game:GetService("Stats"))
-local Lighting = cloneref(game:GetService("Lighting"))
-local Workspace = cloneref(game:GetService("Workspace"))
-local CoreGui = cloneref(game:GetService("CoreGui"))
-local TweenService = cloneref(game:GetService("TweenService"))
+local function _safeSvc(name)
+    local ok, s = pcall(function() return game:GetService(name) end)
+    if not ok or not s then return nil end
+    local okRef, ref = pcall(cloneref, s)
+    return (okRef and ref) or s
+end
+local Players = _safeSvc("Players")
+local ReplicatedStorage = _safeSvc("ReplicatedStorage")
+local RunService = _safeSvc("RunService")
+local UserInputService = _safeSvc("UserInputService")
+local HttpService = _safeSvc("HttpService")
+local Stats = _safeSvc("Stats")
+local Lighting = _safeSvc("Lighting")
+local Workspace = _safeSvc("Workspace")
+local CoreGui = _safeSvc("CoreGui")
+local TweenService = _safeSvc("TweenService")
 
 local LocalPlayer
 repeat task.wait() until Players.LocalPlayer
@@ -774,7 +582,7 @@ local function _resolveNet(maxWait)
     end
     return net
 end
-pcall(function() _resolveNet(2.5) end)
+pcall(function() _resolveNet(0) end)
 
 local function GetServerRemote(targetName)
     if not (net and net.Parent) then _resolveNet(0) end
@@ -861,20 +669,55 @@ local function FindReplionModule()
     return nil
 end
 
-pcall(function()
-    local replionModule = FindReplionModule()
-    if replionModule then
-        Replion = require(replionModule)
-        PlayerData = Replion.Client:GetReplion("Data") or Replion.Client:WaitReplion("Data", 2)
-    end
-    local shared = ReplicatedStorage:FindFirstChild("Shared") or ReplicatedStorage:WaitForChild("Shared", 2)
-    if shared then
-        local iu = shared:FindFirstChild("ItemUtility")
-        if iu then ItemUtility = require(iu) end
-        local tu = shared:FindFirstChild("TierUtility") or shared:WaitForChild("TierUtility", 2)
-        if tu then TierUtility = require(tu) end
-    end
-end)
+local function _initGameModulesNonBlocking()
+    pcall(function()
+        if not Replion then
+            local replionModule = FindReplionModule()
+            if replionModule then
+                Replion = require(replionModule)
+            end
+        end
+        if Replion and Replion.Client and not PlayerData then
+            PlayerData = Replion.Client:GetReplion("Data")
+        end
+        local shared = ReplicatedStorage and ReplicatedStorage:FindFirstChild("Shared")
+        if shared then
+            if not ItemUtility then
+                local iu = shared:FindFirstChild("ItemUtility")
+                if iu then ItemUtility = require(iu) end
+            end
+            if not TierUtility then
+                local tu = shared:FindFirstChild("TierUtility")
+                if tu then TierUtility = require(tu) end
+            end
+        end
+    end)
+    pcall(function()
+        local ctrl = ReplicatedStorage and ReplicatedStorage:FindFirstChild("Controllers")
+        if ctrl then
+            if not Controllers.Notification then
+                local notifCtrl = ctrl:FindFirstChild("NotificationController")
+                if notifCtrl then Controllers.Notification = require(notifCtrl) end
+            end
+            if not Controllers.VFX then
+                local vfxCtrl = ctrl:FindFirstChild("VFXController")
+                if vfxCtrl then Controllers.VFX = require(vfxCtrl) end
+            end
+            if not Controllers.Fishing then
+                local fishCtrl = ctrl:FindFirstChild("FishingController")
+                if fishCtrl then Controllers.Fishing = require(fishCtrl) end
+            end
+            if not Controllers.AutoFishing then
+                local autoFishCtrl = ctrl:FindFirstChild("AutoFishingController")
+                if autoFishCtrl then Controllers.AutoFishing = require(autoFishCtrl) end
+            end
+            if not Controllers.Backpack then
+                local backCtrl = ctrl:FindFirstChild("BackpackController")
+                if backCtrl then Controllers.Backpack = require(backCtrl) end
+            end
+        end
+    end)
+end
 
 local function GetPlayerDataReplion()
     local result = nil
@@ -884,28 +727,38 @@ local function GetPlayerDataReplion()
         else
             local replionModule = FindReplionModule()
             if replionModule then
-                local client = require(replionModule).Client
-                result = client:GetReplion("Data") or client:WaitReplion("Data", 2)
-                if result then PlayerData = result end
+                if not Replion then Replion = require(replionModule) end
+                local client = Replion and Replion.Client
+                if client then
+                    result = client:GetReplion("Data")
+                    if not result and client.WaitReplion then
+                        local done = false
+                        task.spawn(function()
+                            local okW, r = pcall(function() return client:WaitReplion("Data") end)
+                            if okW and r then result = r end
+                            done = true
+                        end)
+                        local t0 = os.clock()
+                        while not done and (os.clock() - t0) < 1.2 do
+                            task.wait(0.05)
+                        end
+                    end
+                    if result then PlayerData = result end
+                end
             end
         end
     end)
     return result or PlayerData or nil
 end
 
-pcall(function()
-    local ctrl = ReplicatedStorage:FindFirstChild("Controllers") or ReplicatedStorage:WaitForChild("Controllers", 2)
-    if ctrl then
-        local notifCtrl = ctrl:FindFirstChild("NotificationController")
-        if notifCtrl then Controllers.Notification = require(notifCtrl) end
-        local vfxCtrl = ctrl:FindFirstChild("VFXController")
-        if vfxCtrl then Controllers.VFX = require(vfxCtrl) end
-        local fishCtrl = ctrl:FindFirstChild("FishingController")
-        if fishCtrl then Controllers.Fishing = require(fishCtrl) end
-        local autoFishCtrl = ctrl:FindFirstChild("AutoFishingController")
-        if autoFishCtrl then Controllers.AutoFishing = require(autoFishCtrl) end
-        local backCtrl = ctrl:FindFirstChild("BackpackController")
-        if backCtrl then Controllers.Backpack = require(backCtrl) end
+task.spawn(function()
+    for _ = 1, 16 do
+        if not (net and net.Parent) then pcall(function() _resolveNet(0) end) end
+        _initGameModulesNonBlocking()
+        if (net and net.Parent) and PlayerData and ItemUtility and TierUtility and Controllers.Fishing then
+            break
+        end
+        task.wait(0.5)
     end
 end)
 
@@ -1136,8 +989,12 @@ local function ExtractFishNotifArgs(raw)
 end
 
 local TextNotificationController = nil
-pcall(function()
-    TextNotificationController = require(ReplicatedStorage.Controllers.TextNotificationController)
+task.spawn(function()
+    pcall(function()
+        local ctrl = ReplicatedStorage and ReplicatedStorage:FindFirstChild("Controllers")
+        local mod = ctrl and ctrl:FindFirstChild("TextNotificationController")
+        if mod then TextNotificationController = require(mod) end
+    end)
 end)
 
 local _animSpeedHooked = false
@@ -4403,6 +4260,12 @@ do
             cancelSmartCast()
 
             patchInstantBaitOverrideToCastPosition(true, "Smart")
+            if LocalPlayer and not LocalPlayer.Character then
+                local waitDead = os.clock() + 4
+                while not LocalPlayer.Character and os.clock() < waitDead do
+                    task.wait(0.1)
+                end
+            end
             ensureRodEquipped(false)
             task.wait(0.2)
 
@@ -4513,11 +4376,29 @@ local function RunAutoSellLoop()
 end
 
 local function GetPlayerDataReplion()
-    local result = nil
+    local result = PlayerData
     pcall(function()
-        local replionModule = FindReplionModule()
-        if replionModule then
-            result = require(replionModule).Client:WaitReplion("Data", 5)
+        if not result then
+            local replionModule = FindReplionModule()
+            if replionModule then
+                local client = require(replionModule).Client
+                if client then
+                    result = client:GetReplion("Data")
+                    if not result and client.WaitReplion then
+                        local done = false
+                        task.spawn(function()
+                            local okW, r = pcall(function() return client:WaitReplion("Data") end)
+                            if okW and r then result = r end
+                            done = true
+                        end)
+                        local t0 = os.clock()
+                        while not done and (os.clock() - t0) < 1.2 do
+                            task.wait(0.05)
+                        end
+                    end
+                    if result then PlayerData = result end
+                end
+            end
         end
     end)
     return result or PlayerData or nil
@@ -5080,7 +4961,7 @@ local function CreateQuantumPanel()
     logo.Name = "Logo"
     logo.Size = UDim2.new(0, 16, 0, 16)
     logo.BackgroundTransparency = 1
-    logo.Image = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
+    logo.Image = "rbxassetid://126397329085771"
     logo.ScaleType = Enum.ScaleType.Fit
     logo.Parent = topHeader
 
@@ -5850,7 +5731,7 @@ local function SetDisableObtained(val)
 end
 
 if InfoTab then
-    pcall(function()
+    _tabPcall("Info", function()
         local Section_InfoTab_1 = InfoTab:AddSection("Script Info", "rbxassetid://10723415903")
         Section_InfoTab_1:AddButton({
             Title = "Discord Server", Description = "Klik untuk copy link",
@@ -5867,7 +5748,7 @@ if InfoTab then
 end
 
 if PlayersTab then
-    pcall(function()
+    _tabPcall("Players", function()
 
 _G.AutoReconnect = false
 _G.AutoReconnectThread = nil
@@ -6111,7 +5992,7 @@ end
 
         Section_PlayersTab_Server:AddInput("Input_AutoExecLoaderURL", {
             Title = "Auto Rejoin Loader URL",
-            Description = "Link raw script yang akan otomatis dijalankan saat Rejoin / Server Hop",
+            Description = "Link script utama yang dijalankan otomatis saat Rejoin atau pindah server",
             Default = isValidLoaderUrl(autoExecLoaderUrl) and autoExecLoaderUrl or "",
             Placeholder = "https://raw.githubusercontent.com/.../loader.lua",
             Numeric = false,
@@ -6128,7 +6009,7 @@ end
 
         Section_PlayersTab_Server:AddToggle("Toggle_AutoExecRejoin", {
             Title = "Auto Execute on Rejoin",
-            Description = "Otomatis antrekan script lewat queue_on_teleport saat Rejoin / pindah server",
+            Description = "Otomatis jalankan ulang script setelah Rejoin atau pindah server",
             Default = true,
             Callback = function(val)
                 autoExecRejoinEnabled = val == true
@@ -6488,6 +6369,22 @@ end
             end
         })
 
+        Section_PlayersTab_AntiStaff:AddButton({
+            Title = "Test Anti Staff Kick",
+            Description = "Uji coba popup disconnect Anti Staff (Quantum ID)",
+            Callback = function()
+                _G.AutoReconnect = false
+                if _G.AutoReconnectThread then
+                    pcall(task.cancel, _G.AutoReconnectThread)
+                    _G.AutoReconnectThread = nil
+                end
+                local testMsg = "\n[Quantum | ID - Anti Staff Test]\nAwas! Ada Quantum | ID masuk ke server ini!\nSilahkan semuanya tunduk!\n(Ini hanya simulasi pesan disconnect Anti Staff.)"
+                pcall(function()
+                    LocalPlayer:Kick(testMsg)
+                end)
+            end
+        })
+
         local Section_PlayersTab_1 = PlayersTab:AddSection("Character Controls", "rbxassetid://10747373176")
         Section_PlayersTab_1:AddSlider("Slider_WalkSpeed", { Title = "Walk Speed", Min = 16, Max = 200, Default = 16 , Rounding = 0, Callback = function(val) if not _uiReady then return end; local char = LocalPlayer.Character; if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = val end end end })
         Section_PlayersTab_1:AddSlider("Slider_JumpPower", { Title = "Jump Power", Min = 50, Max = 500, Default = 50 , Rounding = 0, Callback = function(val) if not _uiReady then return end; local char = LocalPlayer.Character; if char then local hum = char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = val end end end })
@@ -6722,7 +6619,7 @@ end
 
         Section_PlayersTab_Fly:AddToggle("Toggle_EnableFly", {
             Title = "Fly",
-            Description = "Terbang bebas dengan kontrol native Roblox via Joystick HP atau WASD dan arah kamera",
+            Description = "Terbang bebas memakai Joystick HP atau tombol WASD sesuai arah kamera",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -7417,139 +7314,11 @@ Section_FakeAvatar:AddToggle("FakeAvatar_Toggle", {
                 removeLocalAura()
             end
         })
-
-        local Section_PlayersTab_8 = PlayersTab:AddSection("Player Teleport", "rbxassetid://10747373176")
-        local selectedPlayerInPlayersTab = nil
-        local playersTabDropdownRef = nil
-        local pMapPlayersTab = {}
-
-        local function getPlayerListPlayersTab()
-            local list = {}
-            local map = {}
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LocalPlayer then
-                    local label = p.DisplayName .. " (@" .. p.Name .. ")"
-                    table.insert(list, label)
-                    map[label] = p
-                    map[p.Name] = p
-                    map[p.DisplayName] = p
-                end
-            end
-            table.sort(list)
-            if #list == 0 then
-                table.insert(list, "Tidak ada player lain")
-            end
-            return list, map
-        end
-
-        local pListPlayersTab
-        pListPlayersTab, pMapPlayersTab = getPlayerListPlayersTab()
-        selectedPlayerInPlayersTab = pListPlayersTab[1]
-
-        local function refreshPlayersTabDropdown()
-            local newList, newMap = getPlayerListPlayersTab()
-            pListPlayersTab = newList
-            pMapPlayersTab = newMap
-            if playersTabDropdownRef and playersTabDropdownRef.SetValues then
-                pcall(function()
-                    playersTabDropdownRef:SetValues(pListPlayersTab)
-                    if not pMapPlayersTab[selectedPlayerInPlayersTab] then
-                        selectedPlayerInPlayersTab = pListPlayersTab[1]
-                        playersTabDropdownRef:SetValue(selectedPlayerInPlayersTab)
-                    end
-                end)
-            end
-        end
-
-        playersTabDropdownRef = Section_PlayersTab_8:AddDropdown("Dropdown_PilihPlayer_PlayersTab", {
-            Title = "Select Player",
-            Values = pListPlayersTab,
-            Default = pListPlayersTab[1],
-            Callback = function(val)
-                selectedPlayerInPlayersTab = val
-            end,
-            Multi = false
-        })
-
-        Section_PlayersTab_8:AddButton({
-            Title = "Teleport to Player",
-            Description = "Teleport langsung ke samping player yang dipilih",
-            Callback = function()
-                if not selectedPlayerInPlayersTab or selectedPlayerInPlayersTab == "Tidak ada player lain" then
-                    NotifyError("Teleport", "Pilih player yang valid!")
-                    return
-                end
-
-                local targetPlayer = pMapPlayersTab[selectedPlayerInPlayersTab]
-                if not targetPlayer then
-                    for _, p in ipairs(Players:GetPlayers()) do
-                        if p ~= LocalPlayer and (p.Name == selectedPlayerInPlayersTab or p.DisplayName == selectedPlayerInPlayersTab or selectedPlayerInPlayersTab:find(p.Name, 1, true)) then
-                            targetPlayer = p
-                            break
-                        end
-                    end
-                end
-
-                if not targetPlayer then
-                    NotifyError("Teleport", "Player tidak ditemukan di server!")
-                    refreshPlayersTabDropdown()
-                    return
-                end
-
-                local targetChar = targetPlayer.Character
-                if not targetChar then
-                    NotifyError("Teleport", "Character " .. targetPlayer.DisplayName .. " belum spawn!")
-                    return
-                end
-
-                local targetPart = targetChar:FindFirstChild("HumanoidRootPart") or targetChar.PrimaryPart or targetChar:FindFirstChild("Head") or targetChar:FindFirstChild("UpperTorso") or targetChar:FindFirstChild("Torso") or targetChar:FindFirstChildWhichIsA("BasePart")
-
-                if not targetPart then
-                    NotifyError("Teleport", "Target part tidak ditemukan!")
-                    return
-                end
-
-                local hrp = getHRP()
-                if not hrp then
-                    NotifyError("Teleport", "Karakter tidak ditemukan!")
-                    return
-                end
-
-                local targetCF = targetPart.CFrame * CFrame.new(0, 2, 3)
-                local ok = TeleportTo(targetCF)
-                if not ok then
-                    pcall(function()
-                        hrp.CFrame = targetCF
-                    end)
-                end
-
-                NotifySuccess("Teleport", "Teleported to " .. targetPlayer.DisplayName .. " @" .. targetPlayer.Name)
-            end
-        })
-
-        Section_PlayersTab_8:AddButton({
-            Title = "Refresh Players",
-            Description = "Update daftar player di dalam server",
-            Callback = function()
-                refreshPlayersTabDropdown()
-                NotifyInfo("Teleport", "Daftar player diperbarui!")
-            end
-        })
-
-        Players.PlayerAdded:Connect(function()
-            task.wait(0.5)
-            refreshPlayersTabDropdown()
-        end)
-
-        Players.PlayerRemoving:Connect(function()
-            task.wait(0.5)
-            refreshPlayersTabDropdown()
-        end)
     end)
 end
 
 if VisualTab then
-    pcall(function()
+    _tabPcall("Visual_RodSkin", function()
         local Section_PlayersTab_RodSkin = VisualTab:AddSection("Visual Rod Skin", "rbxassetid://10723346959")
 
         local PAID_SKIN_LIST = {
@@ -8686,7 +8455,7 @@ if VisualTab then
         end
         local rodSkinDropdown = Section_PlayersTab_RodSkin:AddDropdown("Dropdown_VisualRodSkin", {
             Title = "Select Rod Skin",
-            Description = "Choose a cached or downloadable rod skin to preview",
+            Description = "Pilih tampilan skin rod untuk dilihat hasilnya",
             Values = skinValues,
             Default = skinValues[1],
             Callback = function(val)
@@ -8703,7 +8472,7 @@ if VisualTab then
         local animStyleValues = collectAnimStyles()
         local animStyleDropdown = Section_PlayersTab_RodSkin:AddDropdown("Dropdown_RodSkinAnimStyle", {
             Title = "Idle & Anim Style",
-            Description = "Auto matches selected skin or choose any custom rod stance",
+            Description = "Sesuaikan gaya animasi secara otomatis atau pilih manual",
             Values = animStyleValues,
             Default = animStyleValues[1],
             Callback = function(val)
@@ -8717,7 +8486,7 @@ if VisualTab then
 
         Section_PlayersTab_RodSkin:AddToggle("Toggle_MatchSkinIdleAnim", {
             Title = "Match Skin Idle & Anim",
-            Description = "Replaces hold idle and cast animations to match chosen skin",
+            Description = "Ubah animasi pegang dan lempar rod mengikuti skin pilihan",
             Default = true,
             Callback = function(val)
                 RodSkinState.MatchSkinAnim = val
@@ -8798,7 +8567,7 @@ if VisualTab then
 end
 
 if KaitunTab then
-    pcall(function()
+    _tabPcall("Kaitun", function()
         local Kaitun = {
             Active = false,
             Thread = nil,
@@ -8926,7 +8695,7 @@ if KaitunTab then
             logo.Position = UDim2.fromOffset(0, 3)
             logo.BackgroundColor3 = Color3.fromRGB(16, 18, 22)
             logo.BorderSizePixel = 0
-            logo.Image = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
+            logo.Image = "rbxassetid://126397329085771"
             logo.Parent = header
             local lCorn = Instance.new("UICorner")
             lCorn.CornerRadius = UDim.new(0, 4)
@@ -9917,7 +9686,7 @@ if KaitunTab then
 
         KaitunToggleRef = Section_KaitunMain:AddToggle("Toggle_EnableAutoKaitun", {
             Title = "Auto Kaitun",
-            Description = "Automatically equips best rod, tunes Quantum Beta, and progresses quests",
+            Description = "Otomatis pakai rod terbaik dan selesaikan quest progres secara berurutan",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -9931,7 +9700,7 @@ if KaitunTab then
 
         Section_KaitunMain:AddDropdown("Dropdown_KaitunTargetRod", {
             Title = "Target Goal",
-            Description = "Select final target before stopping or switching to AFK farm",
+            Description = "Pilih target akhir sebelum berhenti atau lanjut mancing AFK",
             Values = {"Element Rod", "Ghostfin Rod", "Midnight Rod", "AFK Farm Only"},
             Default = "Element Rod",
             Callback = function(val)
@@ -9943,7 +9712,7 @@ if KaitunTab then
 
         Section_KaitunMain:AddToggle("Toggle_KaitunDarkOverlay", {
             Title = "AFK Overlay",
-            Description = "Show low-power Quantum overlay while Kaitun runs",
+            Description = "Tampilkan layar hemat daya saat Auto Kaitun berjalan",
             Default = true,
             Callback = function(val)
                 Kaitun.DarkOverlay = val
@@ -9992,7 +9761,7 @@ if KaitunTab then
 
         Section_KaitunSettings:AddToggle("Toggle_KaitunAutoEnchant", {
             Title = "Auto Enchant",
-            Description = "Roll Enchant Stones at Altar after reaching target rod",
+            Description = "Roll Enchant Stone di Altar setelah mencapai rod target",
             Default = true,
             Callback = function(val)
                 Kaitun.AutoEnchant = val
@@ -10011,7 +9780,7 @@ if KaitunTab then
 
         Section_KaitunSettings:AddToggle("Toggle_KaitunAFKAfter", {
             Title = "AFK After Complete",
-            Description = "Keep farming at AFK spot after finishing target goal",
+            Description = "Lanjut mancing di spot AFK setelah target utama tercapai",
             Default = true,
             Callback = function(val)
                 Kaitun.AFKAfterComplete = val
@@ -10032,7 +9801,7 @@ if KaitunTab then
 
         Section_KaitunAutoSell:AddToggle("Toggle_KaitunAutoSell", {
             Title = "Auto Sell",
-            Description = "Automatically sell non-favorited fish during Kaitun loop",
+            Description = "Jual otomatis ikan biasa selama proses Kaitun",
             Default = true,
             Callback = function(val)
                 Kaitun.AutoSell = val
@@ -10051,7 +9820,7 @@ if KaitunTab then
 
         Section_KaitunAutoSell:AddInput("Input_KaitunCustomSellThreshold", {
             Title = "Sell Limit",
-            Description = "Fish count or interval seconds depending on Sell Method",
+            Description = "Batas jumlah ikan atau jeda waktu sebelum dijual otomatis",
             Placeholder = "15",
             Default = "15",
             Callback = function(text)
@@ -10090,7 +9859,7 @@ if KaitunTab then
 end
 
 if MainTab then
-    pcall(function()
+    _tabPcall("Automation_Enchant", function()
         local Section_MainTab_2 = MainTab:AddSection("Auto Enchant", "rbxassetid://10723376114")
 
         local enchantParagraph = Section_MainTab_2:AddParagraph({
@@ -11244,7 +11013,7 @@ if MainTab then
         local Section_MainTab_7 = MainTab:AddSection("Auto Atlantis Machine", "rbxassetid://10723376114")
         Section_MainTab_7:AddToggle("Toggle_AutoAtlantisMachine", {
             Title = "Auto Atlantis Machine",
-            Description = "Auto: Cek ikan -> TP -> Buka UI -> Sacrifice -> Sell -> Balik fishing",
+            Description = "Otomatis cek ikan, tumbalkan di Altar, jual sisa, lalu kembali mancing",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -11274,11 +11043,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_8 = MainTab:AddSection("Event Teleport", "rbxassetid://10723376114")
-        Section_MainTab_8:AddButton({ Title = "TP Leviathan", Callback = function() local hrp = getHRP(); if hrp then TeleportTo(CFrame.new(3474.053,-287.775,3472.634)) end end })
-        Section_MainTab_8:AddButton({ Title = "TP Thunderzilla", Callback = function() local hrp = getHRP(); if hrp then TeleportTo(CFrame.new(2067.866,2.028,10.831)) end end })
-
-        local Section_MainTab_Elemental = MainTab:AddSection("Elemental Event", "rbxassetid://10723376114")
+        local Section_MainTab_Elemental = (EventTab or MainTab):AddSection("Elemental Event", "rbxassetid://10723367380")
 
         local ElementalEventState = {
             ["Storm Elemental Event"] = {
@@ -11829,7 +11594,7 @@ if MainTab then
 
         Section_MainTab_Elemental:AddToggle("Toggle_AutoElementalEvent", {
             Title = "Auto TP Event",
-            Description = "Scan event aktif -> Teleport -> Balik ke posisi awal saat selesai",
+            Description = "Otomatis menuju event yang sedang aktif dan kembali saat selesai",
             Default = false,
             Callback = function(state)
                 if not _uiReady then return end
@@ -11872,7 +11637,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_Regulator = MainTab:AddSection("Repair Regulator", "rbxassetid://10723376114")
+        local Section_MainTab_Regulator = (QuestTab or MainTab):AddSection("Repair Regulator", "rbxassetid://10723367380")
 
         Section_MainTab_Regulator:AddParagraph({
             Title = "Regulator Guide",
@@ -12216,7 +11981,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_ElementalPuzzle = MainTab:AddSection("Elemental Puzzle", "rbxassetid://10723376114")
+        local Section_MainTab_ElementalPuzzle = (QuestTab or MainTab):AddSection("Elemental Puzzle", "rbxassetid://10723367380")
 
         Section_MainTab_ElementalPuzzle:AddParagraph({
             Title = "Puzzle Guide",
@@ -12738,7 +12503,7 @@ if MainTab then
 
         Section_MainTab_ElementalPuzzle:AddButton({
             Title = "Sacrifice Fish",
-            Description = "Unequip rod, TP ke Altar, pegang ikan & klik altar",
+            Description = "Bawa ikan ke Altar dan lakukan tumbal secara otomatis",
             Callback = function()
                 task.spawn(function()
                     local cfg = ELEMENTAL_PHASES[selectedPuzzlePhase]
@@ -12824,7 +12589,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_ThroneDoor = MainTab:AddSection("Auto Open Door", "rbxassetid://10723376114")
+        local Section_MainTab_ThroneDoor = (QuestTab or MainTab):AddSection("Auto Open Door", "rbxassetid://10723367380")
 
         local THRONE_CRYSTALS = {
             {
@@ -13280,7 +13045,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_Artifact = MainTab:AddSection("Artifact Quest", "rbxassetid://10723376114")
+        local Section_MainTab_Artifact = (QuestTab or MainTab):AddSection("Artifact Quest", "rbxassetid://10723367380")
 
         local ARTIFACT_DATA = {
             ["Diamond Artifact"] = {
@@ -13491,7 +13256,7 @@ if MainTab then
                         NotifyInfo("Auto Artifact", "Mancing untuk: " .. artName)
                         TeleportTo(data.FishCF)
                         task.wait(0.6)
-                        equipBestFishingRod()
+                        equipRod()
                         task.wait(0.4)
 
                         local maxFishWait = 180
@@ -13548,7 +13313,7 @@ if MainTab then
             end
         })
 
-        local Section_MainTab_Lochness = MainTab:AddSection("Lochness Event", "rbxassetid://10723376114")
+        local Section_MainTab_Lochness = (EventTab or MainTab):AddSection("Lochness Event", "rbxassetid://10723367380")
 
         local lastPositionBeforeLochness = nil
         local autoJoinLochnessActive = false
@@ -14060,7 +13825,7 @@ end
 
 if MainTab then
     pcall(function()
-        local Section_MainTab_Lighthouse = MainTab:AddSection("Lighthouse Puzzle", "rbxassetid://10723376114")
+        local Section_MainTab_Lighthouse = (QuestTab or MainTab):AddSection("Lighthouse Puzzle", "rbxassetid://10723367380")
         local _lighthousePuzzleRunning = false
 
         local LIGHTHOUSE_STEPS = {
@@ -14224,7 +13989,7 @@ end
 
 if MainTab then
     pcall(function()
-        local Section_MainTab_AirShip = MainTab:AddSection("Air Ship", "rbxassetid://10723376114")
+        local Section_MainTab_AirShip = (QuestTab or MainTab):AddSection("Air Ship", "rbxassetid://10723367380")
         local airShipWatchActive = false
         local airShipAutoBoardActive = false
         local airShipBoardRunning = false
@@ -17821,7 +17586,7 @@ end
 
 if MainTab then
     pcall(function()
-        local Section_MainTab_RuinDoor = MainTab:AddSection("Ruin Door", "rbxassetid://10723376114")
+        local Section_MainTab_RuinDoor = (QuestTab or MainTab):AddSection("Ruin Door", "rbxassetid://10723367380")
 
         local AUTO_UNLOCK_RUIN_STATE = false
         local AUTO_UNLOCK_RUIN_THREAD = nil
@@ -18709,7 +18474,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddToggle("Toggle_AutoAnomalyTear", {
             Title = "Auto Anomaly Tear",
-            Description = "Lightweight map-wide Anomaly Tear scanner across all Fish It corners",
+            Description = "Cari dan buka Anomaly Tear aktif secara otomatis di seluruh map",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -18798,7 +18563,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddToggle("Toggle_AutoHopAnomalyTear", {
             Title = "Auto Hop If No Tear",
-            Description = "Hops to another public server whenever no Anomaly Tear is active across the map",
+            Description = "Otomatis pindah ke server publik lain jika tidak ada Anomaly Tear aktif",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -18838,7 +18603,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddToggle("Toggle_SkipAnomalyCutscene", {
             Title = "Skip Tear Cutscene",
-            Description = "Skips the unboxing animation when opening an Anomaly Tear",
+            Description = "Lewati animasi saat membuka Anomaly Tear",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -18848,7 +18613,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddToggle("Toggle_ReturnAnomalySpot", {
             Title = "Return to Spot",
-            Description = "Teleports back to previous fishing spot after opening a tear",
+            Description = "Kembali ke lokasi mancing sebelumnya setelah membuka tear",
             Default = true,
             Callback = function(val)
                 AnomalyState.ReturnToSpot = val
@@ -18857,7 +18622,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddButton({
             Title = "Scan Active Tears",
-            Description = "Sweeps the entire Fish It map lightly and refreshes Anomaly Tear count",
+            Description = "Pindai ulang lokasi dan jumlah Anomaly Tear yang aktif di map",
             Callback = function()
                 task.spawn(function()
                     scanFullMapForTears(true, false, false)
@@ -18875,7 +18640,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddButton({
             Title = "Open Nearest Tear",
-            Description = "Scans across the map and opens the closest active Anomaly Tear immediately",
+            Description = "Langsung cari dan buka Anomaly Tear terdekat yang aktif",
             Callback = function()
                 task.spawn(function()
                     local nearest, _, count = getNearestTear(true)
@@ -18895,7 +18660,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddButton({
             Title = "Hop Server",
-            Description = "Manually hops to another public server",
+            Description = "Pindah ke server publik lain secara manual",
             Callback = function()
                 task.spawn(function()
                     updateAnomalyStatus("Hopping server...")
@@ -21017,7 +20782,7 @@ if MainTab then
 end
 
 if ExclusiveTab then
-    pcall(function()
+    _tabPcall("AutoFishing", function()
         local Section_SmartFishing = ExclusiveTab:AddSection("Smart Auto Fishing", "rbxassetid://10747376931")
 
         local smartStatusPara = Section_SmartFishing:AddParagraph({
@@ -21049,7 +20814,7 @@ if ExclusiveTab then
 
         Section_SmartFishing:AddToggle("Toggle_SmartAutoFishing", {
             Title = "Smart Auto Fishing",
-            Description = "Tanpa setting manual: otomatis kalkulasi ping, rod speed, dan hasil tangkapan untuk mencari kecepatan maksimal paling stabil",
+            Description = "Mancing otomatis tanpa atur delay manual, kecepatan menyesuaikan kondisi rod & jaringan",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -21060,7 +20825,7 @@ if ExclusiveTab then
         local Section_ExclusiveTab_1 = ExclusiveTab:AddSection("Quantum Beta", "rbxassetid://10747376931")
         Section_ExclusiveTab_1:AddToggle("Toggle_UseCastMode", {
             Title = "Use Cast Mode",
-            Description = "Enable Perfect/Normal catch quality mode",
+            Description = "Aktifkan pilihan kualitas tangkapan Perfect atau Normal",
             Default = true,
             Callback = function(val) Config.UB.UseCastMode = val end
         })
@@ -21135,7 +20900,7 @@ if ExclusiveTab then
         local Section_ExclusiveTab_3 = ExclusiveTab:AddSection("Legit Fishing", "rbxassetid://10747376931")
         Section_ExclusiveTab_3:AddInput("Input_CatchDelaydetik", {
             Title = "Clicker Delay",
-            Description = "Delay antar klik saat minigame hook (detik), makin kecil makin cepat (misal 0.001 - 0.1)",
+            Description = "Jeda tarikan ikan (detik), makin kecil makin cepat (misal 0.001 - 0.1)",
             Placeholder = "0.01",
             Default = tostring(Config.CatchDelay or 0.01),
             Callback = function(text)
@@ -21205,7 +20970,7 @@ if ExclusiveTab then
 
         Section_ExclusiveTab_3:AddToggle("Toggle_PerfectionEnchant", {
             Title = "Perfection Enchant",
-            Description = "Aktifkan Auto Fishing server tanpa auto mancing",
+            Description = "Gunakan mode Auto Fishing bawaan dari game",
             Default = false,
             Callback = function(Value)
                 if not _uiReady then return end
@@ -21437,7 +21202,7 @@ end
 
 Section_SkipRarity:AddDropdown("MultiDropdown_SkipRarities", {
     Title = "Select Rarity to Skip",
-    Description = "Pilih rarity yang ingin di-skip / tidak ditarik (berlaku semua fishing kecuali Quantum Max)",
+    Description = "Pilih rarity ikan yang ingin dilewati saat mancing",
     Values = skipRarityOrder,
     Default = {"Common"},
     Multi = true,
@@ -21459,7 +21224,7 @@ Section_SkipRarity:AddDropdown("MultiDropdown_SkipRarities", {
 
 Section_SkipRarity:AddToggle("Toggle_SkipRarity", {
     Title = "Enable Skip Rarity",
-    Description = "Cancel tarikan otomatis saat dapat mark rarity pilihan lalu lempar ulang (kecuali Quantum Max)",
+    Description = "Otomatis batalkan tangkapan jika bukan rarity target lalu lempar ulang",
     Default = false,
     Callback = function(val)
         Config.SkipRarityEnabled = val == true
@@ -21840,7 +21605,7 @@ if ExclusiveTab then
         })
         Section_AutoFish_AutoFav:AddToggle("Toggle_AutoFavorite", {
             Title = "Auto Favorite",
-            Description = "Otomatis memfavoritkan ikan sesuai filter secara real-time tanpa double toggle",
+            Description = "Otomatis tandai favorit pada ikan yang sesuai filter pilihan",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -21910,7 +21675,7 @@ if ExclusiveTab then
 end
 
 if MainTab then
-    pcall(function()
+    _tabPcall("Automation_Mining", function()
         local Section_MainTab_9 = MainTab:AddSection("Crystal Mining", "rbxassetid://10723376114")
 
         _G.axeUuid = _G.axeUuid or ""
@@ -22917,7 +22682,7 @@ if MainTab then
 
         Section_MainTab_10:AddButton({
             Title = "Mine Veilshard",
-            Description = "Scan dulu Veilshard yang bisa ditambang, jika ada baru teleport ke Lava Basin lalu balik & lanjut mancing",
+            Description = "Cek Veilshard lalu tambang di Lava Basin dan kembali ke spot awal",
             Callback = function()
                 _G.isVeilshardMining = true
                 task.spawn(function()
@@ -22928,7 +22693,7 @@ if MainTab then
 
         Toggle_AutoMineVeilshard = Section_MainTab_10:AddToggle("Toggle_AutoMineVeilshard", {
             Title = "Auto Mine Veilshard",
-            Description = "Scan Veilshard berkala di spot mancing, hanya teleport ke Lava Basin jika ada crystal lalu balik equip rod & lanjut Auto Fishing",
+            Description = "Otomatis pantau Veilshard, tambang saat muncul, lalu kembali mancing",
             Default = false,
             Callback = function(state)
                 if not _uiReady then return end
@@ -23342,11 +23107,11 @@ if MainTab then
                 TH.IsRunning = false
             end
 
-            local Section_MainTab_11 = MainTab:AddSection("Auto Treasure Hunt", "rbxassetid://10723376114")
+            local Section_MainTab_11 = (EventTab or MainTab):AddSection("Auto Treasure Hunt", "rbxassetid://10723367380")
 
             Section_MainTab_11:AddToggle("Toggle_AutoTreasureHunt", {
                 Title = "Auto Treasure Hunt",
-                Description = "Auto scan Sunken Wreckage, teleport langsung ke peti, tunggu 4 detik, dan kembali",
+                Description = "Otomatis cari dan ambil peti Sunken Wreckage lalu kembali ke spot awal",
                 Default = false,
                 Callback = function(val)
                     if not _uiReady then return end
@@ -23616,7 +23381,7 @@ if MainTab then
 
         Section_MainTab_13:AddToggle("Toggle_AutoMix3TotemBETA", {
             Title = "Auto Mix 3 Totem",
-            Description = "Fast Teleport -> Pasang 3 totem minimal jarak -> Kembali ke posisi awal",
+            Description = "Pasang 3 totem sekaligus di lokasi terdekat lalu kembali ke spot awal",
             Default = false,
             Callback = function(v)
                 if not _uiReady then return end
@@ -23703,7 +23468,7 @@ end)
 end
 
 if TradeTab then
-    local okTradeTab, errTradeTab = pcall(function()
+    local okTradeTab, errTradeTab = _tabPcall("Trade", function()
         local Section_TradeTab_Target = TradeTab:AddSection("Trade Target & Status", "rbxassetid://10734952273")
         local Section_TradeTab_Filter = TradeTab:AddSection("Item Filters", "rbxassetid://10734952273")
         local Section_TradeTab_Send = TradeTab:AddSection("Auto Send Trade", "rbxassetid://10734952273")
@@ -24541,19 +24306,17 @@ end)
 end
 
 if PlazaTab then
-    pcall(function()
-        local Section_Plaza_Status  = PlazaTab:AddSection("Plaza Status & Teleports", "rbxassetid://10734952273")
-        local Section_Plaza_Booth   = PlazaTab:AddSection("Booth Manager & Auto List", "rbxassetid://10734952273")
-        local Section_Plaza_Sniper  = PlazaTab:AddSection("Booth Scanner & Auto Snipe", "rbxassetid://10734952273")
-        local Section_Plaza_Skin    = PlazaTab:AddSection("Booth Skin & Extras", "rbxassetid://10734952273")
+    _tabPcall("TradePlaza", function()
+        local Section_Plaza_Status  = PlazaTab:AddSection("Plaza & Teleports", "rbxassetid://10734952273")
+        local Section_Plaza_Booth   = PlazaTab:AddSection("Booth Auto Sell", "rbxassetid://10734952273")
+        local Section_Plaza_Sniper  = PlazaTab:AddSection("Booth Sniper", "rbxassetid://10734952273")
 
         local PLAZA_CATEGORIES = {
-            "Fish", "Gears", "Pets", "Pet Eggs", "Enchant Stones",
-            "Potions", "Boats", "Halos", "Lanterns", "Emotes",
-            "Charms", "Fishing Rods", "Baits",
+            "Fish", "Gears", "Potions", "Enchant Stones",
+            "Fishing Rods", "Boats", "Baits", "Pets",
+            "Pet Eggs", "Halos", "Lanterns", "Emotes", "Charms",
         }
         local PLAZA_RARITIES = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "SECRET", "Forgotten"}
-        local PLAZA_MUTATIONS = GetVariantCatalog().list
         local PLAZA_TRADABLE = {
             ["Fish"] = true, ["Fishing Rods"] = true, ["Boats"] = true,
             ["Baits"] = true, ["Charms"] = true, ["Emotes"] = true,
@@ -24569,35 +24332,27 @@ if PlazaTab then
         local PLAZA_MAX_SLOTS = 10
 
         local plazaState = {
-            AutoClaim = false,
-            AutoClaimThread = nil,
             AutoRestock = false,
             RestockThread = nil,
             ListCategories = { ["Fish"] = true },
             ListRarities = {},
-            ListMutations = {},
             ListNameFilter = "",
             SkipFavorited = true,
             PricingMode = "Custom Price",
             CustomPrice = 100,
             PercentAdjust = 10,
-            ListQuantity = 1,
             SelectedSpot = "Own Booth",
             AutoSnipe = false,
             SnipeThread = nil,
             SnipeCategories = {},
             SnipeRarities = {},
-            SnipeMutations = {},
             SnipeNameFilter = "",
             SnipeMaxPrice = 0,
             SnipeMaxRapPct = 0,
-            SnipeReserveTokens = 0,
             SnipeAttempted = {},
             SnipeBoughtCount = 0,
             SelectedSellerLabel = nil,
             SellerBoothMap = {},
-            SelectedBoothSkinLabel = nil,
-            BoothSkinMap = {},
             NotifyOnSale = true,
             SoldHooked = false,
             ListingsHooked = false,
@@ -24778,8 +24533,7 @@ if PlazaTab then
             local tp = Workspace:FindFirstChild("Islands") and Workspace.Islands:FindFirstChild("TradePlaza")
             if not tp then return nil end
             if spotName == "Own Booth" then
-                local b = getLocalOwnedBooth()
-                return b
+                return getLocalOwnedBooth()
             elseif spotName == "Free Booth" then
                 local bf = getBoothsFolder()
                 if bf then
@@ -24794,26 +24548,12 @@ if PlazaTab then
                 return tp:FindFirstChild("Trade Index")
             elseif spotName == "Trading Hub Portal" then
                 return tp:FindFirstChild("Trading Hub")
-            elseif spotName == "Sell / Sell All Stands" then
+            elseif spotName == "Sell Stand" then
                 local p = tp:FindFirstChild("Prompts")
                 return p and p:FindFirstChild("Selling") or p
-            elseif spotName == "Azure Crate" then
-                return tp:FindFirstChild("Azure Crate")
             elseif spotName == "Server Browser" then
                 local imp = tp:FindFirstChild("Important")
                 return imp and imp:FindFirstChild("ServerSelection")
-            elseif spotName == "Bounty Boards" then
-                local imp = tp:FindFirstChild("Important")
-                return imp and imp:FindFirstChild("Bounty Boards")
-            elseif spotName == "Withering Core Index" then
-                local imp = tp:FindFirstChild("Important")
-                return imp and imp:FindFirstChild("WitheringCoreIndex")
-            elseif spotName == "Limited Stand (Cryogenic Sniper)" then
-                local imp = tp:FindFirstChild("Important")
-                return imp and imp:FindFirstChild("Cryogenic Sniper")
-            elseif spotName == "Event Board" then
-                local imp = tp:FindFirstChild("Important")
-                return imp and imp:FindFirstChild("Event Board")
             end
             return tp
         end
@@ -24849,7 +24589,7 @@ if PlazaTab then
             end
             local bf = getBoothsFolder()
             if not bf then
-                NotifyError("Trade Plaza", "Folder Booths tidak ditemukan.")
+                NotifyError("Trade Plaza", "Area Booth tidak ditemukan.")
                 return false
             end
             local hrp = getHRP()
@@ -24862,7 +24602,7 @@ if PlazaTab then
                 end
             end
             if #candidates == 0 then
-                NotifyWarning("Trade Plaza", "Semua 20 booth di server ini sudah penuh!")
+                NotifyWarning("Trade Plaza", "Semua booth di server ini sudah penuh!")
                 return false
             end
             table.sort(candidates, function(a, b) return a.dist < b.dist end)
@@ -24894,7 +24634,7 @@ if PlazaTab then
                 task.wait(0.15)
             end
             updatePlazaStatusUI()
-            NotifyWarning("Trade Plaza", "Belum terdeteksi sebagai owner booth, coba lagi dekat booth.")
+            NotifyWarning("Trade Plaza", "Belum berhasil claim booth, coba ulangi dekat booth kosong.")
             return false
         end
 
@@ -24916,7 +24656,7 @@ if PlazaTab then
             return true
         end
 
-        local function itemMatchesFilters(itemData, invItem, catsMap, raritiesMap, mutsMap, nameFilter, skipFav)
+        local function itemMatchesFilters(itemData, invItem, catsMap, raritiesMap, nameFilter, skipFav)
             local itemType = itemData.Data.Type
             if catsMap and next(catsMap) ~= nil and not catsMap[itemType] then
                 return false
@@ -24945,21 +24685,6 @@ if PlazaTab then
                     if rv and tostring(rk):lower() == rLow then okR = true; break end
                 end
                 if not okR then return false end
-            end
-            if mutsMap and next(mutsMap) ~= nil then
-                local mut = invItem and GetItemMutationString(invItem) or ""
-                local isShiny = invItem and invItem.Metadata and invItem.Metadata.Shiny == true
-                local mutLow = tostring(mut or ""):lower()
-                local varLow = tostring((invItem and invItem.Metadata and invItem.Metadata.VariantId) or ""):lower()
-                local okM = false
-                for mk, mv in pairs(mutsMap) do
-                    if mv then
-                        local need = tostring(mk):lower()
-                        if need == "shiny" and isShiny then okM = true; break
-                        elseif mutLow == need or varLow == need then okM = true; break end
-                    end
-                end
-                if not okM then return false end
             end
             local needle = tostring(nameFilter or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
             if needle ~= "" and not tostring(itemName or ""):lower():find(needle, 1, true) then
@@ -25018,8 +24743,7 @@ if PlazaTab then
                                     local matched, itemName = itemMatchesFilters(
                                         itemData, invItem,
                                         plazaState.ListCategories, plazaState.ListRarities,
-                                        plazaState.ListMutations, plazaState.ListNameFilter,
-                                        plazaState.SkipFavorited
+                                        plazaState.ListNameFilter, plazaState.SkipFavorited
                                     )
                                     if matched then
                                         table.insert(results, {
@@ -25028,7 +24752,6 @@ if PlazaTab then
                                             ItemData = itemData,
                                             InvItem = invItem,
                                             Name = itemName,
-                                            MaxQty = tonumber(invItem.Quantity) or 1,
                                         })
                                     end
                                 end
@@ -25078,28 +24801,16 @@ if PlazaTab then
             end
             local rfCreate = GetServerRemote("RF/Trading/CreateSaleListing") or (net and net:FindFirstChild("RF/Trading/CreateSaleListing"))
             if not rfCreate then
-                NotifyError("Trade Plaza", "Remote CreateSaleListing tidak ditemukan!")
+                NotifyError("Trade Plaza", "Fitur jual booth sedang tidak tersedia.")
                 return 0
             end
-            local qtyEnabled = false
-            pcall(function()
-                local rc = Replion and Replion.Client and Replion.Client:GetReplion("RemoteConfigs")
-                qtyEnabled = (rc and rc:Get("BoothQuantityListingsEnabled") == true) or false
-            end)
             local candidates = getBoothListableCandidates()
             local listedNow = 0
             for _, entry in ipairs(candidates) do
                 if (curCount + listedNow) >= PLAZA_MAX_SLOTS then break end
-                local qty = 1
-                if qtyEnabled and entry.MaxQty > 1 then
-                    qty = math.clamp(math.floor(tonumber(plazaState.ListQuantity) or 1), 1, entry.MaxQty)
-                end
                 local price = computeListingPrice(entry)
-                if qty > 1 then
-                    price = math.clamp(price * qty, 1, PLAZA_MAX_PRICE)
-                end
                 local okC, resOk, resErr = pcall(function()
-                    return rfCreate:InvokeServer("Booth", entry.Type, entry.UUID, price, qty)
+                    return rfCreate:InvokeServer("Booth", entry.Type, entry.UUID, price, 1)
                 end)
                 if okC and resOk then
                     listedNow = listedNow + 1
@@ -25119,7 +24830,7 @@ if PlazaTab then
             end
             local rfDelete = GetServerRemote("RF/Trading/DeleteSaleListing") or (net and net:FindFirstChild("RF/Trading/DeleteSaleListing"))
             if not rfDelete then
-                NotifyError("Trade Plaza", "Remote DeleteSaleListing tidak ditemukan!")
+                NotifyError("Trade Plaza", "Fitur tarik item sedang tidak tersedia.")
                 return 0
             end
             local _, map = getOwnBoothListingsCount()
@@ -25174,8 +24885,7 @@ if PlazaTab then
                                     local matched, itemName = itemMatchesFilters(
                                         itemData, lst.Item,
                                         plazaState.SnipeCategories, plazaState.SnipeRarities,
-                                        plazaState.SnipeMutations, plazaState.SnipeNameFilter,
-                                        false
+                                        plazaState.SnipeNameFilter, false
                                     )
                                     if matched then
                                         local priceOk = (plazaState.SnipeMaxPrice <= 0) or (price <= plazaState.SnipeMaxPrice)
@@ -25247,9 +24957,7 @@ if PlazaTab then
         local function attemptPurchaseDeal(deal)
             if not deal or not deal.Seller or not deal.Seller.Parent then return false end
             if plazaState.SnipeAttempted[deal.ListingId] then return false end
-            local myTokens = getOwnedTokens()
-            local reserve = math.max(0, math.floor(tonumber(plazaState.SnipeReserveTokens) or 0))
-            if (myTokens - reserve) < deal.Price then
+            if getOwnedTokens() < deal.Price then
                 return false
             end
             local rfBuy = GetServerRemote("RF/Trading/PurchaseSaleListing") or (net and net:FindFirstChild("RF/Trading/PurchaseSaleListing"))
@@ -25264,7 +24972,7 @@ if PlazaTab then
                 Quantity = deal.Quantity,
                 DisplayName = deal.ItemName,
             }
-            local okB, resOk, resErr = pcall(function()
+            local okB, resOk = pcall(function()
                 return rfBuy:InvokeServer(deal.Seller, "Booth", deal.ListingId, payload)
             end)
             if okB and resOk then
@@ -25272,8 +24980,6 @@ if PlazaTab then
                 updatePlazaStatusUI()
                 NotifySuccess("Booth Snipe", string.format("Berhasil beli %s x%d seharga %d Tokens dari %s!", deal.ItemName, deal.Quantity, deal.Price, deal.Seller.Name))
                 return true
-            elseif resErr then
-                warn("[BoothSnipe] Failed: " .. tostring(resErr))
             end
             return false
         end
@@ -25299,7 +25005,7 @@ if PlazaTab then
                 plazaState.SoldHooked = true
                 local reSold = GetServerRemote("RE/Trading/SaleListingSold") or (net and net:FindFirstChild("RE/Trading/SaleListingSold"))
                 if reSold and reSold:IsA("RemoteEvent") then
-                    reSold.OnClientEvent:Connect(function(buyer, containerType, _, itemType, itemTbl, totalPrice)
+                    reSold.OnClientEvent:Connect(function(buyer, _, _, itemType, itemTbl, totalPrice)
                         plazaState.RestockDirty = true
                         task.defer(updatePlazaStatusUI)
                         if plazaState.NotifyOnSale then
@@ -25346,18 +25052,10 @@ if PlazaTab then
                 local reTP = GetServerRemote("RE/TradePlazaTeleport") or (net and net:FindFirstChild("RE/TradePlazaTeleport"))
                 if reTP then
                     reTP:FireServer()
-                    NotifyInfo("Trade Plaza", "Teleporting antar dimensi...")
+                    NotifyInfo("Trade Plaza", "Berpindah ke Trade Plaza...")
                 else
-                    NotifyError("Trade Plaza", "Remote TradePlazaTeleport tidak ditemukan!")
+                    NotifyError("Trade Plaza", "Gagal pindah ke Trade Plaza.")
                 end
-            end
-        })
-
-        Section_Plaza_Status:AddButton({
-            Title = "Refresh Plaza Status",
-            Callback = function()
-                ensurePlazaHooks()
-                updatePlazaStatusUI()
             end
         })
 
@@ -25365,14 +25063,9 @@ if PlazaTab then
             "Own Booth",
             "Free Booth",
             "Trade Index",
+            "Sell Stand",
             "Trading Hub Portal",
-            "Sell / Sell All Stands",
             "Server Browser",
-            "Bounty Boards",
-            "Withering Core Index",
-            "Limited Stand (Cryogenic Sniper)",
-            "Azure Crate",
-            "Event Board",
         }
         Section_Plaza_Status:AddDropdown("Dropdown_PlazaSpot", {
             Title = "Plaza Spot",
@@ -25386,7 +25079,7 @@ if PlazaTab then
 
         Section_Plaza_Status:AddButton({
             Title = "Teleport to Plaza Spot",
-            Description = "Teleport ke area pilihan di Plaza",
+            Description = "Teleport ke area penting pilihan di Trade Plaza",
             Callback = function()
                 if not isInTradePlaza() then
                     NotifyWarning("Trade Plaza", "Harus berada di dalam Trade Plaza dulu!")
@@ -25401,44 +25094,17 @@ if PlazaTab then
             end
         })
 
-        Section_Plaza_Booth:AddButton({
+        Section_Plaza_Status:AddButton({
             Title = "Claim Free Booth",
-            Description = "Claim booth kosong terdekat",
+            Description = "Ambil booth kosong terdekat di Trade Plaza",
             Callback = function()
                 task.spawn(claimFreeBoothOnce)
             end
         })
 
-        Section_Plaza_Booth:AddToggle("Toggle_PlazaAutoClaimBooth", {
-            Title = "Auto Claim Booth",
-            Description = "Otomatis claim booth saat masuk Plaza",
-            Default = false,
-            Callback = function(state)
-                if not _uiReady then return end
-                plazaState.AutoClaim = state
-                if state then
-                    ensurePlazaHooks()
-                    if plazaState.AutoClaimThread then pcall(function() task.cancel(plazaState.AutoClaimThread) end) end
-                    plazaState.AutoClaimThread = task.spawn(function()
-                        while plazaState.AutoClaim do
-                            if isInTradePlaza() and not getLocalOwnedBooth() then
-                                claimFreeBoothOnce()
-                            end
-                            task.wait(3)
-                        end
-                        plazaState.AutoClaimThread = nil
-                    end)
-                else
-                    if plazaState.AutoClaimThread then
-                        pcall(function() task.cancel(plazaState.AutoClaimThread) end)
-                        plazaState.AutoClaimThread = nil
-                    end
-                end
-            end
-        })
-
         Section_Plaza_Booth:AddDropdown("MultiDropdown_PlazaListCategory", {
             Title = "List Categories",
+            Description = "Pilih kategori barang yang ingin dijual di booth",
             Values = PLAZA_CATEGORIES,
             Default = { "Fish" },
             Multi = true,
@@ -25446,23 +25112,16 @@ if PlazaTab then
         })
 
         Section_Plaza_Booth:AddDropdown("MultiDropdown_PlazaListRarity", {
-            Title = "List Fish Rarity Filter",
+            Title = "List Fish Rarity",
+            Description = "Filter tier ikan yang akan dipasang ke booth",
             Values = PLAZA_RARITIES,
             Default = {},
             Multi = true,
             Callback = function(val) plazaState.ListRarities = parseMultiSetLocal(val) end
         })
 
-        Section_Plaza_Booth:AddDropdown("MultiDropdown_PlazaListMutation", {
-            Title = "List Mutation Filter",
-            Values = PLAZA_MUTATIONS,
-            Default = {},
-            Multi = true,
-            Callback = function(val) plazaState.ListMutations = parseMultiSetLocal(val) end
-        })
-
         Section_Plaza_Booth:AddInput("Input_PlazaListName", {
-            Title = "List Item Name Filter",
+            Title = "List Item Name",
             Placeholder = "Kosong = semua item cocok filter",
             Default = "",
             Callback = function(val) plazaState.ListNameFilter = tostring(val or "") end
@@ -25470,6 +25129,7 @@ if PlazaTab then
 
         Section_Plaza_Booth:AddToggle("Toggle_PlazaSkipFav", {
             Title = "Skip Favorited Items",
+            Description = "Jangan jual item yang sudah ditandai favorit",
             Default = true,
             Callback = function(val) plazaState.SkipFavorited = val end
         })
@@ -25483,7 +25143,7 @@ if PlazaTab then
         })
 
         Section_Plaza_Booth:AddInput("Input_PlazaCustomPrice", {
-            Title = "Custom / Fallback Price (Tokens)",
+            Title = "Price (Tokens)",
             Placeholder = "100",
             Default = "100",
             Numeric = true,
@@ -25493,7 +25153,7 @@ if PlazaTab then
         })
 
         Section_Plaza_Booth:AddInput("Input_PlazaPercentAdjust", {
-            Title = "RAP Adjust % (Discount/Markup)",
+            Title = "RAP Adjust %",
             Placeholder = "10",
             Default = "10",
             Numeric = true,
@@ -25502,19 +25162,9 @@ if PlazaTab then
             end
         })
 
-        Section_Plaza_Booth:AddInput("Input_PlazaListQty", {
-            Title = "Quantity per Stackable Listing",
-            Placeholder = "1",
-            Default = "1",
-            Numeric = true,
-            Callback = function(val)
-                plazaState.ListQuantity = math.max(1, math.floor(tonumber(val) or 1))
-            end
-        })
-
         Section_Plaza_Booth:AddButton({
             Title = "List Matching Items to Booth",
-            Description = "Pasang item sesuai filter ke booth",
+            Description = "Otomatis claim booth dan pasang item sesuai filter",
             Callback = function()
                 task.spawn(function()
                     ensurePlazaHooks()
@@ -25522,7 +25172,7 @@ if PlazaTab then
                     if added > 0 then
                         NotifySuccess("Booth Manager", string.format("Berhasil pasang %d item ke booth!", added))
                     else
-                        NotifyInfo("Booth Manager", "Tidak ada slot kosong / item cocok untuk dipasang.")
+                        NotifyInfo("Booth Manager", "Tidak ada slot kosong atau item cocok untuk dipasang.")
                     end
                 end)
             end
@@ -25530,7 +25180,7 @@ if PlazaTab then
 
         Section_Plaza_Booth:AddToggle("Toggle_PlazaAutoRestock", {
             Title = "Auto Restock Booth",
-            Description = "Isi ulang booth otomatis saat terjual",
+            Description = "Isi ulang booth otomatis saat item terjual",
             Default = false,
             Callback = function(state)
                 if not _uiReady then return end
@@ -25565,17 +25215,18 @@ if PlazaTab then
 
         Section_Plaza_Booth:AddButton({
             Title = "Unlist All Booth Items",
-            Description = "Tarik semua item dari booth",
+            Description = "Tarik semua item yang sedang dijual di booth",
             Callback = function()
                 task.spawn(function()
                     local removed = unlistAllOwnBoothItems()
-                    NotifyInfo("Booth Manager", string.format("Berhasil unlist %d item dari booth.", removed))
+                    NotifyInfo("Booth Manager", string.format("Berhasil tarik %d item dari booth.", removed))
                 end)
             end
         })
 
         Section_Plaza_Sniper:AddDropdown("MultiDropdown_PlazaSnipeCategory", {
             Title = "Snipe Categories",
+            Description = "Pilih kategori barang yang ingin dibeli otomatis",
             Values = PLAZA_CATEGORIES,
             Default = {},
             Multi = true,
@@ -25590,17 +25241,9 @@ if PlazaTab then
             Callback = function(val) plazaState.SnipeRarities = parseMultiSetLocal(val) end
         })
 
-        Section_Plaza_Sniper:AddDropdown("MultiDropdown_PlazaSnipeMutation", {
-            Title = "Snipe Mutation",
-            Values = PLAZA_MUTATIONS,
-            Default = {},
-            Multi = true,
-            Callback = function(val) plazaState.SnipeMutations = parseMultiSetLocal(val) end
-        })
-
         Section_Plaza_Sniper:AddInput("Input_PlazaSnipeName", {
-            Title = "Snipe Item Name Filter",
-            Placeholder = "Contoh: Withering / Kraken (kosong = semua)",
+            Title = "Snipe Item Name",
+            Placeholder = "Contoh: Kraken (kosong = semua)",
             Default = "",
             Callback = function(val) plazaState.SnipeNameFilter = tostring(val or "") end
         })
@@ -25616,7 +25259,7 @@ if PlazaTab then
         })
 
         Section_Plaza_Sniper:AddInput("Input_PlazaSnipeMaxRapPct", {
-            Title = "Max % of RAP (0 = Abaikan RAP)",
+            Title = "Max % of RAP (0 = Abaikan)",
             Placeholder = "75",
             Default = "0",
             Numeric = true,
@@ -25625,27 +25268,9 @@ if PlazaTab then
             end
         })
 
-        Section_Plaza_Sniper:AddInput("Input_PlazaSnipeReserve", {
-            Title = "Min Tokens Reserve",
-            Placeholder = "0",
-            Default = "0",
-            Numeric = true,
-            Callback = function(val)
-                plazaState.SnipeReserveTokens = math.max(0, math.floor(tonumber(val) or 0))
-            end
-        })
-
-        sellerDropdownRef = Section_Plaza_Sniper:AddDropdown("Dropdown_PlazaSellerBooth", {
-            Title = "Select Seller Booth",
-            Values = { "No active booths" },
-            Default = "No active booths",
-            Multi = false,
-            Callback = function(val) plazaState.SelectedSellerLabel = val end
-        })
-
         Section_Plaza_Sniper:AddButton({
             Title = "Scan Server Booths",
-            Description = "Scan semua booth di server",
+            Description = "Cari barang murah yang cocok di semua booth server",
             Callback = function()
                 task.spawn(function()
                     ensurePlazaHooks()
@@ -25659,27 +25284,9 @@ if PlazaTab then
             end
         })
 
-        Section_Plaza_Sniper:AddButton({
-            Title = "Teleport to Seller Booth",
-            Description = "Teleport ke booth penjual pilihan",
-            Callback = function()
-                local plr = plazaState.SelectedSellerLabel and plazaState.SellerBoothMap[plazaState.SelectedSellerLabel]
-                if not plr then
-                    NotifyWarning("Booth Scanner", "Scan dulu lalu pilih seller booth-nya!")
-                    return
-                end
-                local b = getBoothByUserId(plr.UserId)
-                if b and teleportToWorldTarget(b) then
-                    NotifySuccess("Booth Scanner", "Teleported ke booth " .. plr.Name)
-                else
-                    NotifyWarning("Booth Scanner", "Booth milik " .. plr.Name .. " tidak ditemukan!")
-                end
-            end
-        })
-
         Section_Plaza_Sniper:AddToggle("Toggle_PlazaAutoSnipe", {
             Title = "Auto Snipe Booth Deals",
-            Description = "Beli otomatis item booth sesuai filter",
+            Description = "Beli otomatis barang booth yang sesuai filter dan batas harga",
             Default = false,
             Callback = function(state)
                 if not _uiReady then return end
@@ -25718,80 +25325,42 @@ if PlazaTab then
             end
         })
 
-        local skinDropdownRef = nil
-        local function refreshOwnedBoothSkins()
-            local choices = { "[1] Default Booth" }
-            local skinMap = { ["[1] Default Booth"] = 1 }
-            pcall(function()
-                local rep = GetPlayerDataReplion()
-                local owned = rep and rep:Get({ "Inventory", "Booths" })
-                if type(owned) == "table" then
-                    for _, entry in pairs(owned) do
-                        local sid = type(entry) == "table" and tonumber(entry.Id) or nil
-                        if sid and sid ~= 1 then
-                            local nm = "Booth #" .. tostring(sid)
-                            if ItemUtility and type(ItemUtility.GetItemDataFromItemType) == "function" then
-                                local d = ItemUtility.GetItemDataFromItemType("Booths", sid)
-                                if d and d.Data and d.Data.Name then nm = tostring(d.Data.Name) end
-                            end
-                            local lbl = string.format("[%d] %s", sid, nm)
-                            table.insert(choices, lbl)
-                            skinMap[lbl] = sid
-                        end
-                    end
-                end
-            end)
-            plazaState.BoothSkinMap = skinMap
-            if skinDropdownRef and skinDropdownRef.SetValues then
-                pcall(function()
-                    skinDropdownRef:SetValues(choices)
-                    if not skinMap[plazaState.SelectedBoothSkinLabel] then
-                        plazaState.SelectedBoothSkinLabel = choices[1]
-                        skinDropdownRef:SetValue(choices[1])
-                    end
-                end)
-            end
-        end
-
-        skinDropdownRef = Section_Plaza_Skin:AddDropdown("Dropdown_PlazaBoothSkin", {
-            Title = "Booth Skin",
-            Values = { "[1] Default Booth" },
-            Default = "[1] Default Booth",
+        sellerDropdownRef = Section_Plaza_Sniper:AddDropdown("Dropdown_PlazaSellerBooth", {
+            Title = "Seller Booth",
+            Values = { "No active booths" },
+            Default = "No active booths",
             Multi = false,
-            Callback = function(val) plazaState.SelectedBoothSkinLabel = val end
+            Callback = function(val) plazaState.SelectedSellerLabel = val end
         })
 
-        Section_Plaza_Skin:AddButton({
-            Title = "Refresh & Equip Booth Skin",
-            Description = "Pasang skin booth dari inventory",
+        Section_Plaza_Sniper:AddButton({
+            Title = "Teleport to Seller Booth",
+            Description = "Teleport ke booth penjual yang dipilih",
             Callback = function()
-                refreshOwnedBoothSkins()
-                local sid = plazaState.SelectedBoothSkinLabel and plazaState.BoothSkinMap[plazaState.SelectedBoothSkinLabel]
-                local reSkin = GetServerRemote("RE/ChangeBoothSkin") or (net and net:FindFirstChild("RE/ChangeBoothSkin"))
-                if sid and reSkin then
-                    reSkin:FireServer(sid)
-                    NotifySuccess("Booth Skin", "Booth skin diubah ke: " .. tostring(plazaState.SelectedBoothSkinLabel))
+                local plr = plazaState.SelectedSellerLabel and plazaState.SellerBoothMap[plazaState.SelectedSellerLabel]
+                if not plr then
+                    NotifyWarning("Booth Scanner", "Scan dulu lalu pilih seller booth-nya!")
+                    return
+                end
+                local b = getBoothByUserId(plr.UserId)
+                if b and teleportToWorldTarget(b) then
+                    NotifySuccess("Booth Scanner", "Teleported ke booth " .. plr.Name)
+                else
+                    NotifyWarning("Booth Scanner", "Booth milik " .. plr.Name .. " tidak ditemukan!")
                 end
             end
-        })
-
-        Section_Plaza_Skin:AddToggle("Toggle_PlazaSaleNotify", {
-            Title = "Notify on Booth Sale",
-            Default = true,
-            Callback = function(val) plazaState.NotifyOnSale = val end
         })
 
         task.defer(function()
             task.wait(1.5)
             ensurePlazaHooks()
-            refreshOwnedBoothSkins()
             updatePlazaStatusUI()
         end)
     end)
 end
 
 if ClanTab then
-    pcall(function()
+    _tabPcall("Clan", function()
         local Section_Clan_Status   = ClanTab:AddSection("Clan Status & Buffs", "rbxassetid://10747373176")
         local Section_Clan_Exchange = ClanTab:AddSection("Clan Points Exchange", "rbxassetid://10747373176")
         local Section_Clan_Join     = ClanTab:AddSection("Search, Join & Invites", "rbxassetid://10747373176")
@@ -26341,7 +25910,7 @@ if ClanTab then
 end
 
 if FlyTab then
-    local okFly1, errFly1 = pcall(function()
+    local okFly1, errFly1 = _tabPcall("Teleport", function()
         local Section_FlyTab_1 = FlyTab:AddSection("Map Locations", "rbxassetid://10734886004")
         local locationNames = {}; for name in pairs(LOCATIONS or {}) do table.insert(locationNames, name) end; table.sort(locationNames)
         local selectedLocation = locationNames[1]
@@ -26508,6 +26077,8 @@ if FlyTab then
                 end
             end
         })
+        Section_FlyTab_3:AddButton({ Title = "TP Leviathan", Callback = function() local hrp = getHRP(); if hrp then TeleportTo(CFrame.new(3474.053,-287.775,3472.634)) end end })
+        Section_FlyTab_3:AddButton({ Title = "TP Thunderzilla", Callback = function() local hrp = getHRP(); if hrp then TeleportTo(CFrame.new(2067.866,2.028,10.831)) end end })
     end)
     if not okFly3 then warn("[Quantum] FlyTab Event Teleport error: " .. tostring(errFly3)) end
 
@@ -26624,7 +26195,7 @@ if FlyTab then
 end
 
 if ShopTab then
-    local okShopTab, errShopTab = pcall(function()
+    local okShopTab, errShopTab = _tabPcall("Shop", function()
         local Section_ShopTab_1 = ShopTab:AddSection("Weather Shop", "rbxassetid://10734952273")
         local weatherMap = {["Windy (10k)"]="Wind",["Foggy (20k)"]="Fog",["Snow (15k)"]="Snow",["Stormy (35k)"]="Storm",["Radiant (50k)"]="Radiant",["Shark Hunt (300k)"]="Shark Hunt",["Treasure Hunt (750k)"]="Treasure Hunt"}
         local weatherNames = {}; for name in pairs(weatherMap) do table.insert(weatherNames, name) end; table.sort(weatherNames)
@@ -27632,7 +27203,7 @@ if ShopTab then
 end
 
 if MiscTab then
-    pcall(function()
+    _tabPcall("Misc", function()
         local Section_MiscTab_1 = MiscTab:AddSection("Performance & Tools", "rbxassetid://10734963400")
 
         Section_MiscTab_1:AddToggle("Toggle_DisableQuantumPanel", {
@@ -27731,6 +27302,7 @@ if MiscTab then
 
         local function IsScriptGui(gui)
             if not gui or not gui.Name then return false end
+            if gui.GetAttribute and gui:GetAttribute("_QuantumScriptGui") then return true end
             local name = gui.Name:lower()
             if name:find("windui") then return true end
             if name:find("quantum") then return true end
@@ -28358,7 +27930,7 @@ end
 end
 
 if QuestTab then
-    pcall(function()
+    _tabPcall("Quest", function()
 
         local function DetectFishRarityFromArgs(args)
             if not args or #args == 0 then return nil end
@@ -28860,7 +28432,7 @@ if QuestTab then
 
         Section_QuestTab_1:AddToggle("Toggle_AutoGhostfinQuestBETA", {
             Title = "Auto Ghostfin",
-            Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
+            Description = "Otomatis pindah ke lokasi quest dan pantau progres (aktifkan mancing manual)",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -28922,7 +28494,7 @@ if QuestTab then
 
         Section_QuestTab_2:AddToggle("Toggle_AutoElementQuestBETA", {
             Title = "Auto Element",
-            Description = "Auto TP + Tracking. You MUST turn on Quantum Fishing Beta manually!",
+            Description = "Otomatis pindah ke lokasi quest dan pantau progres (aktifkan mancing manual)",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -28969,7 +28541,7 @@ if QuestTab then
         })
         Section_QuestTab_2:AddButton({
             Title = "TP Temple Top",
-            Description = "For making Transcended Stones",
+            Description = "Lokasi membuat Transcended Stone",
             Callback = function()
                 pcall(function()
                     local hrp = getHRP()
@@ -30989,7 +30561,7 @@ if VisualTab then
 end
 
 if EventTab then
-    pcall(function()
+    _tabPcall("Event", function()
         local CollectionSvc = game:GetService("CollectionService")
         local RunSvc = game:GetService("RunService")
         local Section_EventTab_Xmas = EventTab:AddSection("Christmas Features", "rbxassetid://10723376114")
@@ -32512,7 +32084,7 @@ if EventTab then
 
         Section_EventTab_TP:AddButton({
             Title = "TP Yeti's Cavern",
-            Description = "Teleport directly to Yeti's Cavern",
+            Description = "Teleport langsung ke Yeti's Cavern",
             Callback = function()
                 local _, cavern, arenaCF = getYetiArenaInfo()
                 local dest = YETI_CAVERN_FALLBACK_POS
@@ -32551,7 +32123,7 @@ if EventTab then
 
         Section_EventTab_Yeti:AddButton({
             Title = "Ride Train",
-            Description = "Board the express train to Yeti's Cavern",
+            Description = "Naik kereta ekspres menuju Yeti's Cavern",
             Callback = function()
                 local completed = false
                 pcall(function()
@@ -32689,7 +32261,7 @@ if EventTab then
 
         Section_EventTab_Yeti:AddToggle("Toggle_AutoYetiBoss", {
             Title = "Auto Yeti Boss Fight",
-            Description = "Automatically enters the arena, dodges incoming attacks, and uses Smart Auto Fishing at the ice hole",
+            Description = "Otomatis masuk arena, hindari serangan Yeti, dan mancing di lubang es",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -33097,7 +32669,7 @@ if EventTab then
 
         Section_EventTab_Yeti:AddToggle("Toggle_AutoGoldenTicket", {
             Title = "Auto Golden Ticket Quest",
-            Description = "Starts the ticket quest with the Conductor, catches the ticket, and unlocks the train",
+            Description = "Jalankan quest tiket bersama Conductor hingga akses kereta terbuka",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -33319,7 +32891,7 @@ if EventTab then
 
         Section_EventTab_Yeti:AddToggle("Toggle_AutoSnowmanSubmit", {
             Title = "Auto Snowman Building",
-            Description = "Automatically rolls, places, and submits snowmen for rewards",
+            Description = "Otomatis buat dan kumpulkan manusia salju untuk mendapatkan hadiah",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
@@ -33469,7 +33041,7 @@ if EventTab then
 
         Section_EventTab_Yeti:AddButton({
             Title = "Check Fusion Materials",
-            Description = "Shows how many fusion cores and shards are currently in your bag",
+            Description = "Cek jumlah core dan shard yang tersimpan di tas saat ini",
             Callback = function()
                 local ferro, voidS, w977, w1222 = 0, 0, 0, 0
                 pcall(function()
@@ -33492,7 +33064,7 @@ if EventTab then
 
         Section_EventTab_Yeti:AddButton({
             Title = "Fuse Cores",
-            Description = "Teleports to the Core Fusion shrine if needed and performs one fusion",
+            Description = "Teleport ke altar Core Fusion dan lakukan satu kali penggabungan core",
             Callback = function()
                 local rfFuse = GetServerRemote("RF/FuseCores") or (net and net:FindFirstChild("RF/FuseCores"))
                 if not rfFuse then
@@ -33554,10 +33126,667 @@ if EventTab then
             end
         })
 
+        local Section_EventTab_Charybdis = EventTab:AddSection("Charybdis Boss", "rbxassetid://10723367380")
+
+        local CHARYBDIS_ARENA_POS = Vector3.new(657, 5, 895)
+        local CHARYBDIS_ZONE_FALLBACK_POS = Vector3.new(855.3, 5, 917.3)
+        local CHARYBDIS_HUNTER_POS = Vector3.new(1329.82, 8.33, -176.37)
+        local CHARYBDIS_MAX_HP = 1500
+        local HEART_FRAGMENT_ID = 1266
+        local HEART_OF_CHARYBDIS_ID = 1267
+
+        local charyState = {
+            AutoBoss = false,
+            AntiWaveToggle = false,
+            AntiActive = false,
+            ActionText = "Idle",
+            BossThread = nil,
+            StartedSmartFish = false,
+            SavedReturnCF = nil,
+            PausedSnap = nil,
+            LockedStandCF = nil,
+            StandPad = nil,
+            StopHooked = false,
+            ChildConn = nil,
+            HbConn = nil,
+            StatusPara = nil
+        }
+
+        charyState.StatusPara = Section_EventTab_Charybdis:AddParagraph({
+            Title = "Charybdis Status",
+            Content = "Boss State : Checking...\nQuest      : Checking...\nFragments  : 0/10\nAction     : Idle"
+        })
+
+        local function setCharyFluentToggle(idx, val)
+            local ok = false
+            pcall(function()
+                local opt = Fluent and Fluent.Options and Fluent.Options[idx]
+                if opt and type(opt.SetValue) == "function" then
+                    opt:SetValue(val)
+                    ok = true
+                end
+            end)
+            return ok
+        end
+
+        local _charyRepClient = nil
+        local function getCharybdisBattleState()
+            local active, hp, stunned, started = false, 0, false, -1
+            pcall(function()
+                if not _charyRepClient then
+                    local pkg = ReplicatedStorage:FindFirstChild("Packages")
+                    local repMod = pkg and pkg:FindFirstChild("Replion")
+                    if repMod then
+                        local rep = require(repMod)
+                        _charyRepClient = rep and rep.Client
+                    end
+                end
+                local cb = _charyRepClient and _charyRepClient.GetReplion and _charyRepClient:GetReplion("CharybdisBattle")
+                if cb and not cb.Destroyed then
+                    local data = cb.Data or (cb.Get and cb:Get())
+                    if type(data) == "table" then
+                        active = data.Active == true
+                        started = tonumber(data.Started) or -1
+                        if type(data.State) == "table" then
+                            hp = tonumber(data.State.Health) or 0
+                            stunned = data.State.Stunned == true
+                        end
+                    end
+                end
+            end)
+            return active, hp, stunned, started
+        end
+
+        local function getNextCharybdisCountdown()
+            local now = os.time()
+            pcall(function()
+                now = math.floor(Workspace:GetServerTimeNow())
+            end)
+            local curUtc = os.date("!*t", now)
+            local midnightUtc = os.time({
+                year = curUtc.year,
+                month = curUtc.month,
+                day = curUtc.day,
+                hour = 0,
+                min = 0,
+                sec = 0
+            })
+            local schedule = {
+                [3] = 8,
+                [5] = 20
+            }
+            local earliest = nil
+            for d = -1, 8 do
+                local dayTs = midnightUtc + d * 86400
+                local dt = os.date("!*t", dayTs)
+                local targetHour = schedule[dt.wday]
+                if targetHour then
+                    local mar1 = DateTime.fromUniversalTime(dt.year, 3, 1).UnixTimestamp
+                    local nov1 = DateTime.fromUniversalTime(dt.year, 11, 1).UnixTimestamp
+                    local marSun2 = 8 + (1 - os.date("!*t", mar1).wday) % 7
+                    local novSun1 = 1 + (1 - os.date("!*t", nov1).wday) % 7
+                    local isDst = false
+                    if (dt.month > 3 and dt.month < 11) or (dt.month == 3 and dt.day >= marSun2) then
+                        isDst = true
+                    elseif dt.month == 11 then
+                        isDst = dt.day < novSun1
+                    end
+                    local spawnTs = dayTs + (targetHour + (isDst and 4 or 5)) * 3600
+                    if spawnTs >= now and (not earliest or spawnTs < earliest) then
+                        earliest = spawnTs
+                    end
+                end
+            end
+            local diff = math.max(0, (earliest or now) - now)
+            local days = math.floor(diff / 86400)
+            local hrs = math.floor((diff % 86400) / 3600)
+            local mins = math.floor((diff % 3600) / 60)
+            local secs = math.floor(diff % 60)
+            if days > 0 then
+                return string.format("%dd %dh %dm", days, hrs, mins)
+            end
+            return string.format("%dh %dm %ds", hrs, mins, secs)
+        end
+
+        local function getCharybdisProgressInfo()
+            local questStr = "0/10"
+            local frags = 0
+            local hasHeart = false
+            pcall(function()
+                local rep = GetPlayerDataReplion()
+                if not rep then return end
+                local completed = rep.Find and rep:Find("CompletedQuests", "Defeat Charybdis") ~= nil
+                if completed then
+                    questStr = "Completed (Mawbound)"
+                else
+                    local q = rep.Get and rep:Get({ "Quests", "Mainline", "Defeat Charybdis" })
+                    local prog = type(q) == "table" and type(q.Objectives) == "table" and q.Objectives[1] and tonumber(q.Objectives[1].Progress)
+                    local lvl = rep.Get and tonumber(rep:Get("Level"))
+                    if prog ~= nil then
+                        questStr = string.format("%d/10 Defeats", prog)
+                    elseif lvl and lvl < 100 then
+                        questStr = string.format("Locked (Lv %d/100)", lvl)
+                    else
+                        questStr = "0/10 (NPC Jungle)"
+                    end
+                end
+                local inv = rep.GetExpect and rep:GetExpect("Inventory") or (rep.Get and rep:Get("Inventory"))
+                if type(inv) == "table" then
+                    for _, bucketName in ipairs({ "Items", "Gears" }) do
+                        local list = inv[bucketName]
+                        if type(list) == "table" then
+                            for _, item in ipairs(list) do
+                                if type(item) == "table" then
+                                    local id = tonumber(item.Id)
+                                    local qty = tonumber(item.Quantity) or 1
+                                    if id == HEART_FRAGMENT_ID then
+                                        frags = frags + qty
+                                    elseif id == HEART_OF_CHARYBDIS_ID then
+                                        hasHeart = true
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+            return questStr, frags, hasHeart
+        end
+
+        local function updateCharybdisStatusUI()
+            pcall(function()
+                local active, hp, stunned = getCharybdisBattleState()
+                local questStr, frags, hasHeart = getCharybdisProgressInfo()
+                local bossStr = active
+                    and string.format("ACTIVE (HP: %d/%d%s)", math.round(hp), CHARYBDIS_MAX_HP, stunned and " | Stunned" or "")
+                    or string.format("Idle (Next: %s)", getNextCharybdisCountdown())
+                local fragStr = string.format("%d/10%s", frags, hasHeart and " | Heart: Owned" or "")
+                SafeUpdateParagraph(charyState.StatusPara, string.format(
+                    "Boss State : %s\nQuest      : %s\nFragments  : %s\nAction     : %s",
+                    bossStr,
+                    questStr,
+                    fragStr,
+                    tostring(charyState.ActionText or "Idle")
+                ))
+            end)
+        end
+
+        local function disarmTsunamiPart(obj)
+            if obj and obj:IsA("BasePart") then
+                local isWave = obj:FindFirstChild("Wave") ~= nil
+                local hasTag = false
+                pcall(function() hasTag = CollectionSvc:HasTag(obj, "FishingIgnore") end)
+                if isWave or (hasTag and obj.Size.X >= 150 and obj.Size.Y >= 10) then
+                    pcall(function() obj.CanTouch = false end)
+                end
+            end
+        end
+
+        local function installCharyStopFishingGuard()
+            if charyState.StopHooked then return end
+            pcall(function()
+                local fc = getFishingControllerSafe()
+                if not fc or type(fc.RequestClientStopFishing) ~= "function" then return end
+                local origStop = fc.RequestClientStopFishing
+                fc.RequestClientStopFishing = function(self, a1, a2, a3, ...)
+                    if charyState.AntiActive and a1 == true and a2 == nil and a3 == true then
+                        return
+                    end
+                    return origStop(self, a1, a2, a3, ...)
+                end
+                charyState.StopHooked = true
+            end)
+        end
+
+        local function refreshCharyProtectionState()
+            local fightingNow = charyState.AutoBoss and charyState.LockedStandCF ~= nil
+            local shouldProtect = charyState.AntiWaveToggle or fightingNow
+            charyState.AntiActive = shouldProtect
+
+            if shouldProtect then
+                installCharyStopFishingGuard()
+                for _, ch in ipairs(Workspace:GetChildren()) do
+                    disarmTsunamiPart(ch)
+                end
+                if not charyState.ChildConn then
+                    charyState.ChildConn = Workspace.ChildAdded:Connect(function(ch)
+                        if charyState.AntiActive then
+                            task.defer(disarmTsunamiPart, ch)
+                        end
+                    end)
+                end
+                if not charyState.HbConn then
+                    charyState.HbConn = RunSvc.Heartbeat:Connect(function()
+                        if not charyState.AntiActive then return end
+                        local loc = LocalPlayer and LocalPlayer:GetAttribute("LocationName")
+                        local inArena = (loc == "Charybdis Battle Arena") or (charyState.LockedStandCF ~= nil)
+                        if not inArena then return end
+                        local char = LocalPlayer and LocalPlayer.Character
+                        local hum = char and char:FindFirstChildOfClass("Humanoid")
+                        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                        if hum and hum.PlatformStand then
+                            hum.PlatformStand = false
+                        end
+                        if hrp then
+                            local vel = hrp.AssemblyLinearVelocity
+                            if vel.Magnitude > 75 or vel.Y > 30 then
+                                hrp.AssemblyLinearVelocity = Vector3.zero
+                            end
+                            if charyState.LockedStandCF then
+                                local targetPos = charyState.LockedStandCF.Position
+                                local dx = hrp.Position.X - targetPos.X
+                                local dz = hrp.Position.Z - targetPos.Z
+                                local distXZ = math.sqrt(dx * dx + dz * dz)
+                                if distXZ > 3.5 or (hrp.Position.Y < targetPos.Y - 2.5) then
+                                    hrp.CFrame = charyState.LockedStandCF
+                                    hrp.AssemblyLinearVelocity = Vector3.zero
+                                end
+                            end
+                        end
+                    end)
+                end
+            else
+                if charyState.ChildConn then
+                    pcall(function() charyState.ChildConn:Disconnect() end)
+                    charyState.ChildConn = nil
+                end
+                if charyState.HbConn then
+                    pcall(function() charyState.HbConn:Disconnect() end)
+                    charyState.HbConn = nil
+                end
+            end
+        end
+
+        local function clearCharyStandPad()
+            if charyState.StandPad then
+                pcall(function() charyState.StandPad:Destroy() end)
+                charyState.StandPad = nil
+            end
+        end
+
+        local function ensureCharyStandPad(standPos, standClear)
+            local padY = standPos.Y - standClear - 0.5
+            local pad = charyState.StandPad
+            if not pad or not pad.Parent then
+                pad = Instance.new("Part")
+                pad.Name = "_QHCharybdisStand"
+                pad.Size = Vector3.new(12, 1, 12)
+                pad.Anchored = true
+                pad.CanCollide = true
+                pad.Transparency = 1
+                pad.Parent = Workspace
+                charyState.StandPad = pad
+            end
+            pad.CFrame = CFrame.new(standPos.X, padY, standPos.Z)
+        end
+
+        local function getCharybdisBossFocusPos()
+            local wsSetup = Workspace:FindFirstChild("WorldSetup")
+            local arena = wsSetup and wsSetup:FindFirstChild("Charybdis Boss Arena")
+            if arena then
+                for _, d in ipairs(arena:GetDescendants()) do
+                    if d.Name == "Charybdis" and d:IsA("PVInstance") then
+                        return d:GetPivot().Position
+                    end
+                end
+            end
+            for _, ch in ipairs(Workspace:GetChildren()) do
+                if ch.Name == "Charybdis" and ch:IsA("PVInstance") then
+                    return ch:GetPivot().Position
+                end
+            end
+            return CHARYBDIS_ARENA_POS
+        end
+
+        local function findCharybdisFishingSpot(standClear)
+            local focusPos = getCharybdisBossFocusPos()
+            local wsSetup = Workspace:FindFirstChild("WorldSetup")
+            local arena = wsSetup and wsSetup:FindFirstChild("Charybdis Boss Arena")
+
+            local function makeFloorSpot(pos, hasFloor, desc)
+                local lookAt = Vector3.new(focusPos.X, pos.Y, focusPos.Z)
+                if (lookAt - pos).Magnitude < 1 then
+                    lookAt = Vector3.new(CHARYBDIS_ZONE_FALLBACK_POS.X, pos.Y, CHARYBDIS_ZONE_FALLBACK_POS.Z)
+                end
+                return CFrame.lookAt(pos, lookAt), hasFloor, desc
+            end
+
+            if arena then
+                for _, folderName in ipairs({ "IslandSpawns", "Pads" }) do
+                    local folder = arena:FindFirstChild(folderName)
+                    if folder and #folder:GetChildren() > 0 then
+                        for _, d in ipairs(folder:GetDescendants()) do
+                            if d:IsA("BillboardGui") and (d.Name == "FishState" or d:FindFirstChild("Main")) then
+                                local anchor = d.Adornee or d.Parent
+                                if anchor and anchor:IsA("BasePart") then
+                                    local dirFlat = Vector3.new(focusPos.X - anchor.Position.X, 0, focusPos.Z - anchor.Position.Z)
+                                    local unitDir = dirFlat.Magnitude > 0.1 and dirFlat.Unit or Vector3.new(0, 0, 1)
+                                    local probe = anchor.Position - unitDir * 3.5 + Vector3.new(0, 8, 0)
+                                    local rp = RaycastParams.new()
+                                    rp.FilterType = Enum.RaycastFilterType.Include
+                                    rp.FilterDescendantsInstances = { folder }
+                                    local hit = Workspace:Raycast(probe, Vector3.new(0, -18, 0), rp)
+                                    if hit then
+                                        local p = Vector3.new(hit.Position.X, hit.Position.Y + standClear, hit.Position.Z)
+                                        return makeFloorSpot(p, true, folderName .. " (FishState)")
+                                    end
+                                    local topY = anchor.Position.Y + (anchor.Size.Y * 0.5) + standClear
+                                    return makeFloorSpot(Vector3.new(anchor.Position.X, math.max(topY, standClear + 1), anchor.Position.Z), false, folderName .. " (FishState)")
+                                end
+                            end
+                        end
+
+                        for _, child in ipairs(folder:GetChildren()) do
+                            local basePos, topY = nil, nil
+                            if child:IsA("BasePart") then
+                                basePos = child.Position
+                                topY = child.Position.Y + (child.Size.Y * 0.5)
+                            elseif child:IsA("Model") then
+                                local okB, bCF, bSz = pcall(function() return child:GetBoundingBox() end)
+                                if okB and bCF and bSz then
+                                    basePos = bCF.Position
+                                    topY = bCF.Position.Y + (bSz.Y * 0.5)
+                                end
+                            end
+                            if basePos and topY then
+                                local rp = RaycastParams.new()
+                                rp.FilterType = Enum.RaycastFilterType.Include
+                                rp.FilterDescendantsInstances = { child }
+                                local hit = Workspace:Raycast(Vector3.new(basePos.X, topY + 6, basePos.Z), Vector3.new(0, -20, 0), rp)
+                                local standY = hit and (hit.Position.Y + standClear) or (topY + standClear)
+                                return makeFloorSpot(Vector3.new(basePos.X, standY, basePos.Z), hit ~= nil, folderName .. "/" .. child.Name)
+                            end
+                        end
+                    end
+                end
+            end
+
+            local fallbackPos = Vector3.new(CHARYBDIS_ARENA_POS.X, 4 + standClear, CHARYBDIS_ARENA_POS.Z)
+            return makeFloorSpot(fallbackPos, false, "Arena Water")
+        end
+
+        local function stopCharySmartFishing(force)
+            if charyState.StartedSmartFish or force then
+                charyState.StartedSmartFish = false
+                setCharyFluentToggle("Toggle_SmartAutoFishing", false)
+                pcall(function()
+                    if Config.SmartFish and Config.SmartFish.Active and type(Config.SmartFish.Toggle) == "function" then
+                        Config.SmartFish.Toggle(false)
+                    end
+                end)
+            end
+        end
+
+        local function snapshotOtherFishingModes()
+            local opts = Fluent and Fluent.Options
+            local gameAuto = false
+            pcall(function()
+                local rep = GetPlayerDataReplion()
+                if rep and rep:Get("AutoFishing") == true then gameAuto = true end
+            end)
+            local snap = {
+                smart = (Config.SmartFish and Config.SmartFish.Active == true) or (opts and opts.Toggle_SmartAutoFishing and opts.Toggle_SmartAutoFishing.Value == true) or false,
+                ub = (Config.UB and Config.UB.Active == true) or (opts and opts.Toggle_QuantumFishingBeta and opts.Toggle_QuantumFishingBeta.Value == true) or false,
+                ytta = (Config.amblatant == true) or (Config.YTTA and Config.YTTA.Active == true) or (opts and opts.Toggle_QuantumYTTA and opts.Toggle_QuantumYTTA.Value == true) or false,
+                legit = (Config.AutoCatch == true) or (opts and opts.Toggle_LegitFishingAutoCatch and opts.Toggle_LegitFishingAutoCatch.Value == true) or false,
+                instantV2 = (Config.InstantV2 and Config.InstantV2.Active == true) or (opts and opts.Toggle_EnableInstantFishingV2 and opts.Toggle_EnableInstantFishingV2.Value == true) or false,
+                perfection = (Config.PerfectionEnchant == true) or (opts and opts.Toggle_PerfectionEnchant and opts.Toggle_PerfectionEnchant.Value == true) or false,
+                gameAuto = gameAuto
+            }
+            if snap.smart then
+                stopCharySmartFishing(true)
+            end
+            if snap.ub or snap.ytta or snap.legit or snap.instantV2 or snap.perfection or snap.gameAuto then
+                if snap.ub then
+                    setCharyFluentToggle("Toggle_QuantumFishingBeta", false)
+                    pcall(onToggleUB, false)
+                end
+                if snap.ytta then
+                    setCharyFluentToggle("Toggle_QuantumYTTA", false)
+                    pcall(onToggleYTTA, false)
+                end
+                if snap.legit then
+                    setCharyFluentToggle("Toggle_LegitFishingAutoCatch", false)
+                    pcall(onToggleLegitFishing, false)
+                end
+                if snap.instantV2 then
+                    setCharyFluentToggle("Toggle_EnableInstantFishingV2", false)
+                    pcall(stopInstantV2)
+                end
+                if snap.perfection then
+                    setCharyFluentToggle("Toggle_PerfectionEnchant", false)
+                    Config.PerfectionEnchant = false
+                end
+                if snap.gameAuto then
+                    pcall(setGameAutoFishing, false)
+                end
+                return snap
+            elseif snap.smart then
+                return snap
+            end
+            return nil
+        end
+
+        local function restoreFishingAfterChary()
+            local snap = charyState.PausedSnap
+            charyState.PausedSnap = nil
+            local returnCF = charyState.SavedReturnCF
+            charyState.SavedReturnCF = nil
+            charyState.LockedStandCF = nil
+            clearCharyStandPad()
+            refreshCharyProtectionState()
+
+            local needSwapFish = snap and not snap.smart
+            if charyState.StartedSmartFish or returnCF or needSwapFish then
+                stopCharySmartFishing(returnCF ~= nil or needSwapFish)
+                task.wait(0.2)
+            end
+
+            if returnCF then
+                local hrp = getHRP()
+                if hrp then
+                    streamToPosition(returnCF.Position)
+                    TeleportTo(returnCF)
+                    task.wait(0.25)
+                end
+            end
+
+            if snap then
+                pcall(ensureRodEquipped, true)
+                task.wait(0.15)
+                if snap.perfection then
+                    if not setCharyFluentToggle("Toggle_PerfectionEnchant", true) then
+                        Config.PerfectionEnchant = true
+                        pcall(setGameAutoFishing, true)
+                    end
+                end
+                if snap.smart then
+                    setCharyFluentToggle("Toggle_SmartAutoFishing", true)
+                    if not (Config.SmartFish and Config.SmartFish.Active) and Config.SmartFish and type(Config.SmartFish.Toggle) == "function" then
+                        pcall(Config.SmartFish.Toggle, true)
+                    end
+                elseif snap.ub then
+                    needCast = true
+                    if not setCharyFluentToggle("Toggle_QuantumFishingBeta", true) then
+                        pcall(onToggleUB, true)
+                    end
+                elseif snap.ytta then
+                    if not setCharyFluentToggle("Toggle_QuantumYTTA", true) then
+                        pcall(onToggleYTTA, true)
+                    end
+                elseif snap.instantV2 then
+                    if not setCharyFluentToggle("Toggle_EnableInstantFishingV2", true) and type(startInstantV2) == "function" then
+                        pcall(startInstantV2)
+                    end
+                elseif snap.legit then
+                    if not setCharyFluentToggle("Toggle_LegitFishingAutoCatch", true) then
+                        pcall(onToggleLegitFishing, true)
+                    end
+                elseif snap.gameAuto and not snap.perfection then
+                    pcall(setGameAutoFishing, true)
+                end
+            end
+        end
+
+        Section_EventTab_Charybdis:AddButton({
+            Title = "Teleport to Charybdis Arena",
+            Description = "Teleport langsung ke zona Charybdis Battle Arena antara Kohana & Ancient Jungle",
+            Callback = function()
+                local standClear = getStandClearance()
+                streamToPosition(CHARYBDIS_ARENA_POS)
+                local standCF, hasFloor, spotDesc = findCharybdisFishingSpot(standClear)
+                if not hasFloor then
+                    ensureCharyStandPad(standCF.Position, standClear)
+                end
+                TeleportTo(standCF)
+                NotifySuccess("Charybdis", "Teleported ke " .. tostring(spotDesc) .. "!")
+            end
+        })
+
+        Section_EventTab_Charybdis:AddButton({
+            Title = "Teleport to Charybdis Hunter",
+            Description = "Teleport ke NPC Charybdis Hunter di Ancient Jungle untuk ambil quest atau cek jadwal",
+            Callback = function()
+                local targetPos = CHARYBDIS_HUNTER_POS
+                local npcFolder = Workspace:FindFirstChild("NPC") or Workspace:FindFirstChild("NPCs")
+                local hunter = npcFolder and npcFolder:FindFirstChild("Charybdis Hunter")
+                if hunter and hunter:IsA("PVInstance") then
+                    targetPos = hunter:GetPivot().Position
+                end
+                streamToPosition(targetPos)
+                local standPos = targetPos + Vector3.new(0, 3, 5)
+                TeleportTo(CFrame.lookAt(standPos, Vector3.new(targetPos.X, standPos.Y, targetPos.Z)))
+                NotifySuccess("Charybdis", "Teleported ke NPC Charybdis Hunter!")
+            end
+        })
+
+        Section_EventTab_Charybdis:AddToggle("Toggle_CharybdisAntiWave", {
+            Title = "Anti Tsunami & Sonic Wave",
+            Description = "Kebal terhadap dorongan Tsunami & Sonic Wave agar pancingan tidak terhenti saat boss aktif",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                charyState.AntiWaveToggle = val == true
+                refreshCharyProtectionState()
+                NotifyInfo("Charybdis", val and "Anti Tsunami & Sonic Wave aktif!" or "Anti Tsunami & Sonic Wave dimatikan.")
+            end
+        })
+
+        Section_EventTab_Charybdis:AddToggle("Toggle_AutoCharybdisBoss", {
+            Title = "Auto Charybdis Boss",
+            Description = "Otomatis ke arena saat Charybdis muncul, hindari gelombang, mancing otomatis, lalu kembali ke spot awal",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                charyState.AutoBoss = val == true
+                if charyState.BossThread then
+                    pcall(function() task.cancel(charyState.BossThread) end)
+                    charyState.BossThread = nil
+                end
+
+                if not val then
+                    restoreFishingAfterChary()
+                    charyState.ActionText = "Idle"
+                    updateCharybdisStatusUI()
+                    NotifyInfo("Charybdis", "Auto Charybdis Boss dimatikan.")
+                    return
+                end
+
+                charyState.ActionText = "Watching Event..."
+                updateCharybdisStatusUI()
+                NotifySuccess("Charybdis", "Auto Charybdis Boss aktif (Smart Fishing mode)!")
+
+                charyState.BossThread = task.spawn(function()
+                    local fighting = false
+                    local lastSpotRefresh = 0
+                    local smartBootAt = 0
+
+                    while charyState.AutoBoss do
+                        local active, hp = getCharybdisBattleState()
+                        local bossAlive = active and (hp > 0)
+
+                        if bossAlive then
+                            local hrp = getHRP()
+                            if not fighting then
+                                fighting = true
+                                if hrp and not charyState.SavedReturnCF then
+                                    charyState.SavedReturnCF = hrp.CFrame
+                                end
+                                charyState.PausedSnap = snapshotOtherFishingModes()
+                                charyState.ActionText = "Joining Arena..."
+                                updateCharybdisStatusUI()
+                                NotifyInfo("Charybdis", "Charybdis aktif! Menuju arena & mulai Smart Fishing.")
+                                lastSpotRefresh = 0
+                            end
+
+                            if hrp then
+                                local nowClock = os.clock()
+                                if (nowClock - lastSpotRefresh) >= 2.0 or not charyState.LockedStandCF then
+                                    lastSpotRefresh = nowClock
+                                    local standClear = getStandClearance()
+                                    if (hrp.Position - CHARYBDIS_ARENA_POS).Magnitude > 180 then
+                                        streamToPosition(CHARYBDIS_ARENA_POS)
+                                    end
+                                    local standCF, hasFloor, spotDesc = findCharybdisFishingSpot(standClear)
+                                    if not hasFloor then
+                                        ensureCharyStandPad(standCF.Position, standClear)
+                                    else
+                                        clearCharyStandPad()
+                                    end
+                                    charyState.LockedStandCF = standCF
+                                    refreshCharyProtectionState()
+
+                                    if (hrp.Position - standCF.Position).Magnitude > 6 then
+                                        if Config.SmartFish and Config.SmartFish.Active then
+                                            stopCharySmartFishing(true)
+                                            task.wait(0.15)
+                                        end
+                                        TeleportTo(standCF)
+                                        task.wait(0.2)
+                                    end
+                                    charyState.ActionText = "Smart Fishing @ " .. tostring(spotDesc)
+                                end
+
+                                pcall(ensureRodEquipped, false)
+                                pcall(function()
+                                    local rep = GetPlayerDataReplion()
+                                    if rep and rep:Get("AutoFishing") == true and type(setGameAutoFishing) == "function" then
+                                        setGameAutoFishing(false)
+                                    end
+                                end)
+
+                                if os.clock() >= smartBootAt then
+                                    if Config.SmartFish and type(Config.SmartFish.Toggle) == "function" and not Config.SmartFish.Active then
+                                        charyState.StartedSmartFish = true
+                                        smartBootAt = os.clock() + 1.2
+                                        if not setCharyFluentToggle("Toggle_SmartAutoFishing", true) then
+                                            task.spawn(Config.SmartFish.Toggle, true)
+                                        end
+                                    end
+                                end
+                            end
+                            task.wait(0.25)
+                        else
+                            if fighting then
+                                fighting = false
+                                charyState.ActionText = "Boss Defeated! Returning..."
+                                updateCharybdisStatusUI()
+                                restoreFishingAfterChary()
+                                NotifySuccess("Charybdis", "Event Charybdis selesai! Kembali ke posisi sebelumnya.")
+                            end
+                            charyState.ActionText = "Waiting Spawn (" .. getNextCharybdisCountdown() .. ")"
+                            task.wait(1.0)
+                        end
+                    end
+                end)
+            end
+        })
+
         task.spawn(function()
             while true do
                 pcall(updateXmasStatusUI)
                 pcall(updateDrinksStatusUI)
+                pcall(updateCharybdisStatusUI)
                 task.wait(2)
             end
         end)
@@ -33565,7 +33794,7 @@ if EventTab then
 end
 
 if WebhookTab then
-    pcall(function()
+    _tabPcall("Webhook", function()
         local Section_WebhookMain = WebhookTab:AddSection("Discord Webhook", "rbxassetid://10734963400")
         local Section_WebhookFilter = WebhookTab:AddSection("Filter & Details", "rbxassetid://10734963400")
 
@@ -34285,6 +34514,30 @@ end
 
 _uiReady = true
 
+pcall(function()
+    if Window and Window.TabsAPI and Window.TabsAPI.Tabs then
+        for _, tabObj in ipairs(Window.TabsAPI.Tabs) do
+            if tabObj._syncTabLayout then
+                pcall(tabObj._syncTabLayout)
+            end
+        end
+    end
+    if Window and Window.SelectTab then
+        Window:SelectTab(1)
+    end
+end)
+
+if #_tabBuildErrors > 0 then
+    pcall(function()
+        Fluent:Notify({
+            Title = "Tab Build Error",
+            Content = table.concat(_tabBuildErrors, "\n"):sub(1, 240),
+            Type = "Error",
+            Duration = 8
+        })
+    end)
+end
+
 task.defer(function()
     pcall(function()
         if Fluent and Fluent.SaveManager and Fluent.SaveManager.LoadAutoloadConfig then
@@ -34298,7 +34551,7 @@ pcall(function()
         Title = "Quantum | ID",
         Content = "Quantum berhasil dimuat! Map: " .. resolvedMapName,
         Duration = 5,
-        Icon = "rbxthumb://type=Asset&id=126397329085771&w=420&h=420"
+        Icon = "rbxassetid://126397329085771"
     })
 end)
 
