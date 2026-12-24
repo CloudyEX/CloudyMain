@@ -3432,10 +3432,37 @@ local aa = {
                 end)
             end
             x._listLayout = y
+            function x._syncTabLayout()
+                if x._sectionSyncs then
+                    for _, syncFn in ipairs(x._sectionSyncs) do
+                        pcall(syncFn)
+                    end
+                end
+                local contentH = y.AbsoluteContentSize.Y
+                if contentH <= 0 then
+                    local sumH, visCount = 0, 0
+                    local padPx = (y.Padding and y.Padding.Offset) or 5
+                    for _, ch in ipairs(x.ContainerFrame:GetChildren()) do
+                        if ch:IsA("GuiObject") and ch.Visible then
+                            local chH = ch.AbsoluteSize.Y
+                            if chH <= 0 then chH = ch.Size.Y.Offset end
+                            if chH <= 0 then chH = 38 end
+                            sumH = sumH + chH
+                            visCount = visCount + 1
+                        end
+                    end
+                    if visCount > 1 then
+                        sumH = sumH + (visCount - 1) * padPx
+                    end
+                    contentH = sumH
+                end
+                x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, contentH + 12)
+                if x._updateScrollbar then x._updateScrollbar() end
+            end
             j.AddSignal(
                 y:GetPropertyChangedSignal "AbsoluteContentSize",
                 function()
-                    x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 8)
+                    x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 12)
                     if x._updateScrollbar then x._updateScrollbar() end
                 end
             )
@@ -3444,11 +3471,9 @@ local aa = {
                 function()
                     if x.ContainerFrame.Visible then
                         task.defer(function()
-                            if x._sectionSyncs then
-                                for _, syncFn in ipairs(x._sectionSyncs) do pcall(syncFn) end
+                            if x.ContainerFrame and x.ContainerFrame.Visible and x._syncTabLayout then
+                                x._syncTabLayout()
                             end
-                            x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 8)
-                            if x._updateScrollbar then x._updateScrollbar() end
                         end)
                     end
                 end
@@ -3567,6 +3592,7 @@ local aa = {
                 local outerWrap2 = k("Frame", {
                     Size = UDim2.new(1, 0, 0, 26 + sectionMargin),
                     BackgroundTransparency = 1,
+                    Visible = true,
                     LayoutOrder = _order,
                     Parent = x.Container,
                 })
@@ -3755,7 +3781,9 @@ local aa = {
 
                 x._sectionSyncs = x._sectionSyncs or {}
                 table.insert(x._sectionSyncs, function()
+                    outerWrap2.Visible = true
                     if isOpen2 and not _animating then
+                        contentBg2.Visible = true
                         local newH = calcContentH()
                         if newH > 0 then
                             innerH2 = newH
@@ -3763,6 +3791,10 @@ local aa = {
                             contentBg2.Size = UDim2.new(1, 0, 0, ch)
                             outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
                         end
+                    elseif not isOpen2 and not _animating then
+                        contentBg2.Visible = false
+                        contentBg2.Size = UDim2.new(1, 0, 0, 0)
+                        outerWrap2.Size = UDim2.new(1, 0, 0, 26 + sectionMargin)
                     end
                 end)
 
@@ -3843,6 +3875,15 @@ local aa = {
             if r.UpdateSelector then
                 r.UpdateSelector(false)
             end
+            if r.SearchResultsFrame then
+                r.SearchResultsFrame.Visible = false
+            end
+            if r.ContainerHolder then
+                r.ContainerHolder.Visible = true
+            end
+            if r.ContainerClip then
+                r.ContainerClip.Visible = true
+            end
             local curCont = o.Containers[tabIdx]
             for _, t in next, o.Tabs do
                 if t ~= tabObj and t.ContainerFrame and t.ContainerFrame.Visible then
@@ -3858,13 +3899,17 @@ local aa = {
                 if restoreScrollY == nil then
                     restoreScrollY = curCont.CanvasPosition.Y
                 end
-                if tabObj._sectionSyncs then
-                    for _, syncFn in ipairs(tabObj._sectionSyncs) do
-                        pcall(syncFn)
+                if tabObj._syncTabLayout then
+                    tabObj._syncTabLayout()
+                else
+                    if tabObj._sectionSyncs then
+                        for _, syncFn in ipairs(tabObj._sectionSyncs) do
+                            pcall(syncFn)
+                        end
                     end
-                end
-                if tabObj._listLayout then
-                    curCont.CanvasSize = UDim2.new(0, 0, 0, tabObj._listLayout.AbsoluteContentSize.Y + 8)
+                    if tabObj._listLayout then
+                        curCont.CanvasSize = UDim2.new(0, 0, 0, tabObj._listLayout.AbsoluteContentSize.Y + 12)
+                    end
                 end
                 local maxY = math.max(curCont.CanvasSize.Y.Offset - curCont.AbsoluteSize.Y, 0)
                 curCont.CanvasPosition = Vector2.new(0, math.clamp(restoreScrollY or 0, 0, maxY))
@@ -3882,16 +3927,11 @@ local aa = {
                 })
                 tw:Play()
             end
-            task.defer(function()
+            local function _delayedSync()
                 if myToken ~= _selectToken then return end
                 if curCont and curCont.Visible then
-                    if tabObj._sectionSyncs then
-                        for _, syncFn in ipairs(tabObj._sectionSyncs) do
-                            pcall(syncFn)
-                        end
-                    end
-                    if tabObj._listLayout then
-                        curCont.CanvasSize = UDim2.new(0, 0, 0, tabObj._listLayout.AbsoluteContentSize.Y + 8)
+                    if tabObj._syncTabLayout then
+                        tabObj._syncTabLayout()
                     end
                     if restoreScrollY ~= nil then
                         local maxY = math.max(curCont.CanvasSize.Y.Offset - curCont.AbsoluteSize.Y, 0)
@@ -3901,7 +3941,9 @@ local aa = {
                         tabObj._updateScrollbar()
                     end
                 end
-            end)
+            end
+            task.defer(_delayedSync)
+            task.delay(0.08, _delayedSync)
         end
         function o.UpdateActiveScrollbar(p)
             for idx, tab in ipairs(o.Tabs) do
