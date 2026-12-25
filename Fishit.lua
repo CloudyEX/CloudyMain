@@ -2683,20 +2683,67 @@ local function getVisualBagDisplayFishCount()
     return math.clamp(realCount + #_visualFishBagList, 0, maxV)
 end
 
+local _visualHotbarList = {}
+local _visualHotbarSet = {}
+local _heldVisualFishModel = nil
+local _heldVisualFishUUID = nil
+local _heldVisualCharConn = nil
+local _tileHoldHooked = false
+local _backpackHoldHooked = false
+local _origBcRefresh = nil
+local _visualHotbarSyncBusy = false
+
+local function isHotbarUiCaller()
+    if type(debug) == "table" and type(debug.info) == "function" then
+        for lvl = 2, 7 do
+            local okS, src = pcall(debug.info, lvl, "s")
+            if okS and type(src) == "string" and src ~= "" then
+                if src:find("InventoryController", 1, true)
+                    or src:find("BackpackController", 1, true)
+                    or src:find("TileInteraction", 1, true) then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    return true
+end
+
+local function pruneVisualHotbarList()
+    if #_visualHotbarList == 0 then return end
+    local validSet = {}
+    for _, vf in ipairs(_visualFishBagList) do
+        if type(vf) == "table" and type(vf.UUID) == "string" then
+            validSet[vf.UUID] = true
+        end
+    end
+    local kept = {}
+    table.clear(_visualHotbarSet)
+    for _, uuid in ipairs(_visualHotbarList) do
+        if validSet[uuid] and not _visualHotbarSet[uuid] then
+            _visualHotbarSet[uuid] = true
+            table.insert(kept, uuid)
+        end
+    end
+    _visualHotbarList = kept
+end
+
 local function ensureVisualBagHook()
     local pd = GetPlayerDataReplion()
     if not pd or _bagHookedPd == pd then return end
     if type(pd.GetExpect) ~= "function" then return end
     _bagHookedPd = pd
     local origGetExpect = pd.GetExpect
-    pd.GetExpect = function(self, key, ...)
-        local res = origGetExpect(self, key, ...)
+    local origGet = pd.Get
+    local origFind = pd.Find
+
+    local function patchReplionValue(self, key, res)
         if type(key) == "table" and key[1] == "Inventory" and #key == 1 and #_visualFishBagList > 0 then
             if type(res) == "table" and type(res.Items) == "table" then
-                local callerSrc = (type(debug) == "table" and type(debug.info) == "function") and tostring(debug.info(2, "s") or "") or ""
                 local invGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("Inventory")
                 local isInvOpen = invGui and invGui.Enabled == true
-                if callerSrc:find("InventoryController") or isInvOpen then
+                if isInvOpen or isHotbarUiCaller() then
                     local clonedInv = {}
                     for k, v in pairs(res) do
                         clonedInv[k] = v
@@ -2712,8 +2759,58 @@ local function ensureVisualBagHook()
                     return clonedInv
                 end
             end
+        elseif key == "EquippedItems" and #_visualHotbarList > 0 and type(res) == "table" then
+            if isHotbarUiCaller() then
+                pruneVisualHotbarList()
+                local mergedEq = {}
+                local seen = {}
+                for _, id in ipairs(res) do
+                    table.insert(mergedEq, id)
+                    seen[id] = true
+                end
+                for _, visUuid in ipairs(_visualHotbarList) do
+                    if not seen[visUuid] then
+                        table.insert(mergedEq, visUuid)
+                        seen[visUuid] = true
+                    end
+                end
+                return mergedEq
+            end
+        elseif key == "EquippedId" and _heldVisualFishUUID ~= nil then
+            if (res == nil or res == "") and isHotbarUiCaller() then
+                return _heldVisualFishUUID
+            end
         end
         return res
+    end
+
+    pd.GetExpect = function(self, key, ...)
+        local res = origGetExpect(self, key, ...)
+        return patchReplionValue(self, key, res)
+    end
+
+    if type(origGet) == "function" then
+        pd.Get = function(self, key, ...)
+            local res = origGet(self, key, ...)
+            return patchReplionValue(self, key, res)
+        end
+    end
+
+    if type(origFind) == "function" then
+        pd.Find = function(self, key, value, ...)
+            local res = origFind(self, key, value, ...)
+            if res == nil and key == "EquippedItems" and type(value) == "string" and _visualHotbarSet[value] then
+                pruneVisualHotbarList()
+                local okEq, realEq = pcall(origGetExpect, self, "EquippedItems")
+                local baseLen = (okEq and type(realEq) == "table") and #realEq or 0
+                for idx, visUuid in ipairs(_visualHotbarList) do
+                    if visUuid == value then
+                        return baseLen + idx
+                    end
+                end
+            end
+            return res
+        end
     end
 end
 
@@ -2862,10 +2959,219 @@ function _catchFX.addVisualFishToBag(fishId, metadata)
     return true, entry
 end
 
-local _heldVisualFishModel = nil
-local _heldVisualFishUUID = nil
-local _heldVisualCharConn = nil
-local _tileHoldHooked = false
+local function getBackpackTileMap(bc)
+    if not bc then return nil end
+    local upFn = (type(debug) == "table" and type(debug.getupvalues) == "function" and debug.getupvalues)
+        or (type(getupvalues) == "function" and getupvalues)
+    local targetFn = _origBcRefresh or bc.Refresh
+    if not upFn or type(targetFn) ~= "function" then return nil end
+    local okU, ups = pcall(upFn, targetFn)
+    if not okU or type(ups) ~= "table" then return nil end
+    for _, v in pairs(ups) do
+        if type(v) == "table" and (v["001"] ~= nil or v["002"] ~= nil) then
+            return v
+        end
+    end
+    for _, v in pairs(ups) do
+        if type(v) == "table" then
+            for visUuid in pairs(_visualHotbarSet) do
+                if v[visUuid] ~= nil then
+                    return v
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function _catchFX.refreshHotbarSelectionVisual()
+    local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+    local bp = pg and pg:FindFirstChild("Backpack")
+    local display = bp and bp:FindFirstChild("Display")
+    if not display then return end
+    local isHoldingVis = (_heldVisualFishUUID ~= nil and _heldVisualFishModel ~= nil and _heldVisualFishModel.Parent ~= nil)
+    for _, child in ipairs(display:GetChildren()) do
+        local visUuid = nil
+        pcall(function() visUuid = child:GetAttribute("_qhVisHotbarUuid") end)
+        if type(visUuid) == "string" and visUuid ~= "" then
+            local uiScale = child:FindFirstChildOfClass("UIScale")
+            if uiScale then
+                uiScale.Scale = (isHoldingVis and _heldVisualFishUUID == visUuid) and 1.1 or 1.0
+            end
+        end
+    end
+end
+
+function _catchFX.hookVisualHotbarTiles()
+    local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+    local bp = pg and pg:FindFirstChild("Backpack")
+    local display = bp and bp:FindFirstChild("Display")
+    if not display then return end
+    local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+    local bcMod = ctrls and ctrls:FindFirstChild("BackpackController")
+    local okBc, bc = pcall(function() return bcMod and require(bcMod) end)
+    local tileMap = okBc and getBackpackTileMap(bc) or nil
+
+    local function bindTileFrame(frame, visUuid)
+        if not (frame and frame:IsA("GuiObject")) then return end
+        pcall(function() frame:SetAttribute("_qhVisHotbarUuid", visUuid) end)
+        local closeBtn = frame:FindFirstChild("Close", true)
+        if closeBtn and closeBtn:IsA("GuiObject") then
+            local prevBound = nil
+            pcall(function() prevBound = closeBtn:GetAttribute("_qhVisCloseUuid") end)
+            if prevBound ~= visUuid then
+                pcall(function() closeBtn:SetAttribute("_qhVisCloseUuid", visUuid) end)
+                local lastFire = 0
+                local function triggerRemove()
+                    local now = os.clock()
+                    if now - lastFire < 0.25 then return end
+                    lastFire = now
+                    local curId = nil
+                    pcall(function() curId = closeBtn:GetAttribute("_qhVisCloseUuid") end)
+                    if type(curId) == "string" and curId:sub(1, 7) == "QH_VIS_" then
+                        task.defer(function()
+                            _catchFX.removeVisualHotbar(curId)
+                        end)
+                    end
+                end
+                if closeBtn:IsA("GuiButton") then
+                    closeBtn.MouseButton1Click:Connect(triggerRemove)
+                end
+                closeBtn.InputBegan:Connect(function(inp)
+                    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                        triggerRemove()
+                    end
+                end)
+            end
+        end
+    end
+
+    if type(tileMap) == "table" then
+        for _, visUuid in ipairs(_visualHotbarList) do
+            local frame = tileMap[visUuid]
+            if frame then
+                bindTileFrame(frame, visUuid)
+            end
+        end
+    end
+    _catchFX.refreshHotbarSelectionVisual()
+end
+
+function _catchFX.syncVisualHotbarUI(refreshInvTiles)
+    if _visualHotbarSyncBusy then return end
+    _visualHotbarSyncBusy = true
+    ensureVisualBagHook()
+    if type(_catchFX.ensureTileHoldHook) == "function" then
+        pcall(_catchFX.ensureTileHoldHook)
+    end
+    task.spawn(function()
+        pcall(function()
+            local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+            local bcMod = ctrls and ctrls:FindFirstChild("BackpackController")
+            local bc = bcMod and require(bcMod)
+            if bc and type(bc.Refresh) == "function" then
+                bc:Refresh()
+            end
+            _catchFX.hookVisualHotbarTiles()
+        end)
+        pcall(function()
+            local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+            local icMod = ctrls and ctrls:FindFirstChild("InventoryController")
+            local ic = icMod and require(icMod)
+            if ic then
+                if type(ic.ShowToolbar) == "function" then
+                    ic:ShowToolbar()
+                end
+                if refreshInvTiles and type(ic.Refresh) == "function" then
+                    local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                    local invGui = pg and pg:FindFirstChild("Inventory")
+                    if invGui and invGui.Enabled then
+                        local savedPos = {}
+                        for _, d in ipairs(invGui:GetDescendants()) do
+                            if d:IsA("ScrollingFrame") then
+                                savedPos[d] = d.CanvasPosition
+                            end
+                        end
+                        ic:Refresh()
+                        task.defer(function()
+                            for sf, pos in pairs(savedPos) do
+                                if sf and sf.Parent then
+                                    sf.CanvasPosition = pos
+                                end
+                            end
+                        end)
+                    end
+                end
+            end
+        end)
+        _visualHotbarSyncBusy = false
+    end)
+end
+
+function _catchFX.removeVisualHotbar(uuid)
+    if type(uuid) ~= "string" then return false end
+    local removed = false
+    if _visualHotbarSet[uuid] then
+        _visualHotbarSet[uuid] = nil
+        for i = #_visualHotbarList, 1, -1 do
+            if _visualHotbarList[i] == uuid then
+                table.remove(_visualHotbarList, i)
+                removed = true
+            end
+        end
+    end
+    if _heldVisualFishUUID == uuid then
+        _catchFX.unholdVisualFish()
+    end
+    if removed then
+        _catchFX.syncVisualHotbarUI(true)
+    end
+    return removed
+end
+
+function _catchFX.toggleVisualHotbar(entry)
+    if type(entry) ~= "table" or type(entry.UUID) ~= "string" then return false end
+    local uuid = entry.UUID
+    ensureVisualBagHook()
+    pruneVisualHotbarList()
+    if _visualHotbarSet[uuid] then
+        _catchFX.removeVisualHotbar(uuid)
+        return false
+    end
+
+    local pd = GetPlayerDataReplion()
+    local realCount = 0
+    local maxExtra = 6
+    if pd then
+        local okEq, realEq = pcall(function() return pd:GetExpect("EquippedItems") end)
+        if okEq and type(realEq) == "table" then
+            for _, id in ipairs(realEq) do
+                if type(id) == "string" and id:sub(1, 7) ~= "QH_VIS_" then
+                    realCount = realCount + 1
+                end
+            end
+        end
+        local okMax, mVal = pcall(function() return pd:Get("MaxEquippedItems") end)
+        if okMax and tonumber(mVal) then
+            maxExtra = math.max(1, tonumber(mVal))
+        end
+    end
+
+    local extraUsed = math.max(0, realCount - 1) + #_visualHotbarList
+    while (extraUsed >= maxExtra or (realCount + #_visualHotbarList) >= 10) and #_visualHotbarList > 0 do
+        local oldest = table.remove(_visualHotbarList, 1)
+        _visualHotbarSet[oldest] = nil
+        if _heldVisualFishUUID == oldest then
+            _catchFX.unholdVisualFish()
+        end
+        extraUsed = math.max(0, realCount - 1) + #_visualHotbarList
+    end
+
+    _visualHotbarSet[uuid] = true
+    table.insert(_visualHotbarList, uuid)
+    _catchFX.syncVisualHotbarUI(true)
+    return true
+end
 
 function _catchFX.unholdVisualFish()
     if _heldVisualCharConn then
@@ -2992,6 +3298,7 @@ function _catchFX.holdVisualFish(entry)
             _catchFX.unholdVisualFish()
         end
     end)
+    pcall(function() _catchFX.refreshHotbarSelectionVisual() end)
     return true
 end
 
@@ -2999,6 +3306,7 @@ function _catchFX.toggleHoldVisualFish(entry)
     if type(entry) ~= "table" then return false end
     if _heldVisualFishUUID and entry.UUID and _heldVisualFishUUID == entry.UUID and _heldVisualFishModel and _heldVisualFishModel.Parent then
         _catchFX.unholdVisualFish()
+        pcall(function() _catchFX.refreshHotbarSelectionVisual() end)
         return false
     end
     return _catchFX.holdVisualFish(entry)
@@ -3012,30 +3320,96 @@ function _catchFX.getLatestVisualFish()
 end
 
 function _catchFX.ensureTileHoldHook()
-    if _tileHoldHooked then return end
-    pcall(function()
-        local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
-        local invCtrl = ctrls and ctrls:FindFirstChild("InventoryController")
-        local tiMod = invCtrl and invCtrl:FindFirstChild("TileInteraction")
-        if tiMod and tiMod:IsA("ModuleScript") then
-            local okTi, ti = pcall(require, tiMod)
-            if okTi and type(ti) == "table" and type(ti.HandleInventoryClick) == "function" then
-                _tileHoldHooked = true
-                local origClick = ti.HandleInventoryClick
-                ti.HandleInventoryClick = function(self, invItem, itemData, isFavClick, ...)
-                    if type(invItem) == "table" and type(invItem.UUID) == "string" and invItem.UUID:sub(1, 7) == "QH_VIS_" then
-                        if isFavClick then
-                            invItem.Favorited = not invItem.Favorited
+    if not _tileHoldHooked then
+        pcall(function()
+            local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+            local invCtrl = ctrls and ctrls:FindFirstChild("InventoryController")
+            local tiMod = invCtrl and invCtrl:FindFirstChild("TileInteraction")
+            if tiMod and tiMod:IsA("ModuleScript") then
+                local okTi, ti = pcall(require, tiMod)
+                if okTi and type(ti) == "table" and type(ti.HandleInventoryClick) == "function" then
+                    _tileHoldHooked = true
+                    local origClick = ti.HandleInventoryClick
+                    ti.HandleInventoryClick = function(self, invItem, itemData, isFavClick, ...)
+                        if type(invItem) == "table" and type(invItem.UUID) == "string" and invItem.UUID:sub(1, 7) == "QH_VIS_" then
+                            if isFavClick then
+                                invItem.Favorited = not invItem.Favorited
+                                return
+                            end
+                            _catchFX.toggleVisualHotbar(invItem)
                             return
                         end
-                        _catchFX.toggleHoldVisualFish(invItem)
-                        return
+                        return origClick(self, invItem, itemData, isFavClick, ...)
                     end
-                    return origClick(self, invItem, itemData, isFavClick, ...)
                 end
             end
-        end
-    end)
+        end)
+    end
+    if not _backpackHoldHooked then
+        pcall(function()
+            local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+            local bcMod = ctrls and ctrls:FindFirstChild("BackpackController")
+            if bcMod and bcMod:IsA("ModuleScript") then
+                local okBc, bc = pcall(require, bcMod)
+                if okBc and type(bc) == "table" and type(bc.ToolbarInput) == "function" then
+                    _backpackHoldHooked = true
+                    local origToolbarInput = bc.ToolbarInput
+                    bc.ToolbarInput = function(self, slotIdx, uuid, currentEquippedId, ...)
+                        if type(uuid) == "string" and uuid:sub(1, 7) == "QH_VIS_" then
+                            local targetEntry = nil
+                            for _, vf in ipairs(_visualFishBagList) do
+                                if vf.UUID == uuid then
+                                    targetEntry = vf
+                                    break
+                                end
+                            end
+                            if targetEntry then
+                                _catchFX.toggleHoldVisualFish(targetEntry)
+                            else
+                                _catchFX.removeVisualHotbar(uuid)
+                            end
+                            return
+                        end
+                        if _heldVisualFishUUID ~= nil then
+                            _catchFX.unholdVisualFish()
+                            pcall(function() _catchFX.refreshHotbarSelectionVisual() end)
+                        end
+                        return origToolbarInput(self, slotIdx, uuid, currentEquippedId, ...)
+                    end
+                    if type(bc.SolveInput) == "function" then
+                        local origSolveInput = bc.SolveInput
+                        bc.SolveInput = function(self, slotIdx, ...)
+                            local n = tonumber(slotIdx)
+                            if n and #_visualHotbarList > 0 then
+                                local pd = GetPlayerDataReplion()
+                                if pd and type(pd.GetExpect) == "function" then
+                                    local okEq, eq = pcall(function() return pd:GetExpect("EquippedItems") end)
+                                    local uuid = (okEq and type(eq) == "table") and eq[n] or nil
+                                    if type(uuid) == "string" and uuid:sub(1, 7) == "QH_VIS_" then
+                                        return self:ToolbarInput(n, uuid, _heldVisualFishUUID or "")
+                                    end
+                                end
+                            end
+                            return origSolveInput(self, slotIdx, ...)
+                        end
+                    end
+                    if type(bc.Refresh) == "function" then
+                        local origRefresh = bc.Refresh
+                        _origBcRefresh = origRefresh
+                        bc.Refresh = function(self, ...)
+                            local res = origRefresh(self, ...)
+                            if #_visualHotbarList > 0 then
+                                task.defer(function()
+                                    pcall(_catchFX.hookVisualHotbarTiles)
+                                end)
+                            end
+                            return res
+                        end
+                    end
+                end
+            end
+        end)
+    end
 end
 
 task.defer(function()
@@ -3052,9 +3426,15 @@ end
 
 function _catchFX.clearVisualFishBag()
     local prevCount = #_visualFishBagList
+    local hadHotbar = (#_visualHotbarList > 0)
     table.clear(_visualFishBagList)
+    table.clear(_visualHotbarList)
+    table.clear(_visualHotbarSet)
     _catchFX._latestVisualEntry = nil
     _catchFX.unholdVisualFish()
+    if hadHotbar then
+        _catchFX.syncVisualHotbarUI(true)
+    end
     _visualBagState.notifCur = nil
     local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
     if pg and _visualBagState.lastRealFish ~= nil then
