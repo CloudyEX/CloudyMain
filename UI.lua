@@ -167,8 +167,10 @@ do
         pcall(function()
             for _, obj in ipairs(root:GetDescendants()) do
                 if obj:IsA("UIGradient") then
+                    if ColorSeq then obj.Color = ColorSeq end
                     table.insert(_shineObjs, obj)
                 elseif obj:IsA("UIStroke") and theme.StrokeShine then
+                    obj.Thickness = 2
                     table.insert(_strokeObjs, obj)
                 end
             end
@@ -176,6 +178,7 @@ do
 
         local from  = theme.StrokeDark or theme.AcrylicBorder
         local shine = theme.Accent
+        local _phase = 0
 
         local conn
         conn = _RunService.Heartbeat:Connect(function(dt)
@@ -183,34 +186,38 @@ do
                 if conn then conn:Disconnect() end
                 return
             end
+            if not root.Parent or not root.Visible then return end
             _accum = _accum + dt
             if _accum < 0.05 then return end
             local step = _accum
             _accum = 0
+            _phase = _phase + step * Speed
+            local rot = (_phase * RotationSpeed) % 360
+            local strokeCol = (from and shine) and from:Lerp(shine, (math.sin(_phase) + 1) / 2) or nil
 
             for i = #_shineObjs, 1, -1 do
                 local obj = _shineObjs[i]
-                if obj and obj.Parent then
-                    local t = (obj:GetAttribute("_t") or 0) + step * Speed
-                    obj:SetAttribute("_t", t)
-                    obj.Rotation = (t * RotationSpeed) % 360
-                    if ColorSeq then obj.Color = ColorSeq end
+                local parent = obj and obj.Parent
+                if parent then
+                    if not (parent:IsA("GuiObject") and not parent.Visible) then
+                        obj.Rotation = rot
+                    end
                 else
                     table.remove(_shineObjs, i)
                 end
             end
 
-            for i = #_strokeObjs, 1, -1 do
-                local obj = _strokeObjs[i]
-                if obj and obj.Parent then
-                    local t = (obj:GetAttribute("_t") or 0) + step * Speed
-                    obj:SetAttribute("_t", t)
-                    obj.Thickness = 2
-                    if from and shine then
-                        obj.Color = from:Lerp(shine, (math.sin(t) + 1) / 2)
+            if strokeCol then
+                for i = #_strokeObjs, 1, -1 do
+                    local obj = _strokeObjs[i]
+                    local parent = obj and obj.Parent
+                    if parent then
+                        if not (parent:IsA("GuiObject") and not parent.Visible) then
+                            obj.Color = strokeCol
+                        end
+                    else
+                        table.remove(_strokeObjs, i)
                     end
-                else
-                    table.remove(_strokeObjs, i)
                 end
             end
         end)
@@ -2678,8 +2685,11 @@ local aa = {
         local h = d.Parent.Parent
         local j = e(h.Creator)
         local k = j.New
-        local _twSvc = _svc("TweenService")
-        local _hoverTweenInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        local _uisElem = _svc("UserInputService")
+        local _isTouchOnlyElem = _uisElem and _uisElem.TouchEnabled and not _uisElem.KeyboardEnabled
+        local function _hasRichTag(s)
+            return type(s) == "string" and s:find("<", 1, true) ~= nil
+        end
         return function(m, n, o, p, q)
             local q_icon = (type(q) == "table") and q or nil
             local q = {}
@@ -2694,7 +2704,7 @@ local aa = {
                         Enum.FontStyle.Normal
                     ),
                     Text = m,
-                    RichText = true,
+                    RichText = _hasRichTag(m),
                     TextColor3 = Color3.fromRGB(240, 240, 240),
                     TextSize = 13,
                     TextXAlignment = Enum.TextXAlignment.Left,
@@ -2711,7 +2721,7 @@ local aa = {
                 {
                     FontFace = Font.new "rbxasset://fonts/families/GothamSSm.json",
                     Text = n,
-                    RichText = true,
+                    RichText = _hasRichTag(n),
                     TextColor3 = Color3.fromRGB(200, 200, 200),
                     TextSize = 12,
                     TextWrapped = true,
@@ -2730,7 +2740,6 @@ local aa = {
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     BackgroundTransparency = 1,
-                    ClipsDescendants = true,
                     Position = UDim2.fromOffset(10, 0),
                     Size = UDim2.new(1, -28, 0, 0)
                 },
@@ -2770,7 +2779,8 @@ local aa = {
                 {k("UICorner", {CornerRadius = UDim.new(0, 4)}), q.Border, q.LabelHolder}
             )
             function q.SetTitle(r, s)
-                q.TitleLabel.RichText = true
+                local rich = _hasRichTag(s)
+                if q.TitleLabel.RichText ~= rich then q.TitleLabel.RichText = rich end
                 q.TitleLabel.Text = s
             end
             function q.SetDesc(r, s)
@@ -2782,7 +2792,8 @@ local aa = {
                 else
                     q.DescLabel.Visible = true
                 end
-                q.DescLabel.RichText = true
+                local rich = _hasRichTag(s)
+                if q.DescLabel.RichText ~= rich then q.DescLabel.RichText = rich end
                 q.DescLabel.Text = s
             end
             function q.Destroy(r)
@@ -2791,36 +2802,33 @@ local aa = {
             q:SetTitle(m)
             q:SetDesc(n)
 
-            if p then
-                local activeTween = nil
-                local function tweenTransp(target)
+            if p and not _isTouchOnlyElem then
+                local function snapTransp(target)
                     if e(h).DialogOpen then return end
-                    if activeTween then pcall(function() activeTween:Cancel() end) end
-                    activeTween = _twSvc:Create(q.Frame, _hoverTweenInfo, {BackgroundTransparency = target})
-                    activeTween:Play()
+                    q.Frame.BackgroundTransparency = target
                 end
                 j.AddSignal(
                     q.Frame.MouseEnter,
                     function()
-                        tweenTransp((j.GetThemeProperty("ElementTransparency") or 0.4) - (j.GetThemeProperty("HoverChange") or 0.05))
+                        snapTransp((j.GetThemeProperty("ElementTransparency") or 0.4) - (j.GetThemeProperty("HoverChange") or 0.05))
                     end
                 )
                 j.AddSignal(
                     q.Frame.MouseLeave,
                     function()
-                        tweenTransp(j.GetThemeProperty("ElementTransparency") or 0.4)
+                        snapTransp(j.GetThemeProperty("ElementTransparency") or 0.4)
                     end
                 )
                 j.AddSignal(
                     q.Frame.MouseButton1Down,
                     function()
-                        tweenTransp((j.GetThemeProperty("ElementTransparency") or 0.4) + (j.GetThemeProperty("HoverChange") or 0.05))
+                        snapTransp((j.GetThemeProperty("ElementTransparency") or 0.4) + (j.GetThemeProperty("HoverChange") or 0.05))
                     end
                 )
                 j.AddSignal(
                     q.Frame.MouseButton1Up,
                     function()
-                        tweenTransp((j.GetThemeProperty("ElementTransparency") or 0.4) - (j.GetThemeProperty("HoverChange") or 0.05))
+                        snapTransp((j.GetThemeProperty("ElementTransparency") or 0.4) - (j.GetThemeProperty("HoverChange") or 0.05))
                     end
                 )
             end
@@ -3367,9 +3375,19 @@ local aa = {
                     sbBar.Position = UDim2.fromOffset(1.5, barY)
                 end
                 x._updateScrollbar = updateScrollbar
+                local uis = _svc("UserInputService")
+                local dragging = false
+                local dragStartY, dragStartCanvasY
+                local dragMoveConn, dragEndConn = nil, nil
+                local function disconnectSbDrag()
+                    dragging = false
+                    if dragMoveConn then pcall(function() dragMoveConn:Disconnect() end); dragMoveConn = nil end
+                    if dragEndConn then pcall(function() dragEndConn:Disconnect() end); dragEndConn = nil end
+                end
                 local function _teardown()
                     if not _alive then return end
                     _alive = false
+                    disconnectSbDrag()
                     pcall(function() sbHolder.Visible = false end)
                     for _, conn in ipairs(_conns) do
                         pcall(function() conn:Disconnect() end)
@@ -3392,33 +3410,30 @@ local aa = {
                     if not newParent then task.defer(_teardown) end
                 end))
                 task.defer(updateScrollbar)
-                local uis = _svc("UserInputService")
-                local dragging = false
-                local dragStartY, dragStartCanvasY
                 table.insert(_conns, sbBar.InputBegan:Connect(function(inp)
                     if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+                        disconnectSbDrag()
                         dragging = true
                         dragStartY = inp.Position.Y
                         dragStartCanvasY = sf.CanvasPosition.Y
-                    end
-                end))
-                table.insert(_conns, uis.InputChanged:Connect(function(inp)
-                    if not dragging then return end
-                    if inp.UserInputType == Enum.UserInputType.MouseMovement then
-                        local dy = inp.Position.Y - dragStartY
-                        local canvasH = sf.CanvasSize.Y.Offset
-                        local frameH = sf.AbsoluteSize.Y
-                        local maxY = (sf.AbsoluteSize.Y - 8) - sbBar.AbsoluteSize.Y
-                        if maxY > 0 then
-                            local scrollDelta = dy / maxY * (canvasH - frameH)
-                            sf.CanvasPosition = Vector2.new(0, math.clamp(dragStartCanvasY + scrollDelta, 0, canvasH - frameH))
-                        end
-                    end
-                end))
-                table.insert(_conns, uis.InputEnded:Connect(function(inp)
-                    if not dragging then return end
-                    if inp.UserInputType == Enum.UserInputType.MouseButton1 then
-                        dragging = false
+                        dragMoveConn = uis.InputChanged:Connect(function(mv)
+                            if not dragging or not _alive then disconnectSbDrag() return end
+                            if mv.UserInputType == Enum.UserInputType.MouseMovement then
+                                local dy = mv.Position.Y - dragStartY
+                                local canvasH = sf.CanvasSize.Y.Offset
+                                local frameH = sf.AbsoluteSize.Y
+                                local maxY = (sf.AbsoluteSize.Y - 8) - sbBar.AbsoluteSize.Y
+                                if maxY > 0 then
+                                    local scrollDelta = dy / maxY * (canvasH - frameH)
+                                    sf.CanvasPosition = Vector2.new(0, math.clamp(dragStartCanvasY + scrollDelta, 0, canvasH - frameH))
+                                end
+                            end
+                        end)
+                        dragEndConn = uis.InputEnded:Connect(function(ed)
+                            if ed.UserInputType == Enum.UserInputType.MouseButton1 then
+                                disconnectSbDrag()
+                            end
+                        end)
                     end
                 end))
                 x._SBOverlay = sbHolder
@@ -3462,6 +3477,11 @@ local aa = {
             j.AddSignal(
                 y:GetPropertyChangedSignal "AbsoluteContentSize",
                 function()
+                    if not x.ContainerFrame or not x.ContainerFrame.Visible then
+                        x._layoutDirty = true
+                        return
+                    end
+                    x._layoutDirty = false
                     x.ContainerFrame.CanvasSize = UDim2.new(0, 0, 0, y.AbsoluteContentSize.Y + 12)
                     if x._updateScrollbar then x._updateScrollbar() end
                 end
@@ -3802,6 +3822,10 @@ local aa = {
                     local newH = innerLayout2.AbsoluteContentSize.Y
                     if newH > 0 then innerH2 = newH end
                     if not isOpen2 or _animating then return end
+                    if not (x.ContainerFrame and x.ContainerFrame.Visible) then
+                        x._layoutDirty = true
+                        return
+                    end
                     local ch = (newH > 0 and newH or calcContentH()) + pad2 * 2
                     contentBg2.Size = UDim2.new(1, 0, 0, ch)
                     outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
@@ -3815,15 +3839,16 @@ local aa = {
                     local initH = calcContentH()
                     if initH > 0 then innerH2 = initH end
                     setOpen2(true, false, true)
-                    task.defer(function()
-                        local deferH = calcContentH()
-                        if deferH > 0 then innerH2 = deferH end
-                        setOpen2(true, false, true)
-                    end)
+                    if initH <= 0 then
+                        task.defer(function()
+                            local deferH = calcContentH()
+                            if deferH > 0 then innerH2 = deferH end
+                            setOpen2(true, false, true)
+                        end)
+                    end
                 else
                     applyArrow2(false, false)
-                    syncTabCanvas()
-                    task.defer(syncTabCanvas)
+                    x._layoutDirty = true
                 end
                 local colMod2 = {
                     Type = "Section",
@@ -3942,8 +3967,10 @@ local aa = {
                     end
                 end
             end
-            task.defer(_delayedSync)
-            task.delay(0.08, _delayedSync)
+            if tabObj._layoutDirty or curCont.CanvasSize.Y.Offset <= 12 then
+                tabObj._layoutDirty = false
+                task.defer(_delayedSync)
+            end
         end
         function o.UpdateActiveScrollbar(p)
             for idx, tab in ipairs(o.Tabs) do
@@ -7192,11 +7219,20 @@ local aa = {
             local grads = gradObj and { gradObj } or {}
             local strokes = (strokeShine and strokeObj) and { strokeObj } or {}
             if #grads == 0 and #strokes == 0 then return end
+            if ColorSeq then
+                for _, obj in ipairs(grads) do
+                    if obj and obj.Parent then obj.Color = ColorSeq end
+                end
+            end
+            for _, obj in ipairs(strokes) do
+                if obj and obj.Parent then obj.Thickness = 2 end
+            end
 
             local accum = 0
+            local phase = 0
             local conn
             conn = _RS_dd.Heartbeat:Connect(function(dt)
-                if _UIState.ShineEnabled ~= true or (#grads == 0 and #strokes == 0) then
+                if _UIState.ShineEnabled ~= true or not state.Opened or (#grads == 0 and #strokes == 0) then
                     if conn then conn:Disconnect() end
                     return
                 end
@@ -7204,30 +7240,27 @@ local aa = {
                 if accum < 0.05 then return end
                 local step = accum
                 accum = 0
+                phase = phase + step * Speed
+                local rot = (phase * RotationSpeed) % 360
+                local strokeCol = (strokeDark and accent) and strokeDark:Lerp(accent, (math.sin(phase) + 1) / 2) or nil
 
                 for i = #grads, 1, -1 do
                     local obj = grads[i]
                     if obj and obj.Parent then
-                        local t = (obj:GetAttribute("_t") or 0) + step * Speed
-                        obj:SetAttribute("_t", t)
-                        obj.Rotation = (t * RotationSpeed) % 360
-                        if ColorSeq then obj.Color = ColorSeq end
+                        obj.Rotation = rot
                     else
                         table.remove(grads, i)
                     end
                 end
 
-                for i = #strokes, 1, -1 do
-                    local obj = strokes[i]
-                    if obj and obj.Parent then
-                        local t = (obj:GetAttribute("_t") or 0) + step * Speed
-                        obj:SetAttribute("_t", t)
-                        obj.Thickness = 2
-                        if strokeDark and accent then
-                            obj.Color = strokeDark:Lerp(accent, (math.sin(t) + 1) / 2)
+                if strokeCol then
+                    for i = #strokes, 1, -1 do
+                        local obj = strokes[i]
+                        if obj and obj.Parent then
+                            obj.Color = strokeCol
+                        else
+                            table.remove(strokes, i)
                         end
-                    else
-                        table.remove(strokes, i)
                     end
                 end
             end)
@@ -8409,8 +8442,6 @@ local aa = {
             d.Title = d.Title or "Paragraph"
             d.Content = d.Content or ""
             local e = ac(ag.Element)(d.Title, d.Content, c.Container or aj.Container, false)
-            if e.TitleLabel then e.TitleLabel.RichText = true end
-            if e.DescLabel then e.DescLabel.RichText = true end
             e.SetContent = function(self, text)
                 e:SetDesc(text)
             end
@@ -8517,12 +8548,33 @@ local aa = {
                 local s = math.clamp((p.Position.X - l.AbsolutePosition.X) / w, 0, 1)
                 h:SetValue(h.Min + ((h.Max - h.Min) * s))
             end
+            local sldMoveConn, sldEndConn = nil, nil
+            local function stopSliderDrag()
+                i = false
+                if sldMoveConn then pcall(function() sldMoveConn:Disconnect() end); sldMoveConn = nil end
+                if sldEndConn then pcall(function() sldEndConn:Disconnect() end); sldEndConn = nil end
+            end
+            local function startSliderDrag(p)
+                stopSliderDrag()
+                i = true
+                updateSliderFromInput(p)
+                sldMoveConn = af.InputChanged:Connect(function(mv)
+                    if not i then stopSliderDrag() return end
+                    if mv.UserInputType == Enum.UserInputType.MouseMovement or mv.UserInputType == Enum.UserInputType.Touch then
+                        updateSliderFromInput(mv)
+                    end
+                end)
+                sldEndConn = af.InputEnded:Connect(function(ed)
+                    if ed.UserInputType == Enum.UserInputType.MouseButton1 or ed.UserInputType == Enum.UserInputType.Touch then
+                        stopSliderDrag()
+                    end
+                end)
+            end
             ah.AddSignal(
                 k.InputBegan,
                 function(p)
                     if p.UserInputType == Enum.UserInputType.MouseButton1 or p.UserInputType == Enum.UserInputType.Touch then
-                        i = true
-                        updateSliderFromInput(p)
+                        startSliderDrag(p)
                     end
                 end
             )
@@ -8530,28 +8582,7 @@ local aa = {
                 o.InputBegan,
                 function(p)
                     if p.UserInputType == Enum.UserInputType.MouseButton1 or p.UserInputType == Enum.UserInputType.Touch then
-                        i = true
-                        updateSliderFromInput(p)
-                    end
-                end
-            )
-            ah.AddSignal(
-                af.InputEnded,
-                function(p)
-                    if p.UserInputType == Enum.UserInputType.MouseButton1 or p.UserInputType == Enum.UserInputType.Touch then
-                        i = false
-                    end
-                end
-            )
-            ah.AddSignal(
-                af.InputChanged,
-                function(p)
-                    if
-                        i and
-                            (p.UserInputType == Enum.UserInputType.MouseMovement or
-                                p.UserInputType == Enum.UserInputType.Touch)
-                     then
-                        updateSliderFromInput(p)
+                        startSliderDrag(p)
                     end
                 end
             )
@@ -8575,6 +8606,7 @@ local aa = {
                 end
             end
             function h.Destroy(p)
+                stopSliderDrag()
                 j:Destroy()
                 g.Options[e] = nil
             end
@@ -8590,6 +8622,7 @@ local aa = {
         local af, ag = _svc("TweenService"), ab.Parent.Parent
         local ah = ac(ag.Creator)
         local ai, aj, c = ah.New, ag.Components, {}
+        local _toggleTI = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
         c.__index = c
         c.__type = "Toggle"
         function c.New(d, e, f)
@@ -8648,17 +8681,10 @@ local aa = {
                 local inactiveBg = ah.GetThemeProperty("ToggleSlider") or Color3.fromRGB(30, 30, 35)
                 local targetPos = UDim2.new(0, h.Value and 20 or 2, 0.5, 0)
                 local targetCol = h.Value and activeBg or inactiveBg
-                if _toggleInitDone then
-                    af:Create(
-                        j,
-                        TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                        {Position = targetPos}
-                    ):Play()
-                    af:Create(
-                        l,
-                        TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                        {BackgroundColor3 = targetCol}
-                    ):Play()
+                local shouldTween = _toggleInitDone and i.Frame and i.Frame.Visible and g.Window and g.Window.Root and g.Window.Root.Visible
+                if shouldTween then
+                    af:Create(j, _toggleTI, {Position = targetPos}):Play()
+                    af:Create(l, _toggleTI, {BackgroundColor3 = targetCol}):Play()
                 else
                     j.Position = targetPos
                     l.BackgroundColor3 = targetCol
