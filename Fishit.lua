@@ -404,29 +404,49 @@ local supportedMaps = {
     ["121864768012064"] = "Fish it",
     ["79378095465365"] = "Fish It - Trade Plaza",
 }
+local _inTradePlaza = tostring(game.PlaceId) == "79378095465365"
 local mapName = "Unknown"
 do
     pcall(function()
-        local upMod = game:GetService("ReplicatedStorage"):FindFirstChild("Shared") and game:GetService("ReplicatedStorage").Shared:FindFirstChild("UserPriority")
+        local rs = game:GetService("ReplicatedStorage")
+        local sh = rs:FindFirstChild("Shared")
+        local upMod = sh and sh:FindFirstChild("UserPriority")
         local up = upMod and require(upMod)
         if up and type(up.IsTradePlaza) == "function" and up:IsTradePlaza() then
-            supportedMaps[tostring(game.PlaceId)] = "Fish It - Trade Plaza"
+            _inTradePlaza = true
         end
     end)
+    if not _inTradePlaza then
+        pcall(function()
+            local ws = game:GetService("Workspace")
+            local isl = ws:FindFirstChild("Islands")
+            if isl and isl:FindFirstChild("TradePlaza") then
+                _inTradePlaza = true
+            end
+        end)
+    end
     if not supportedMaps[tostring(game.PlaceId)] then
         local okInfo, info = pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId) end)
         if okInfo and info and info.Name then
             mapName = info.Name
+            if mapName:lower():find("plaza", 1, true) then
+                _inTradePlaza = true
+            end
         end
     end
+    if _inTradePlaza then
+        supportedMaps[tostring(game.PlaceId)] = "Fish It - Trade Plaza"
+    elseif game.GameId == 6701277882 then
+        supportedMaps[tostring(game.PlaceId)] = "Fish it"
+    end
 end
-local resolvedMapName = supportedMaps[tostring(game.PlaceId)] or mapName
+local resolvedMapName = supportedMaps[tostring(game.PlaceId)] or (_inTradePlaza and "Fish It - Trade Plaza" or mapName)
 local isSupported = supportedMaps[tostring(game.PlaceId)] ~= nil
 
 local Window = Fluent:CreateWindow({
     Title = "Quantum | ID",
     TitleIcon = "rbxassetid://126397329085771",
-    SubTitle = "versi 1.0.4.0 Fish it",
+    SubTitle = _inTradePlaza and "versi 1.0.4.0 | Trade Plaza" or "versi 1.0.4.0 | Fish It",
     MinWindowSize = Vector2.new(440, 250),
     Size = UDim2.fromOffset(525, 290),
     Acrylic = false,
@@ -467,7 +487,7 @@ pcall(function()
     end
     if Fluent.SaveManager then
         Fluent.SaveManager:SetLibrary(Fluent)
-        Fluent.SaveManager:SetFolder("QuantumID/FishIt")
+        Fluent.SaveManager:SetFolder(_inTradePlaza and "QuantumID/FishItPlaza" or "QuantumID/FishIt")
         Fluent.SaveManager:IgnoreThemeSettings()
         Fluent.SaveManager:BuildConfigSection(ConfigTab)
     end
@@ -18751,16 +18771,17 @@ if MainTab then
             if speed <= 0.01 then speed = 0.5 end
             local phase = tonumber(bar and bar.Phase) or 0
             local perfectStart = (sharedCfg and tonumber(sharedCfg.PerfectStart)) or 0.80
-            local firstGate = isFirstBar and (startedAt + (tonumber(startDelay) or 0.35)) or (startedAt + 0.02)
+            local firstGate = isFirstBar and (startedAt + math.max(tonumber(startDelay) or 0.35, 0.35)) or (startedAt + 0.04)
             local minArrive = math.max(minSendTime + oneWay, firstGate)
 
             local u = (math.max(minArrive - startedAt, 0) / speed + phase) % 2
-            local halfMarginU = math.clamp(0.035 / speed, 0.02, 0.12)
-            local lowU = perfectStart + halfMarginU
-            local highU = (2 - perfectStart) - halfMarginU
             local remBudget = deadline and (deadline - minArrive) or 20
-            local needFast = (barsLeft or 1) * (1.25 * speed + 0.12) + 1.0
-            local targetU = (remBudget <= needFast) and math.min(0.95, lowU + 0.03) or 1.00
+            local needFast = (barsLeft or 1) * (1.25 * speed + 0.14) + 1.2
+            local marginFloor = (remBudget <= needFast) and 0.03 or 0.06
+            local halfMarginU = math.clamp(marginFloor / speed, 0.03, 0.12)
+            local lowU = math.min(0.94, perfectStart + halfMarginU)
+            local highU = math.max(1.06, (2 - perfectStart) - halfMarginU)
+            local targetU = (remBudget <= needFast) and math.min(0.96, lowU + 0.02) or 1.00
 
             local arriveTime
             if u >= lowU and u <= highU then
@@ -18816,7 +18837,7 @@ if MainTab then
                 okCall, resVal = pcall(rf.InvokeServer, rf, table.unpack(args, 1, args.n))
                 done = true
             end)
-            local limitAt = os.clock() + (timeoutSec or 3.5)
+            local limitAt = os.clock() + (timeoutSec or 4.5)
             while not done and os.clock() < limitAt do
                 if abortCheck and abortCheck() then break end
                 task.wait(0.02)
@@ -18841,6 +18862,7 @@ if MainTab then
 
         local function runNativeBarCraftSession(payload)
             if type(payload) ~= "table" then
+                NotifyWarning("Rod Crafting", "Payload minigame tidak valid.")
                 return { Passed = false, Score = 0 }
             end
             if CraftAutoState.BarBusy then
@@ -18852,12 +18874,14 @@ if MainTab then
 
             local rfClick = GetServerRemote("RF/RodCraftingMinigameClick") or (net and net:FindFirstChild("RF/RodCraftingMinigameClick"))
             if not rfClick then
+                NotifyError("Rod Crafting", "Remote RF/RodCraftingMinigameClick tidak ditemukan!")
                 return { Passed = false, Score = 0 }
             end
 
             local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
             local rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
             if not rcg then
+                NotifyError("Rod Crafting", "GUI RodCraftingGame tidak ditemukan!")
                 return { Passed = false, Score = 0 }
             end
 
@@ -18872,7 +18896,7 @@ if MainTab then
             local labelPrefix = (groupIdx == 2) and "Tribunal" or "Withering"
             local duration = tonumber(payload.DurationSeconds) or (sharedCfg and sharedCfg.DurationSeconds) or 25
             local startDelay = tonumber(payload.StartDelaySeconds) or (sharedCfg and sharedCfg.StartDelaySeconds) or 0.35
-            local minClickGap = math.max((sharedCfg and tonumber(sharedCfg.MinimumClickInterval)) or 0.08, 0.085)
+            local minClickGap = math.max((sharedCfg and tonumber(sharedCfg.MinimumClickInterval)) or 0.08, 0.09)
             local startedAt = tonumber(payload.StartedAt) or Workspace:GetServerTimeNow()
             local deadline = Workspace:GetServerTimeNow() + duration
 
@@ -18965,12 +18989,12 @@ if MainTab then
             end)
 
             local barIdx = 1
-            local estOneWay = getOneWayLatency()
+            local estOneWay = getOneWayLatency() + 0.015
             local lastClickAt = 0
             local scoreSum = 0
             local passed = false
             local finalScore = 0
-            local rejectCount = 0
+            local lastRejectReason = nil
 
             local cdLbl = overlay and overlay:FindFirstChild("Countdown") and overlay.Countdown:FindFirstChild("Label")
             local visConn = RunService.RenderStepped:Connect(function()
@@ -19004,12 +19028,12 @@ if MainTab then
 
             updateCraftStatusUI(string.format("%s 0/%d", labelPrefix, barCount))
 
-            local okLoop = pcall(function()
-                local minShowUntil = Workspace:GetServerTimeNow() + 0.35
+            local okLoop, loopErr = pcall(function()
+                local minShowUntil = Workspace:GetServerTimeNow() + math.max(0.55, startDelay + 0.15)
                 while myToken == CraftAutoState.BarToken
                     and isBarModeActive(barCount)
-                    and Workspace:GetServerTimeNow() < (deadline - 0.03)
-                    and barIdx <= (barCount + 2) do
+                    and Workspace:GetServerTimeNow() < (deadline - 0.08)
+                    and barIdx <= barCount do
 
                     local now = Workspace:GetServerTimeNow()
                     local minSend = math.max(now, lastClickAt + minClickGap, minShowUntil)
@@ -19019,8 +19043,8 @@ if MainTab then
                         local sendAt = computePerfectBarSendTime(startedAt, bar, minSend, estOneWay, deadline, barsLeft, barIdx == 1, startDelay, sharedCfg)
                         while myToken == CraftAutoState.BarToken and isBarModeActive(barCount) and Workspace:GetServerTimeNow() < sendAt do
                             local rem = sendAt - Workspace:GetServerTimeNow()
-                            if rem > 0.03 then
-                                task.wait(math.min(rem - 0.02, 0.12))
+                            if rem > 0.035 then
+                                task.wait(math.min(rem - 0.025, 0.12))
                             else
                                 RunService.RenderStepped:Wait()
                             end
@@ -19037,17 +19061,17 @@ if MainTab then
                     local reqSlot = barIdx
                     local t0 = Workspace:GetServerTimeNow()
                     lastClickAt = t0
-                    local okC, res = invokeRemoteBounded(rfClick, 3.5, function()
+                    local okC, res = invokeRemoteBounded(rfClick, 4.5, function()
                         return myToken ~= CraftAutoState.BarToken or not isBarModeActive(barCount)
                     end, reqSlot)
                     local rtt = Workspace:GetServerTimeNow() - t0
-                    if okC and rtt > 0.002 and rtt < 1.0 then
-                        estOneWay = estOneWay * 0.35 + math.clamp(rtt * 0.5, 0.008, 0.22) * 0.65
+                    if okC and rtt > 0.002 and rtt < 1.2 then
+                        estOneWay = estOneWay * 0.35 + math.clamp(rtt * 0.5, 0.01, 0.25) * 0.65
                     end
 
                     if okC and type(res) == "table" then
                         if res.Accepted then
-                            rejectCount = 0
+                            lastRejectReason = nil
                             local clickScore = tonumber(res.ClickScore) or 1
                             scoreSum = scoreSum + clickScore
                             pcall(function()
@@ -19114,21 +19138,27 @@ if MainTab then
                                 updateCraftStatusUI("Completed")
                                 break
                             end
-                            rejectCount = rejectCount + 1
+                            lastRejectReason = tostring(res.Reason or res.Message or "Rejected")
+                            updateCraftStatusUI(string.format("%s Retry %d (%s)", labelPrefix, barIdx, lastRejectReason))
                             if tonumber(res.NextBarIndex) then barIdx = tonumber(res.NextBarIndex) end
                             if tonumber(res.NextStartedAt) then startedAt = tonumber(res.NextStartedAt) end
-                            if rejectCount >= 12 then break end
-                            task.wait(0.10)
+                            task.wait(0.18)
                         end
                     else
-                        rejectCount = rejectCount + 1
-                        if rejectCount >= 8 then break end
-                        task.wait(0.10)
+                        lastRejectReason = okC and tostring(res) or "Remote timeout/error"
+                        updateCraftStatusUI(string.format("%s Wait %d", labelPrefix, barIdx))
+                        task.wait(0.18)
                     end
                 end
             end)
 
             if visConn then pcall(function() visConn:Disconnect() end) end
+            if not okLoop and loopErr then
+                NotifyError("Rod Crafting", "Error bar minigame: " .. tostring(loopErr))
+            elseif lastRejectReason and barIdx <= barCount and not passed then
+                NotifyWarning("Rod Crafting", labelPrefix .. " belum selesai: " .. tostring(lastRejectReason))
+            end
+
             if myToken == CraftAutoState.BarToken and isBarModeActive(barCount) then
                 task.wait(0.35)
             end
@@ -19173,36 +19203,222 @@ if MainTab then
             return { Passed = passed, Score = finalScore }
         end
 
+        local function setQuantumMinimizedForMinigame(shouldHide)
+            pcall(function()
+                if not Window or not Window.Minimize then return end
+                if shouldHide then
+                    if not Window.Minimized then
+                        CraftAutoState.AutoHiddenWindow = true
+                        Window:Minimize()
+                    end
+                elseif CraftAutoState.AutoHiddenWindow then
+                    CraftAutoState.AutoHiddenWindow = false
+                    if Window.Minimized then
+                        Window:Minimize()
+                    end
+                end
+            end)
+        end
+
+        local function driveVisibleRodCraftingOnOrig(payload, origFn, a1, a2, ...)
+            local barCount = tonumber(payload.BarCount) or (type(payload.Bars) == "table" and #payload.Bars) or 4
+            local groupIdx = (barCount >= 5) and 2 or 1
+            local labelPrefix = (groupIdx == 2) and "Tribunal" or "Withering"
+            local names = (groupIdx == 1) and { "1", "3", "5", "7" } or { "1", "2", "3", "4", "5", "6", "7", "8" }
+            local duration = tonumber(payload.DurationSeconds) or 25
+
+            local existingFns = {}
+            if type(getconnections) == "function" then
+                for _, c in ipairs(getconnections(UserInputService.InputBegan)) do
+                    if c.Function then existingFns[c.Function] = true end
+                end
+            end
+
+            setQuantumMinimizedForMinigame(true)
+            updateCraftStatusUI(string.format("%s 0/%d", labelPrefix, barCount))
+
+            local botDone = false
+            task.spawn(function()
+                local targetFn = nil
+                local deadlineFind = os.clock() + 2.0
+                while not botDone and not targetFn and os.clock() < deadlineFind do
+                    if type(getconnections) == "function" then
+                        for _, c in ipairs(getconnections(UserInputService.InputBegan)) do
+                            if c.Function and not existingFns[c.Function] then
+                                targetFn = c.Function
+                                break
+                            end
+                        end
+                    end
+                    if not targetFn then RunService.Heartbeat:Wait() end
+                end
+                if not targetFn or botDone then return end
+
+                local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                local rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
+                if not rcg then return end
+
+                local mainFrame = rcg:FindFirstChild("Main")
+                local groupBars = {}
+                if mainFrame then
+                    for _, nm in ipairs(names) do
+                        table.insert(groupBars, mainFrame:FindFirstChild(nm))
+                    end
+                end
+
+                local playStart = os.clock()
+                local endAt = playStart + duration + 2.0
+                local fakeInput = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Space }
+
+                while not botDone and rcg and rcg.Parent and not rcg.Enabled and (os.clock() - playStart) < 2.5 do
+                    RunService.Heartbeat:Wait()
+                end
+
+                local gu = getupvalues or debug.getupvalues
+                local function isInputReady()
+                    if (os.clock() - playStart) < 2.05 then
+                        return false
+                    end
+                    if type(gu) == "function" then
+                        local okG, uvs = pcall(gu, targetFn)
+                        if okG and type(uvs) == "table" then
+                            for _, uv in pairs(uvs) do
+                                if uv == 0 then
+                                    return false
+                                end
+                            end
+                            return true
+                        end
+                    end
+                    return (os.clock() - playStart) >= 2.45
+                end
+
+                local lastBarIdx = nil
+                local prevPos = nil
+                local prevClock = os.clock()
+                local lastFireAt = 0
+                local completedBars = 0
+
+                while not botDone and rcg and rcg.Parent and rcg.Enabled and isBarModeActive(barCount) and os.clock() < endAt do
+                    local dt = math.max(os.clock() - prevClock, 0.001)
+                    prevClock = os.clock()
+
+                    local activeIdx = nil
+                    for i = 1, #groupBars do
+                        local bf = groupBars[i]
+                        if bf and bf:FindFirstChild("BoostAmount") and bf.BoostAmount.Visible then
+                            activeIdx = i
+                            break
+                        end
+                    end
+
+                    if activeIdx ~= lastBarIdx then
+                        if lastBarIdx and activeIdx and activeIdx > lastBarIdx then
+                            completedBars = activeIdx - 1
+                            updateCraftStatusUI(string.format("%s %d/%d", labelPrefix, completedBars, barCount))
+                        end
+                        lastBarIdx = activeIdx
+                        prevPos = nil
+                    end
+
+                    if activeIdx and groupBars[activeIdx] then
+                        local cg = groupBars[activeIdx]:FindFirstChild("CanvasGroup")
+                        local inner = cg and cg:FindFirstChild("InnerBar")
+                        if inner then
+                            local pos = inner.Size.Y.Scale
+                            local vel = prevPos and ((pos - prevPos) / dt) or 0
+                            prevPos = pos
+
+                            if isInputReady() and (os.clock() - lastFireAt) >= 0.35 then
+                                local oneWay = getOneWayLatency() + 0.015
+                                local predPos = pos + vel * oneWay
+                                local isPeak = (vel >= 0 and pos >= 0.68 and predPos >= 0.91)
+                                    or (pos >= 0.88 and predPos >= 0.82)
+                                if isPeak then
+                                    lastFireAt = os.clock()
+                                    task.spawn(targetFn, fakeInput, false)
+                                end
+                            end
+                        end
+                    end
+
+                    RunService.RenderStepped:Wait()
+                end
+            end)
+
+            local res = origFn(a1, a2, ...)
+            botDone = true
+            setQuantumMinimizedForMinigame(false)
+            if type(res) == "table" and type(res.Score) == "number" then
+                CraftAutoState.LastResult = string.format("%s %d%%", labelPrefix, math.round(math.clamp(res.Score, 0, 1) * 100))
+            end
+            updateCraftStatusUI(anyCraftEnabled() and "Armed" or "Idle")
+            return res
+        end
+
+        local function attachRodControllerTable(ctrl)
+            if type(ctrl) ~= "table" or type(ctrl.Play) ~= "function" then return end
+            if not CraftAutoState.WitherOrigPlay then
+                CraftAutoState.WitherOrigPlay = ctrl.Play
+                CraftAutoState.WitherCtrl = ctrl
+            end
+            if not ctrl._qhPlayWrapped then
+                local origPlay = ctrl._qhOrigPlay or ctrl.Play
+                ctrl._qhOrigPlay = origPlay
+                ctrl._qhPlayWrapped = true
+                ctrl.Play = function(a1, a2, ...)
+                    local payload = (type(a2) == "table" and a2) or (type(a1) == "table" and a1) or nil
+                    local bc = (payload and (tonumber(payload.BarCount) or (type(payload.Bars) == "table" and #payload.Bars))) or 4
+                    if payload and isBarModeActive(bc) then
+                        if type(getconnections) == "function" then
+                            return driveVisibleRodCraftingOnOrig(payload, origPlay, a1, a2, ...)
+                        end
+                        return runNativeBarCraftSession(payload)
+                    end
+                    return origPlay(a1, a2, ...)
+                end
+            end
+        end
+
         local function syncRodBarCraftHook()
             local anyBarEnabled = CraftAutoState.Withering or CraftAutoState.Tribunal
             pcall(function()
                 local ctrlFolder = ReplicatedStorage:FindFirstChild("Controllers")
                 local mod = ctrlFolder and ctrlFolder:FindFirstChild("RodCraftingMinigameController")
-                if not mod or not mod:IsA("ModuleScript") then return end
-                local ok, ctrl = pcall(require, mod)
-                if not ok or type(ctrl) ~= "table" then return end
-
-                if anyBarEnabled then
-                    if not CraftAutoState.WitherOrigPlay and type(ctrl.Play) == "function" then
-                        CraftAutoState.WitherOrigPlay = ctrl.Play
-                        CraftAutoState.WitherCtrl = ctrl
-                    end
-                    ctrl.Play = function(a1, a2, ...)
-                        local payload = (type(a2) == "table" and a2) or (type(a1) == "table" and a1) or nil
-                        local bc = (payload and (tonumber(payload.BarCount) or (type(payload.Bars) == "table" and #payload.Bars))) or 4
-                        if payload and isBarModeActive(bc) then
-                            return runNativeBarCraftSession(payload)
-                        elseif CraftAutoState.WitherOrigPlay then
-                            return CraftAutoState.WitherOrigPlay(a1, a2, ...)
+                if mod and mod:IsA("ModuleScript") then
+                    local ok, ctrl = pcall(require, mod)
+                    if ok and type(ctrl) == "table" then
+                        if anyBarEnabled then
+                            attachRodControllerTable(ctrl)
+                        elseif ctrl._qhPlayWrapped and ctrl._qhOrigPlay then
+                            ctrl.Play = ctrl._qhOrigPlay
+                            ctrl._qhPlayWrapped = nil
                         end
-                        return { Passed = false, Score = 0 }
                     end
-                else
+                end
+                if type(getconnections) == "function" and type(getupvalues or debug.getupvalues) == "function" then
+                    local rePlayRod = GetServerRemote("RE/PlayRodCraftingMinigame") or (net and net:FindFirstChild("RE/PlayRodCraftingMinigame"))
+                    if rePlayRod and rePlayRod:IsA("RemoteEvent") then
+                        local gu = getupvalues or debug.getupvalues
+                        for _, conn in ipairs(getconnections(rePlayRod.OnClientEvent)) do
+                            if conn.Function then
+                                for _, uv in pairs(gu(conn.Function)) do
+                                    if type(uv) == "table" and type(uv.Play) == "function" then
+                                        if anyBarEnabled then
+                                            attachRodControllerTable(uv)
+                                        elseif uv._qhPlayWrapped and uv._qhOrigPlay then
+                                            uv.Play = uv._qhOrigPlay
+                                            uv._qhPlayWrapped = nil
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                if not anyBarEnabled then
                     CraftAutoState.BarToken = (CraftAutoState.BarToken or 0) + 1
                     CraftAutoState.BarBusy = false
-                    if CraftAutoState.WitherCtrl and CraftAutoState.WitherOrigPlay then
-                        CraftAutoState.WitherCtrl.Play = CraftAutoState.WitherOrigPlay
-                    end
                 end
             end)
             updateCraftStatusUI(anyCraftEnabled() and "Armed" or "Idle")
@@ -19257,17 +19473,18 @@ if MainTab then
 
                     local relT
                     if type(note.Length) == "number" and note.Length > 0 then
-                        relT = math.max(pressT + 0.010, note.Time + note.Length + 0.005)
+                        relT = math.max(pressT + 0.010, note.Time + note.Length + 0.008)
                         if nextTime and relT >= nextTime then
-                            relT = math.max(pressT + 0.008, nextTime - 0.004)
+                            relT = math.max(pressT + 0.008, nextTime - 0.006)
                         end
                     else
-                        local tapDur = 0.018
-                        local midNext = nextTime and ((pressT + nextTime) * 0.5) or (pressT + tapDur)
+                        local gapNext = nextTime and (nextTime - pressT) or 0.5
+                        local tapDur = (gapNext >= 0.25) and 0.055 or ((gapNext >= 0.12) and 0.025 or 0.014)
+                        local midNext = nextTime and (pressT + math.max(0.004, gapNext - 0.018)) or (pressT + tapDur)
                         relT = math.max(pressT + 0.004, math.min(pressT + tapDur, midNext))
                     end
                     prevRelT = relT
-                    table.insert(events, { Time = relT, Lane = lane, Down = false })
+                    table.insert(events, { Time = relT, Lane = lane, Down = false, IsHoldEnd = (type(note.Length) == "number" and note.Length > 0) })
                 end
             end
 
@@ -19368,28 +19585,35 @@ if MainTab then
                     end
 
                     local ev = events[idx]
+                    local leadSec = ev.Down and 0.012 or (ev.IsHoldEnd and -0.002 or 0.002)
                     local diff = ev.Time - liveSongPos
 
-                    if diff > 0.001 then
-                        if diff > 0.025 then
+                    if diff > leadSec then
+                        if diff > 0.055 then
                             if cfg and cfg.OnProgress and (os.clock() - lastStatusAt) >= 0.6 then
                                 lastStatusAt = os.clock()
                                 cfg.OnProgress(math.floor((idx - 1) / 2), totalNotes)
                             end
-                            task.wait(math.min(diff - 0.018, 0.12))
+                            task.wait(math.min(diff - 0.04, 0.10))
                         else
                             RunService.RenderStepped:Wait()
                         end
                     else
-                        local clkNow = os.clock()
-                        while #inputTimes > 0 and (clkNow - inputTimes[1]) >= 1.0 do
-                            table.remove(inputTimes, 1)
-                        end
+                        local stalled = false
+                        while idx <= totalEv do
+                            local clkNow = os.clock()
+                            while #inputTimes > 0 and (clkNow - inputTimes[1]) >= 1.02 do
+                                table.remove(inputTimes, 1)
+                            end
+                            if #inputTimes >= 39 then
+                                stalled = true
+                                break
+                            end
 
-                        while idx <= totalEv and #inputTimes < 38 do
                             local cur = events[idx]
+                            local curLead = cur.Down and 0.012 or (cur.IsHoldEnd and -0.002 or 0.002)
                             local nowPos = tonumber(laneObj.GetTime()) or (Workspace:GetServerTimeNow() - startAt)
-                            if nowPos + 0.001 < cur.Time then
+                            if nowPos + curLead < cur.Time then
                                 break
                             end
 
@@ -19397,8 +19621,8 @@ if MainTab then
                             if exactSongTime < nowPos - 0.90 then
                                 exactSongTime = nowPos
                             end
-                            if exactSongTime > nowPos + 0.08 then
-                                exactSongTime = nowPos + 0.08
+                            if exactSongTime > nowPos + 0.085 then
+                                exactSongTime = nowPos + 0.085
                             end
                             prevSentSongTime = exactSongTime
                             heldLanes[cur.Lane] = cur.Down and true or nil
@@ -19418,8 +19642,8 @@ if MainTab then
                             lastStatusAt = os.clock()
                             cfg.OnProgress(math.floor((idx - 1) / 2), totalNotes)
                         end
-                        if idx <= totalEv and #inputTimes >= 38 then
-                            RunService.RenderStepped:Wait()
+                        if stalled and idx <= totalEv then
+                            RunService.Heartbeat:Wait()
                         end
                     end
                 end
@@ -19464,6 +19688,7 @@ if MainTab then
             IsActive = function() return CraftAutoState.Voidspire or CraftAutoState.Tribunal end,
             OnStart = function(sid, totalNotes)
                 CraftAutoState.VoidBusy = true
+                setQuantumMinimizedForMinigame(true)
                 local nm = (LocalPlayer and LocalPlayer:GetAttribute("LocationName") == "Throne Room" and CraftAutoState.Tribunal) and "Tribunal" or "Voidspire"
                 NotifyInfo(nm, string.format("Auto Perfect aktif - %d notes", totalNotes))
                 updateCraftStatusUI(string.format("%s 0/%d", nm, totalNotes))
@@ -19474,6 +19699,7 @@ if MainTab then
             end,
             OnFinish = function(_, finalResult)
                 CraftAutoState.VoidBusy = false
+                setQuantumMinimizedForMinigame(false)
                 local nm = (LocalPlayer and LocalPlayer:GetAttribute("LocationName") == "Throne Room" and CraftAutoState.Tribunal) and "Tribunal" or "Voidspire"
                 if finalResult and type(finalResult.Accuracy) == "number" then
                     CraftAutoState.LastResult = string.format("%s %.0f%%", nm, finalResult.Accuracy * 100)
@@ -19509,6 +19735,25 @@ if MainTab then
 
         _G._QH_InstallRhythmPlayHook = function()
             pcall(function()
+                local function wrapRhythmControllerTable(c)
+                    if type(c) ~= "table" or c._qhPlayHooked or type(c.Play) ~= "function" then return end
+                    c._qhOrigPlay = c.Play
+                    c._qhPlayHooked = true
+                    c.Play = function(a1, a2, ...)
+                        local payload = (type(a2) == "table" and a2) or (type(a1) == "table" and a1) or nil
+                        if payload then
+                            _G._QH_LastRhythmPayload = payload
+                            local selectedCfg = selectRhythmConfigForPayload(payload)
+                            if selectedCfg then
+                                _G._QH_PendingRhythm = { Payload = payload, Config = selectedCfg }
+                            else
+                                _G._QH_PendingRhythm = nil
+                            end
+                        end
+                        return c._qhOrigPlay(a1, a2, ...)
+                    end
+                end
+
                 local ctrl, li = getRhythmControllerAndLaneClass()
                 if li then
                     if not li._qhOrigNew and type(li.new) == "function" then
@@ -19554,20 +19799,39 @@ if MainTab then
                     end
                 end
 
-                if ctrl and not ctrl._qhOrigPlay and type(ctrl.Play) == "function" then
-                    ctrl._qhOrigPlay = ctrl.Play
-                    ctrl.Play = function(a1, a2, ...)
-                        local payload = (type(a2) == "table" and a2) or (type(a1) == "table" and a1) or nil
-                        if payload then
-                            _G._QH_LastRhythmPayload = payload
-                            local selectedCfg = selectRhythmConfigForPayload(payload)
-                            if selectedCfg then
-                                _G._QH_PendingRhythm = { Payload = payload, Config = selectedCfg }
-                            else
-                                _G._QH_PendingRhythm = nil
+                wrapRhythmControllerTable(ctrl)
+
+                if type(getconnections) == "function" and type(getupvalues or debug.getupvalues) == "function" then
+                    local rePlayRhy = GetServerRemote("RE/RhythmMinigamePlay") or (net and net:FindFirstChild("RE/RhythmMinigamePlay"))
+                    if rePlayRhy and rePlayRhy:IsA("RemoteEvent") then
+                        local gu = getupvalues or debug.getupvalues
+                        for _, conn in ipairs(getconnections(rePlayRhy.OnClientEvent)) do
+                            if conn.Function then
+                                for _, uv in pairs(gu(conn.Function)) do
+                                    if type(uv) == "table" and type(uv.Play) == "function" then
+                                        wrapRhythmControllerTable(uv)
+                                    end
+                                end
                             end
                         end
-                        return ctrl._qhOrigPlay(a1, a2, ...)
+                    end
+                end
+
+                if not _G._QH_ReRhythmPlayBound then
+                    local rePlayRhy = GetServerRemote("RE/RhythmMinigamePlay") or (net and net:FindFirstChild("RE/RhythmMinigamePlay"))
+                    if rePlayRhy and rePlayRhy:IsA("RemoteEvent") then
+                        _G._QH_ReRhythmPlayBound = true
+                        rePlayRhy.OnClientEvent:Connect(function(payload)
+                            if type(payload) == "table" then
+                                _G._QH_LastRhythmPayload = payload
+                                local selectedCfg = selectRhythmConfigForPayload(payload)
+                                if selectedCfg then
+                                    _G._QH_PendingRhythm = { Payload = payload, Config = selectedCfg }
+                                else
+                                    _G._QH_PendingRhythm = nil
+                                end
+                            end
+                        end)
                     end
                 end
             end)
@@ -19665,11 +19929,371 @@ if MainTab then
         })
 
         task.defer(function()
+            syncRodBarCraftHook()
             if type(_G._QH_InstallRhythmPlayHook) == "function" then
                 _G._QH_InstallRhythmPlayHook()
             end
             updateCraftStatusUI()
         end)
+    end)
+end
+
+if MainTab then
+    pcall(function()
+        local Section_MainTab_CharmCrafting = MainTab:AddSection("Charm Crafting", "rbxassetid://10723376114")
+
+        local FALLBACK_CHARMS = {
+            { Id = 5,  Name = "Hook Charm",   Summary = "Rope x3" },
+            { Id = 10, Name = "Coral Charm",  Summary = "Rope x4" },
+            { Id = 1,  Name = "Winged Charm", Summary = "Rope x2, Driftwood x1" },
+            { Id = 4,  Name = "Anchor Charm", Summary = "Pyrafruit Relic x1, Embercrux x1" },
+            { Id = 2,  Name = "Oculus Charm", Summary = "Veilshard x2, Cave Crystal x1, Embercrux x1, Pyrafruit Relic x1" },
+        }
+
+        local CharmCraftState = {
+            Running = false,
+            Busy = false,
+            SelectedName = "Hook Charm",
+            DelaySec = 0.35,
+            TargetCount = 0,
+            CraftedCount = 0,
+            Status = "Idle",
+            Thread = nil,
+            Catalog = nil,
+            ByName = {},
+        }
+
+        local function formatIngredientsList(ingList)
+            if type(ingList) ~= "table" then return "-" end
+            local parts = {}
+            for _, ing in ipairs(ingList) do
+                if type(ing) == "table" and ing.Identifier then
+                    table.insert(parts, string.format("%s x%d", tostring(ing.Identifier), tonumber(ing.Quantity) or 1))
+                end
+            end
+            return #parts > 0 and table.concat(parts, ", ") or "-"
+        end
+
+        local function getCraftingItemsMod()
+            local sh = ReplicatedStorage:FindFirstChild("Shared")
+            local mod = sh and sh:FindFirstChild("CraftingItems")
+            if mod and mod:IsA("ModuleScript") then
+                local ok, tbl = pcall(require, mod)
+                if ok and type(tbl) == "table" then return tbl end
+            end
+            return nil
+        end
+
+        local function getDataReplion()
+            local pkgs = ReplicatedStorage:FindFirstChild("Packages")
+            local rMod = pkgs and pkgs:FindFirstChild("Replion")
+            if rMod and rMod:IsA("ModuleScript") then
+                local ok, rep = pcall(require, rMod)
+                if ok and rep and rep.Client and type(rep.Client.GetReplion) == "function" then
+                    local okD, dataRep = pcall(function() return rep.Client:GetReplion("Data") end)
+                    if okD and dataRep then return dataRep end
+                end
+            end
+            return nil
+        end
+
+        local function buildCharmCatalog()
+            local list = {}
+            local byName = {}
+            local ci = getCraftingItemsMod()
+            if ci and type(ci.Items) == "table" then
+                for keyId, item in pairs(ci.Items) do
+                    if type(item) == "table" and item.Type == "Charms" then
+                        local cid = tonumber(item.Id) or tonumber(keyId)
+                        local nm = tostring(item.DisplayName or item.Name or ("Charm #" .. tostring(cid)))
+                        if cid then
+                            local entry = {
+                                Id = cid,
+                                Name = nm,
+                                Summary = formatIngredientsList(item.Ingredients),
+                                RequiredQuest = item.RequiredQuest,
+                                RequiredQuests = item.RequiredQuests,
+                                ActiveLocation = item.ActiveLocation,
+                            }
+                            table.insert(list, entry)
+                            byName[nm] = entry
+                        end
+                    end
+                end
+                table.sort(list, function(a, b) return a.Id < b.Id end)
+            end
+
+            if #list == 0 then
+                for _, item in ipairs(FALLBACK_CHARMS) do
+                    table.insert(list, item)
+                    byName[item.Name] = item
+                end
+            end
+
+            CharmCraftState.Catalog = list
+            CharmCraftState.ByName = byName
+            return list
+        end
+
+        buildCharmCatalog()
+        local charmNames = {}
+        for _, entry in ipairs(CharmCraftState.Catalog) do
+            table.insert(charmNames, entry.Name)
+        end
+        if not CharmCraftState.ByName[CharmCraftState.SelectedName] and charmNames[1] then
+            CharmCraftState.SelectedName = charmNames[1]
+        end
+
+        local function verifyCharmIngredients(entry)
+            if not entry then return false, "Recipe invalid" end
+            local ci = getCraftingItemsMod()
+            local dataRep = getDataReplion()
+            if ci and dataRep and type(ci.SecureVerify) == "function" then
+                local okV, hasAll = pcall(function()
+                    local v = ci:SecureVerify(dataRep, entry.Id)
+                    return v
+                end)
+                if okV then
+                    if hasAll == true then
+                        return true, "Ready"
+                    end
+                    return false, "Bahan kurang"
+                end
+            end
+            return true, "Unknown"
+        end
+
+        local CharmCraftParagraph = Section_MainTab_CharmCrafting:AddParagraph({
+            Title = "Charm Crafting Status",
+            Content = "Charm          : -\nBahan          : -\nKesiapan       : -\nCrafted        : 0\nStatus         : Idle"
+        })
+
+        local function updateCharmCraftUI(statusText)
+            if statusText then CharmCraftState.Status = statusText end
+            local entry = CharmCraftState.ByName[CharmCraftState.SelectedName]
+            local readyOk, readyText = verifyCharmIngredients(entry)
+            if not entry then readyText = "-" end
+            local targetStr = (CharmCraftState.TargetCount > 0)
+                and string.format("%d / %d", CharmCraftState.CraftedCount, CharmCraftState.TargetCount)
+                or tostring(CharmCraftState.CraftedCount)
+            pcall(function()
+                SafeUpdateParagraph(CharmCraftParagraph, string.format(
+                    "Charm          : %s\nBahan          : %s\nKesiapan       : %s\nCrafted        : %s\nStatus         : %s",
+                    tostring(entry and entry.Name or CharmCraftState.SelectedName),
+                    tostring(entry and entry.Summary or "-"),
+                    tostring(readyOk and "Ready" or readyText),
+                    targetStr,
+                    tostring(CharmCraftState.Status)
+                ))
+            end)
+        end
+
+        local function getCraftingRemotes()
+            local rfStart = GetServerRemote("RF/StartCrafting") or (net and net:FindFirstChild("RF/StartCrafting"))
+            local rfConfirm = GetServerRemote("RF/ConfirmCrafting") or (net and net:FindFirstChild("RF/ConfirmCrafting"))
+            local rfCancel = GetServerRemote("RF/CancelCrafting") or (net and net:FindFirstChild("RF/CancelCrafting"))
+            return rfStart, rfConfirm, rfCancel
+        end
+
+        local function safeCancelCrafting(rfCancel)
+            if rfCancel then
+                pcall(function() rfCancel:InvokeServer() end)
+            end
+        end
+
+        local function executeSingleCharmCraft(entry)
+            if not entry then return false, "Charm belum dipilih" end
+            local rfStart, rfConfirm, rfCancel = getCraftingRemotes()
+            if not rfStart or not rfConfirm then
+                return false, "Remote crafting tidak ditemukan"
+            end
+
+            local hasAll, reason = verifyCharmIngredients(entry)
+            if not hasAll then
+                return false, reason
+            end
+
+            local okS, startRes, startErr = pcall(function()
+                return rfStart:InvokeServer(entry.Id)
+            end)
+            if not okS or not startRes then
+                safeCancelCrafting(rfCancel)
+                return false, tostring(startErr or startRes or "StartCrafting ditolak")
+            end
+
+            task.wait(0.08)
+
+            local okC, confirmRes, confirmErr = pcall(function()
+                return rfConfirm:InvokeServer()
+            end)
+            if not okC or not confirmRes then
+                safeCancelCrafting(rfCancel)
+                return false, tostring(confirmErr or confirmRes or "ConfirmCrafting gagal")
+            end
+
+            return true, "Berhasil"
+        end
+
+        local function stopAutoCraftCharm(reason)
+            CharmCraftState.Running = false
+            local _, _, rfCancel = getCraftingRemotes()
+            safeCancelCrafting(rfCancel)
+            if reason then
+                updateCharmCraftUI(reason)
+            else
+                updateCharmCraftUI("Idle")
+            end
+            pcall(function()
+                if Fluent and Fluent.Options and Fluent.Options.Toggle_AutoCraftCharm
+                    and Fluent.Options.Toggle_AutoCraftCharm.Value then
+                    Fluent.Options.Toggle_AutoCraftCharm:SetValue(false)
+                end
+            end)
+        end
+
+        Section_MainTab_CharmCrafting:AddDropdown("Dropdown_AutoCraftCharmTarget", {
+            Title = "Pilih Charm",
+            Description = "Pilih jenis Charm yang ingin di-craft otomatis",
+            Values = charmNames,
+            Multi = false,
+            Default = CharmCraftState.SelectedName,
+            Callback = function(val)
+                if type(val) == "string" and val ~= "" then
+                    CharmCraftState.SelectedName = val
+                end
+                updateCharmCraftUI()
+            end
+        })
+
+        Section_MainTab_CharmCrafting:AddSlider("Slider_AutoCraftCharmCount", {
+            Title = "Target Craft Count",
+            Description = "Jumlah charm yang dibuat (0 = craft terus sampai bahan habis)",
+            Default = 0,
+            Min = 0,
+            Max = 100,
+            Rounding = 0,
+            Callback = function(val)
+                CharmCraftState.TargetCount = math.max(0, math.floor(tonumber(val) or 0))
+                updateCharmCraftUI()
+            end
+        })
+
+        Section_MainTab_CharmCrafting:AddSlider("Slider_AutoCraftCharmDelay", {
+            Title = "Craft Delay (s)",
+            Description = "Jeda antar craft dalam detik agar sinkron dengan inventory",
+            Default = 0.35,
+            Min = 0.15,
+            Max = 2.0,
+            Rounding = 2,
+            Callback = function(val)
+                CharmCraftState.DelaySec = math.clamp(tonumber(val) or 0.35, 0.15, 2.0)
+            end
+        })
+
+        Section_MainTab_CharmCrafting:AddToggle("Toggle_AutoCraftCharm", {
+            Title = "Auto Craft Charm",
+            Description = "Otomatis Start dan Confirm crafting Charm pilihanmu sampai target atau bahan habis",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                if val then
+                    if CharmCraftState.Running then return end
+                    CharmCraftState.Running = true
+                    CharmCraftState.CraftedCount = 0
+                    updateCharmCraftUI("Running")
+                    NotifySuccess("Charm Crafting", "Auto Craft " .. tostring(CharmCraftState.SelectedName) .. " dimulai!")
+
+                    CharmCraftState.Thread = task.spawn(function()
+                        local failStreak = 0
+                        while CharmCraftState.Running do
+                            local entry = CharmCraftState.ByName[CharmCraftState.SelectedName]
+                            if not entry then
+                                stopAutoCraftCharm("Recipe tidak ditemukan")
+                                NotifyError("Charm Crafting", "Resep Charm tidak ditemukan!")
+                                break
+                            end
+
+                            if CharmCraftState.TargetCount > 0 and CharmCraftState.CraftedCount >= CharmCraftState.TargetCount then
+                                local doneCount = CharmCraftState.CraftedCount
+                                stopAutoCraftCharm("Selesai")
+                                NotifySuccess("Charm Crafting", string.format("Selesai! Berhasil craft %d %s.", doneCount, entry.Name))
+                                break
+                            end
+
+                            CharmCraftState.Busy = true
+                            updateCharmCraftUI("Crafting " .. entry.Name)
+                            local ok, msg = executeSingleCharmCraft(entry)
+                            CharmCraftState.Busy = false
+
+                            if not CharmCraftState.Running then break end
+
+                            if ok then
+                                failStreak = 0
+                                CharmCraftState.CraftedCount = CharmCraftState.CraftedCount + 1
+                                updateCharmCraftUI("Success #" .. tostring(CharmCraftState.CraftedCount))
+                                if CharmCraftState.TargetCount > 0 and CharmCraftState.CraftedCount >= CharmCraftState.TargetCount then
+                                    local doneCount = CharmCraftState.CraftedCount
+                                    stopAutoCraftCharm("Selesai")
+                                    NotifySuccess("Charm Crafting", string.format("Selesai! Berhasil craft %d %s.", doneCount, entry.Name))
+                                    break
+                                end
+                                task.wait(CharmCraftState.DelaySec)
+                            else
+                                if msg == "Bahan kurang" then
+                                    stopAutoCraftCharm("Bahan kurang")
+                                    NotifyWarning("Charm Crafting", "Bahan untuk " .. entry.Name .. " sudah habis / kurang.")
+                                    break
+                                end
+                                failStreak = failStreak + 1
+                                updateCharmCraftUI("Gagal: " .. tostring(msg))
+                                if failStreak >= 3 then
+                                    stopAutoCraftCharm("Error: " .. tostring(msg))
+                                    NotifyError("Charm Crafting", "Dihentikan karena gagal 3x: " .. tostring(msg))
+                                    break
+                                end
+                                task.wait(math.max(CharmCraftState.DelaySec, 0.5))
+                            end
+                        end
+                    end)
+                else
+                    if CharmCraftState.Running then
+                        CharmCraftState.Running = false
+                        local _, _, rfCancel = getCraftingRemotes()
+                        safeCancelCrafting(rfCancel)
+                        updateCharmCraftUI("Idle")
+                        NotifyInfo("Charm Crafting", "Auto Craft Charm dimatikan.")
+                    end
+                end
+            end
+        })
+
+        Section_MainTab_CharmCrafting:AddButton({
+            Title = "Craft Charm 1x",
+            Description = "Craft 1 buah Charm yang dipilih sekarang",
+            Callback = function()
+                if CharmCraftState.Busy then
+                    NotifyWarning("Charm Crafting", "Sedang memproses craft sebelumnya.")
+                    return
+                end
+                task.spawn(function()
+                    local entry = CharmCraftState.ByName[CharmCraftState.SelectedName]
+                    CharmCraftState.Busy = true
+                    updateCharmCraftUI("Crafting 1x...")
+                    local ok, msg = executeSingleCharmCraft(entry)
+                    CharmCraftState.Busy = false
+                    if ok then
+                        CharmCraftState.CraftedCount = CharmCraftState.CraftedCount + 1
+                        updateCharmCraftUI("Crafted 1x")
+                        NotifySuccess("Charm Crafting", "Berhasil craft 1x " .. tostring(entry and entry.Name or "Charm") .. "!")
+                    else
+                        updateCharmCraftUI("Gagal: " .. tostring(msg))
+                        NotifyWarning("Charm Crafting", "Gagal craft: " .. tostring(msg))
+                    end
+                end)
+            end
+        })
+
+        task.defer(updateCharmCraftUI)
     end)
 end
 
@@ -27115,11 +27739,20 @@ if ShopTab then
             Multi = false,
             Callback = function(val)
                 if not _uiReady then return end
-                if TM._byLabel and TM._byLabel[val] then
-                    TM.Selected = TM._byLabel[val]
+                local targetVal = val
+                if type(targetVal) == "table" then
+                    local k, v = next(targetVal)
+                    targetVal = (type(v) == "string" and v) or (type(k) == "string" and k) or nil
+                end
+                if type(targetVal) ~= "string" then
+                    UpdateMerchantStatus()
+                    return
+                end
+                if TM._byLabel and TM._byLabel[targetVal] then
+                    TM.Selected = TM._byLabel[targetVal]
                 else
-                    for _, it in ipairs(TM.Items) do
-                        if val and val:find(it.Name, 1, true) then
+                    for _, it in ipairs(TM.Items or {}) do
+                        if it.Name and targetVal:find(it.Name, 1, true) then
                             TM.Selected = it
                             break
                         end
@@ -34523,7 +35156,7 @@ pcall(function()
         end
     end
     if Window and Window.SelectTab then
-        Window:SelectTab(1)
+        Window:SelectTab(_inTradePlaza and 10 or 1)
     end
 end)
 
