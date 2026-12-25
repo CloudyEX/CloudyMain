@@ -2854,9 +2854,194 @@ function _catchFX.addVisualFishToBag(fishId, metadata)
         table.remove(_visualFishBagList, 1)
     end
     table.insert(_visualFishBagList, entry)
+    _catchFX._latestVisualEntry = entry
     ensureVisualBagHook()
+    if type(_catchFX.ensureTileHoldHook) == "function" then
+        _catchFX.ensureTileHoldHook()
+    end
+    return true, entry
+end
+
+local _heldVisualFishModel = nil
+local _heldVisualFishUUID = nil
+local _heldVisualCharConn = nil
+local _tileHoldHooked = false
+
+function _catchFX.unholdVisualFish()
+    if _heldVisualCharConn then
+        pcall(function() _heldVisualCharConn:Disconnect() end)
+        _heldVisualCharConn = nil
+    end
+    if _heldVisualFishModel then
+        pcall(function() _heldVisualFishModel:Destroy() end)
+        _heldVisualFishModel = nil
+    end
+    _heldVisualFishUUID = nil
+    local char = LocalPlayer and LocalPlayer.Character
+    if char then
+        for _, child in ipairs(char:GetChildren()) do
+            if child.Name == "!!!EQUIPPED_TOOL!!!" and child:GetAttribute("_qhVisualFish") then
+                pcall(function() child:Destroy() end)
+            end
+        end
+    end
+    pcall(function()
+        local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+        local acMod = ctrls and ctrls:FindFirstChild("AnimationController")
+        local ac = AnimationController or (acMod and require(acMod))
+        if ac and ac.StopAnimation then
+            ac:StopAnimation("HoldFish1")
+            ac:StopAnimation("HoldFish2")
+            ac:StopAnimation("HoldFish3")
+        end
+    end)
+end
+
+function _catchFX.holdVisualFish(entry)
+    if type(entry) ~= "table" or entry.Id == nil then return false end
+    local char = LocalPlayer and LocalPlayer.Character
+    if not char then return false end
+
+    local sh = ReplicatedStorage:FindFirstChild("Shared")
+    local welder = sh and sh:FindFirstChild("Welder") and require(sh.Welder)
+    local iu = ItemUtility or (sh and sh:FindFirstChild("ItemUtility") and require(sh.ItemUtility))
+    if not (welder and iu and type(welder.placeModel) == "function") then
+        return false
+    end
+
+    local itemData = nil
+    pcall(function()
+        if iu.GetItemDataFromItemType then
+            itemData = iu.GetItemDataFromItemType("Fish", entry.Id)
+        end
+        if not itemData and iu.GetItemData then
+            itemData = iu:GetItemData(entry.Id)
+        end
+    end)
+    if type(itemData) ~= "table" or type(itemData.Data) ~= "table" or itemData.Data.Type ~= "Fish" then
+        return false
+    end
+
+    local meta = {}
+    if type(entry.Metadata) == "table" then
+        for k, v in pairs(entry.Metadata) do
+            meta[k] = v
+        end
+    end
+    if meta.Weight == nil then meta.Weight = 1 end
+    local weight = tonumber(meta.Weight) or 1
+
+    _catchFX.unholdVisualFish()
+
+    local realTool = char:FindFirstChild("!!!EQUIPPED_TOOL!!!")
+    if realTool and not realTool:GetAttribute("_qhVisualFish") then
+        local uq = GetServerRemote("RE/UnequipToolFromHotbar")
+        if uq then
+            pcall(function() uq:FireServer() end)
+            task.wait(0.08)
+        end
+        if char:FindFirstChild("!!!EQUIPPED_TOOL!!!") then
+            pcall(function() char["!!!EQUIPPED_TOOL!!!"]:Destroy() end)
+        end
+    end
+
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local okPlace, model = pcall(function()
+        return welder.placeModel(itemData, {
+            character = char,
+            humanoid = hum,
+            parent = char,
+            selectedItem = {
+                Id = entry.Id,
+                UUID = entry.UUID or ("QH_VIS_" .. tostring(entry.Id)),
+                Metadata = meta,
+            },
+            weight = weight,
+            shouldWait = true,
+            applyCharacterEffects = false,
+        })
+    end)
+    if not okPlace or not model then
+        return false
+    end
+
+    pcall(function() model:SetAttribute("_qhVisualFish", true) end)
+    _heldVisualFishModel = model
+    _heldVisualFishUUID = entry.UUID
+
+    local gripVer = 1
+    if itemData.GripVersion and itemData.GripVersion >= 1 and itemData.GripVersion <= 3 then
+        gripVer = itemData.GripVersion
+    elseif weight >= 15 then
+        gripVer = 3
+    elseif weight >= 5 then
+        gripVer = 2
+    end
+
+    pcall(function()
+        local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+        local acMod = ctrls and ctrls:FindFirstChild("AnimationController")
+        local ac = AnimationController or (acMod and require(acMod))
+        if ac and ac.PlayAnimation then
+            ac:PlayAnimation("HoldFish" .. tostring(gripVer))
+        end
+    end)
+
+    _heldVisualCharConn = char.ChildAdded:Connect(function(child)
+        if child and child.Name == "!!!EQUIPPED_TOOL!!!" and not child:GetAttribute("_qhVisualFish") then
+            _catchFX.unholdVisualFish()
+        end
+    end)
     return true
 end
+
+function _catchFX.toggleHoldVisualFish(entry)
+    if type(entry) ~= "table" then return false end
+    if _heldVisualFishUUID and entry.UUID and _heldVisualFishUUID == entry.UUID and _heldVisualFishModel and _heldVisualFishModel.Parent then
+        _catchFX.unholdVisualFish()
+        return false
+    end
+    return _catchFX.holdVisualFish(entry)
+end
+
+function _catchFX.getLatestVisualFish()
+    if #_visualFishBagList > 0 then
+        return _visualFishBagList[#_visualFishBagList]
+    end
+    return _catchFX._latestVisualEntry
+end
+
+function _catchFX.ensureTileHoldHook()
+    if _tileHoldHooked then return end
+    pcall(function()
+        local ctrls = ReplicatedStorage:FindFirstChild("Controllers")
+        local invCtrl = ctrls and ctrls:FindFirstChild("InventoryController")
+        local tiMod = invCtrl and invCtrl:FindFirstChild("TileInteraction")
+        if tiMod and tiMod:IsA("ModuleScript") then
+            local okTi, ti = pcall(require, tiMod)
+            if okTi and type(ti) == "table" and type(ti.HandleInventoryClick) == "function" then
+                _tileHoldHooked = true
+                local origClick = ti.HandleInventoryClick
+                ti.HandleInventoryClick = function(self, invItem, itemData, isFavClick, ...)
+                    if type(invItem) == "table" and type(invItem.UUID) == "string" and invItem.UUID:sub(1, 7) == "QH_VIS_" then
+                        if isFavClick then
+                            invItem.Favorited = not invItem.Favorited
+                            return
+                        end
+                        _catchFX.toggleHoldVisualFish(invItem)
+                        return
+                    end
+                    return origClick(self, invItem, itemData, isFavClick, ...)
+                end
+            end
+        end
+    end)
+end
+
+task.defer(function()
+    task.wait(2.0)
+    pcall(_catchFX.ensureTileHoldHook)
+end)
 
 function _catchFX.stepBagCounters()
     local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
@@ -2868,6 +3053,8 @@ end
 function _catchFX.clearVisualFishBag()
     local prevCount = #_visualFishBagList
     table.clear(_visualFishBagList)
+    _catchFX._latestVisualEntry = nil
+    _catchFX.unholdVisualFish()
     _visualBagState.notifCur = nil
     local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
     if pg and _visualBagState.lastRealFish ~= nil then
@@ -19918,7 +20105,7 @@ if MainTab then
             local botDone = false
             task.spawn(function()
                 local targetFn = nil
-                local deadlineFind = os.clock() + 2.0
+                local deadlineFind = os.clock() + 6.0
                 while not botDone and not targetFn and os.clock() < deadlineFind do
                     if type(getconnections) == "function" then
                         for _, c in ipairs(getconnections(UserInputService.InputBegan)) do
@@ -19931,6 +20118,7 @@ if MainTab then
                     if not targetFn then RunService.Heartbeat:Wait() end
                 end
                 if not targetFn or botDone then return end
+                local fnFoundAt = os.clock()
 
                 local pgui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
                 local rcg = pgui and pgui:FindFirstChild("RodCraftingGame")
@@ -19948,27 +20136,12 @@ if MainTab then
                 local endAt = playStart + duration + 2.0
                 local fakeInput = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Space }
 
-                while not botDone and rcg and rcg.Parent and not rcg.Enabled and (os.clock() - playStart) < 2.5 do
+                while not botDone and rcg and rcg.Parent and not rcg.Enabled and (os.clock() - playStart) < 3.0 do
                     RunService.Heartbeat:Wait()
                 end
 
-                local gu = getupvalues or debug.getupvalues
                 local function isInputReady()
-                    if (os.clock() - playStart) < 2.05 then
-                        return false
-                    end
-                    if type(gu) == "function" then
-                        local okG, uvs = pcall(gu, targetFn)
-                        if okG and type(uvs) == "table" then
-                            for _, uv in pairs(uvs) do
-                                if uv == 0 then
-                                    return false
-                                end
-                            end
-                            return true
-                        end
-                    end
-                    return (os.clock() - playStart) >= 2.45
+                    return (os.clock() - fnFoundAt) >= 0.12
                 end
 
                 local lastBarIdx = nil
@@ -19976,6 +20149,7 @@ if MainTab then
                 local barFrames = 0
                 local prevClock = os.clock()
                 local lastFireAt = 0
+                local lastFiredBarIdx = 0
                 local completedBars = 0
 
                 while not botDone and rcg and rcg.Parent and rcg.Enabled and isBarModeActive(barCount) and os.clock() < endAt do
@@ -19985,9 +20159,14 @@ if MainTab then
                     local activeIdx = nil
                     for i = 1, #groupBars do
                         local bf = groupBars[i]
-                        if bf and bf:FindFirstChild("BoostAmount") and bf.BoostAmount.Visible then
-                            activeIdx = i
-                            break
+                        if bf then
+                            local ba = bf:FindFirstChild("BoostAmount")
+                            local cg = bf:FindFirstChild("CanvasGroup")
+                            local onEff = cg and cg:FindFirstChild("ON")
+                            if (ba and ba.Visible) or (onEff and onEff.Enabled) then
+                                activeIdx = i
+                                break
+                            end
                         end
                     end
 
@@ -20010,7 +20189,9 @@ if MainTab then
                             prevPos = pos
                             barFrames = barFrames + 1
 
-                            if barFrames >= 2 and isInputReady() and (os.clock() - lastFireAt) >= 0.35 then
+                            local sinceFire = os.clock() - lastFireAt
+                            local canFireBar = (activeIdx ~= lastFiredBarIdx and sinceFire >= 0.12) or (sinceFire >= 0.85)
+                            if barFrames >= 2 and isInputReady() and canFireBar then
                                 local oneWay = getOneWayLatency() + 0.015
                                 local rawPred = pos + vel * oneWay
                                 local predPos = rawPred
@@ -20041,6 +20222,7 @@ if MainTab then
 
                                 if shouldFire then
                                     lastFireAt = os.clock()
+                                    lastFiredBarIdx = activeIdx
                                     task.spawn(targetFn, fakeInput, false)
                                 end
                             end
@@ -32846,6 +33028,9 @@ if VisualTab then
         task.defer(function()
             task.wait(2.5)
             pcall(scanRareFishCatalog)
+            if _catchFX and _catchFX.ensureTileHoldHook then
+                pcall(_catchFX.ensureTileHoldHook)
+            end
         end)
     end)
 
