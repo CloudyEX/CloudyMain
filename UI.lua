@@ -257,7 +257,7 @@ local aa = {
             if typeof(gethui) == "function" then
                 local hGui = gethui()
                 local pg = _getLocalPlayerGui()
-                if typeof(hGui) == "Instance" and hGui ~= game and hGui ~= pg then
+                if typeof(hGui) == "Instance" and hGui ~= game and hGui ~= pg and not hGui:IsA("ScreenGui") then
                     if _rawCore and hGui == _rawCore then
                         targetContainer = _cloneref(hGui)
                         containerType = "CoreGui"
@@ -314,11 +314,11 @@ local aa = {
             if targetContainer and containerType == "gethui" then
                 placed = pcall(function()
                     gui.Parent = _rawGetHui or targetContainer
-                end)
+                end) and gui.Parent ~= nil
                 if not placed then
                     placed = pcall(function()
                         gui.Parent = _cloneref(targetContainer)
-                    end)
+                    end) and gui.Parent ~= nil
                 end
             end
 
@@ -366,20 +366,14 @@ local aa = {
             end
 
             if not placed then
-                local allowPg = false
                 pcall(function()
-                    allowPg = (typeof(getgenv) == "function" and getgenv().QUANTUM_ALLOW_PLAYERGUI == true)
+                    local pg = _getLocalPlayerGui() or (j and j:WaitForChild("PlayerGui", 3))
+                    if pg then
+                        containerType = "PlayerGui"
+                        gui.Parent = pg
+                        placed = (gui.Parent ~= nil)
+                    end
                 end)
-                if allowPg then
-                    pcall(function()
-                        local pg = _getLocalPlayerGui() or (j and j:WaitForChild("PlayerGui", 3))
-                        if pg then
-                            containerType = "PlayerGui"
-                            gui.Parent = pg
-                            placed = true
-                        end
-                    end)
-                end
             end
 
             return gui

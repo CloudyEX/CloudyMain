@@ -1,367 +1,4 @@
 do
-    local TweenService = game:GetService("TweenService")
-    local Players = game:GetService("Players")
-    local CoreGui = game:GetService("CoreGui")
-
-    local discordUrl = "https://discord.gg/B88SVQBmJ"
-    local guiName = "QH_FreeNoticeGate"
-
-    local function resolveGuiParent()
-        if type(gethui) == "function" then
-            local ok, ui = pcall(gethui)
-            if ok and typeof(ui) == "Instance" then
-                return ui
-            end
-        end
-        local okCore = pcall(function() return CoreGui.Name end)
-        if okCore then
-            return CoreGui
-        end
-        local lp = Players.LocalPlayer
-        return lp and lp:WaitForChild("PlayerGui", 5)
-    end
-
-    local parentGui = resolveGuiParent()
-    if parentGui then
-        for _, child in ipairs(parentGui:GetChildren()) do
-            if child.Name == guiName then
-                pcall(function() child:Destroy() end)
-            end
-        end
-
-        local screen = Instance.new("ScreenGui")
-        screen.Name = guiName
-        screen.ResetOnSpawn = false
-        screen.IgnoreGuiInset = true
-        screen.DisplayOrder = 999999
-        screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-        local backdrop = Instance.new("Frame")
-        backdrop.Size = UDim2.fromScale(1, 1)
-        backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        backdrop.BackgroundTransparency = 1
-        backdrop.BorderSizePixel = 0
-        backdrop.Parent = screen
-
-        local card = Instance.new("Frame")
-        card.AnchorPoint = Vector2.new(0.5, 0.5)
-        card.Position = UDim2.fromScale(0.5, 0.5)
-        card.Size = UDim2.fromOffset(396, 228)
-        card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        card.BackgroundTransparency = 0
-        card.BorderSizePixel = 0
-        card.ClipsDescendants = true
-        card.Parent = backdrop
-
-        local uiScale = Instance.new("UIScale")
-        uiScale.Scale = 0.94
-        uiScale.Parent = card
-
-        local sizeConstraint = Instance.new("UISizeConstraint")
-        sizeConstraint.MaxSize = Vector2.new(420, 260)
-        sizeConstraint.MinSize = Vector2.new(300, 228)
-        sizeConstraint.Parent = card
-
-        local cardCorner = Instance.new("UICorner")
-        cardCorner.CornerRadius = UDim.new(0, 8)
-        cardCorner.Parent = card
-
-        local cardGrad = Instance.new("UIGradient")
-        cardGrad.Rotation = 135
-        cardGrad.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(38, 38, 43)),
-            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(16, 16, 19)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 10))
-        })
-        cardGrad.Parent = card
-
-        local cardStroke = Instance.new("UIStroke")
-        cardStroke.Thickness = 1.25
-        cardStroke.Color = Color3.fromRGB(255, 255, 255)
-        cardStroke.Transparency = 0.15
-        cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        cardStroke.Parent = card
-
-        local strokeGrad = Instance.new("UIGradient")
-        strokeGrad.Rotation = 35
-        strokeGrad.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(0.35, Color3.fromRGB(120, 120, 130)),
-            ColorSequenceKeypoint.new(0.7, Color3.fromRGB(45, 45, 52)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 210, 220))
-        })
-        strokeGrad.Parent = cardStroke
-
-        local sheen = Instance.new("Frame")
-        sheen.Size = UDim2.new(0.42, 0, 1.8, 0)
-        sheen.Position = UDim2.new(-0.55, 0, -0.4, 0)
-        sheen.Rotation = 18
-        sheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        sheen.BackgroundTransparency = 0.9
-        sheen.BorderSizePixel = 0
-        sheen.ZIndex = 2
-        sheen.Parent = card
-
-        local sheenGrad = Instance.new("UIGradient")
-        sheenGrad.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0.25),
-            NumberSequenceKeypoint.new(1, 1)
-        })
-        sheenGrad.Parent = sheen
-
-        local content = Instance.new("Frame")
-        content.Size = UDim2.fromScale(1, 1)
-        content.BackgroundTransparency = 1
-        content.ZIndex = 3
-        content.Parent = card
-
-        local pad = Instance.new("UIPadding")
-        pad.PaddingTop = UDim.new(0, 18)
-        pad.PaddingBottom = UDim.new(0, 18)
-        pad.PaddingLeft = UDim.new(0, 20)
-        pad.PaddingRight = UDim.new(0, 20)
-        pad.Parent = content
-
-        local tag = Instance.new("TextLabel")
-        tag.Size = UDim2.new(1, 0, 0, 14)
-        tag.Position = UDim2.fromOffset(0, 0)
-        tag.BackgroundTransparency = 1
-        tag.Font = Enum.Font.GothamBold
-        tag.Text = "QUANTUM HUB"
-        tag.TextSize = 11
-        tag.TextColor3 = Color3.fromRGB(162, 162, 172)
-        tag.TextXAlignment = Enum.TextXAlignment.Left
-        tag.ZIndex = 3
-        tag.Parent = content
-
-        local title = Instance.new("TextLabel")
-        title.Size = UDim2.new(1, 0, 0, 22)
-        title.Position = UDim2.fromOffset(0, 18)
-        title.BackgroundTransparency = 1
-        title.Font = Enum.Font.GothamBold
-        title.Text = "Script Gratis - Tidak Dijual"
-        title.TextSize = 16
-        title.TextColor3 = Color3.fromRGB(246, 246, 249)
-        title.TextXAlignment = Enum.TextXAlignment.Left
-        title.TextTruncate = Enum.TextTruncate.AtEnd
-        title.ZIndex = 3
-        title.Parent = content
-
-        local divider = Instance.new("Frame")
-        divider.Size = UDim2.new(1, 0, 0, 1)
-        divider.Position = UDim2.fromOffset(0, 48)
-        divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        divider.BackgroundTransparency = 0.85
-        divider.BorderSizePixel = 0
-        divider.ZIndex = 3
-        divider.Parent = content
-
-        local body = Instance.new("TextLabel")
-        body.Size = UDim2.new(1, 0, 0, 56)
-        body.Position = UDim2.fromOffset(0, 58)
-        body.BackgroundTransparency = 1
-        body.Font = Enum.Font.Gotham
-        body.Text = "Script ini 100% gratis dan tidak pernah dijual. Kalau ada yang jual atau minta bayaran buat pakai script ini, langsung lapor ke Discord kami."
-        body.TextSize = 13
-        body.TextColor3 = Color3.fromRGB(196, 196, 204)
-        body.TextWrapped = true
-        body.TextXAlignment = Enum.TextXAlignment.Left
-        body.TextYAlignment = Enum.TextYAlignment.Top
-        body.LineHeight = 1.22
-        body.ZIndex = 3
-        body.Parent = content
-
-        local linkBox = Instance.new("Frame")
-        linkBox.Size = UDim2.new(1, 0, 0, 28)
-        linkBox.Position = UDim2.fromOffset(0, 120)
-        linkBox.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-        linkBox.BorderSizePixel = 0
-        linkBox.ZIndex = 3
-        linkBox.Parent = content
-
-        local linkBoxCorner = Instance.new("UICorner")
-        linkBoxCorner.CornerRadius = UDim.new(0, 6)
-        linkBoxCorner.Parent = linkBox
-
-        local linkBoxStroke = Instance.new("UIStroke")
-        linkBoxStroke.Thickness = 1
-        linkBoxStroke.Color = Color3.fromRGB(48, 48, 56)
-        linkBoxStroke.Parent = linkBox
-
-        local linkText = Instance.new("TextLabel")
-        linkText.Size = UDim2.new(1, -16, 1, 0)
-        linkText.Position = UDim2.fromOffset(8, 0)
-        linkText.BackgroundTransparency = 1
-        linkText.Font = Enum.Font.Code
-        linkText.Text = discordUrl
-        linkText.TextSize = 12
-        linkText.TextColor3 = Color3.fromRGB(212, 212, 220)
-        linkText.TextXAlignment = Enum.TextXAlignment.Left
-        linkText.ZIndex = 3
-        linkText.Parent = linkBox
-
-        local btnRow = Instance.new("Frame")
-        btnRow.Size = UDim2.new(1, 0, 0, 34)
-        btnRow.Position = UDim2.new(0, 0, 1, -34)
-        btnRow.BackgroundTransparency = 1
-        btnRow.ZIndex = 3
-        btnRow.Parent = content
-
-        local btnDiscord = Instance.new("TextButton")
-        btnDiscord.Size = UDim2.new(0.5, -4, 1, 0)
-        btnDiscord.Position = UDim2.fromScale(0, 0)
-        btnDiscord.BackgroundColor3 = Color3.fromRGB(28, 28, 33)
-        btnDiscord.AutoButtonColor = false
-        btnDiscord.Font = Enum.Font.GothamSemibold
-        btnDiscord.Text = "Link Discord"
-        btnDiscord.TextSize = 13
-        btnDiscord.TextColor3 = Color3.fromRGB(236, 236, 242)
-        btnDiscord.BorderSizePixel = 0
-        btnDiscord.ZIndex = 3
-        btnDiscord.Parent = btnRow
-
-        local btnDiscordCorner = Instance.new("UICorner")
-        btnDiscordCorner.CornerRadius = UDim.new(0, 6)
-        btnDiscordCorner.Parent = btnDiscord
-
-        local btnDiscordStroke = Instance.new("UIStroke")
-        btnDiscordStroke.Thickness = 1
-        btnDiscordStroke.Color = Color3.fromRGB(92, 92, 104)
-        btnDiscordStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        btnDiscordStroke.Parent = btnDiscord
-
-        local btnOk = Instance.new("TextButton")
-        btnOk.Size = UDim2.new(0.5, -4, 1, 0)
-        btnOk.Position = UDim2.new(0.5, 4, 0, 0)
-        btnOk.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-        btnOk.AutoButtonColor = false
-        btnOk.Active = false
-        btnOk.Font = Enum.Font.GothamBold
-        btnOk.Text = "OK (3)"
-        btnOk.TextSize = 13
-        btnOk.TextColor3 = Color3.fromRGB(110, 110, 120)
-        btnOk.BorderSizePixel = 0
-        btnOk.ZIndex = 3
-        btnOk.Parent = btnRow
-
-        local btnOkCorner = Instance.new("UICorner")
-        btnOkCorner.CornerRadius = UDim.new(0, 6)
-        btnOkCorner.Parent = btnOk
-
-        local btnOkStroke = Instance.new("UIStroke")
-        btnOkStroke.Thickness = 1
-        btnOkStroke.Color = Color3.fromRGB(52, 52, 60)
-        btnOkStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        btnOkStroke.Parent = btnOk
-
-        local btnOkGrad = Instance.new("UIGradient")
-        btnOkGrad.Rotation = 90
-        btnOkGrad.Enabled = false
-        btnOkGrad.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(250, 250, 252)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 198, 206))
-        })
-        btnOkGrad.Parent = btnOk
-
-        screen.Parent = parentGui
-
-        TweenService:Create(backdrop, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-            BackgroundTransparency = 0.45
-        }):Play()
-        TweenService:Create(uiScale, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-            Scale = 1
-        }):Play()
-
-        local dismissed = false
-        local okUnlocked = false
-
-        task.spawn(function()
-            while not dismissed and screen.Parent do
-                sheen.Position = UDim2.new(-0.55, 0, -0.4, 0)
-                local tw = TweenService:Create(sheen, TweenInfo.new(1.15, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
-                    Position = UDim2.new(1.25, 0, -0.4, 0)
-                })
-                tw:Play()
-                tw.Completed:Wait()
-                task.wait(1.6)
-            end
-        end)
-
-        btnDiscord.MouseEnter:Connect(function()
-            TweenService:Create(btnDiscord, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(40, 40, 46) }):Play()
-        end)
-        btnDiscord.MouseLeave:Connect(function()
-            TweenService:Create(btnDiscord, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(28, 28, 33) }):Play()
-        end)
-        btnDiscord.Activated:Connect(function()
-            pcall(function()
-                if type(setclipboard) == "function" then
-                    setclipboard(discordUrl)
-                elseif type(toclipboard) == "function" then
-                    toclipboard(discordUrl)
-                end
-            end)
-            btnDiscord.Text = "Link Disalin"
-            task.delay(1.5, function()
-                if btnDiscord and btnDiscord.Parent then
-                    btnDiscord.Text = "Link Discord"
-                end
-            end)
-        end)
-
-        task.spawn(function()
-            local unlockAt = os.clock() + 3
-            while not dismissed and screen.Parent do
-                local rem = math.ceil(unlockAt - os.clock())
-                if rem <= 0 then
-                    break
-                end
-                btnOk.Text = string.format("OK (%d)", rem)
-                task.wait(0.1)
-            end
-            if not dismissed and screen.Parent then
-                okUnlocked = true
-                btnOk.Active = true
-                btnOk.Text = "OK"
-                btnOk.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-                btnOk.TextColor3 = Color3.fromRGB(10, 10, 12)
-                btnOkGrad.Enabled = true
-                btnOkStroke.Color = Color3.fromRGB(255, 255, 255)
-            end
-        end)
-
-        btnOk.MouseEnter:Connect(function()
-            if okUnlocked then
-                TweenService:Create(btnOk, TweenInfo.new(0.12), { BackgroundColor3 = Color3.fromRGB(228, 228, 234) }):Play()
-            end
-        end)
-        btnOk.MouseLeave:Connect(function()
-            if okUnlocked then
-                TweenService:Create(btnOk, TweenInfo.new(0.12), { BackgroundColor3 = Color3.fromRGB(255, 255, 255) }):Play()
-            end
-        end)
-        btnOk.Activated:Connect(function()
-            if not okUnlocked or dismissed then return end
-            dismissed = true
-        end)
-
-        while not dismissed and screen.Parent do
-            task.wait(0.05)
-        end
-
-        if screen.Parent then
-            local tFade = TweenService:Create(backdrop, TweenInfo.new(0.16), { BackgroundTransparency = 1 })
-            TweenService:Create(card, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
-            TweenService:Create(uiScale, TweenInfo.new(0.16), { Scale = 0.96 }):Play()
-            tFade:Play()
-            task.wait(0.17)
-            pcall(function() screen:Destroy() end)
-        end
-    end
-end
-
-do
     if not game:IsLoaded() then
         pcall(function() game.Loaded:Wait() end)
     end
@@ -1155,7 +792,12 @@ do
         pcall(function()
             local parentGui = nil
             pcall(function()
-                if type(gethui) == "function" then parentGui = gethui() end
+                if type(gethui) == "function" then
+                    local h = gethui()
+                    if typeof(h) == "Instance" and not h:IsA("ScreenGui") then
+                        parentGui = h
+                    end
+                end
             end)
             if not parentGui then
                 local okCore, core = pcall(function() return game:GetService("CoreGui") end)
@@ -5780,14 +5422,21 @@ local function CreateQuantumPanel()
     gui.ResetOnSpawn = false
     gui.Enabled = true
     pcall(function()
-        if gethui then
-            gui.Parent = gethui()
-        elseif CoreGui then
-            gui.Parent = CoreGui
-        else
-            gui.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 5)
+        local h = (type(gethui) == "function") and gethui() or nil
+        if typeof(h) == "Instance" and not h:IsA("ScreenGui") then
+            gui.Parent = h
         end
     end)
+    if not gui.Parent then
+        pcall(function()
+            if CoreGui then gui.Parent = CoreGui end
+        end)
+    end
+    if not gui.Parent and LocalPlayer then
+        pcall(function()
+            gui.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 5)
+        end)
+    end
 
     local main = Instance.new("Frame")
     main.Name = "Main"
@@ -30058,7 +29707,13 @@ if MiscTab then
                         pcall(function() statsPanelGui:Destroy() end)
                         statsPanelGui = nil
                     end
-                    local existingPanel = (gethui and gethui():FindFirstChild("QuantumPanelV4")) or CoreGui:FindFirstChild("QuantumPanelV4") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("QuantumPanelV4"))
+                    local existingPanel = nil
+                    pcall(function()
+                        local h = (type(gethui) == "function") and gethui() or nil
+                        existingPanel = (typeof(h) == "Instance" and h:FindFirstChild("QuantumPanelV4"))
+                            or CoreGui:FindFirstChild("QuantumPanelV4")
+                            or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("QuantumPanelV4"))
+                    end)
                     if existingPanel then
                         pcall(function() existingPanel:Destroy() end)
                     end
