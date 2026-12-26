@@ -744,7 +744,7 @@ do
     local inputState = {
         W = 0, A = 0, S = 0, D = 0,
         E = 0, Q = 0, Space = 0, Ctrl = 0,
-        Shift = 0, TouchUp = 0, TouchDown = 0, TouchBoost = 0
+        Shift = 0
     }
     local rotating = false
     local activeTouches = {}
@@ -753,7 +753,6 @@ do
     local inputEndedConn = nil
     local inputChangedConn = nil
     local charAddedConn = nil
-    local touchGui = nil
 
     _G.FreeCamSpeed = _G.FreeCamSpeed or 5
     _G.FreeCamSensitivity = _G.FreeCamSensitivity or 5
@@ -770,113 +769,10 @@ do
         inputState.Space = 0
         inputState.Ctrl = 0
         inputState.Shift = 0
-        inputState.TouchUp = 0
-        inputState.TouchDown = 0
-        inputState.TouchBoost = 0
         rotating = false
         activeTouches = {}
         deltaYaw = 0
         deltaPitch = 0
-    end
-
-    local function destroyTouchHud()
-        if touchGui then
-            pcall(function() touchGui:Destroy() end)
-            touchGui = nil
-        end
-    end
-
-    local function createTouchHud()
-        destroyTouchHud()
-        if not UserInputService.TouchEnabled then return end
-        pcall(function()
-            local parentGui = nil
-            pcall(function()
-                if type(gethui) == "function" then
-                    local h = gethui()
-                    if typeof(h) == "Instance" and not h:IsA("ScreenGui") then
-                        parentGui = h
-                    end
-                end
-            end)
-            if not parentGui then
-                local okCore, core = pcall(function() return game:GetService("CoreGui") end)
-                if okCore and core then parentGui = core end
-            end
-            if not parentGui and LocalPlayer then
-                parentGui = LocalPlayer:FindFirstChild("PlayerGui")
-            end
-            if not parentGui then return end
-
-            local sg = Instance.new("ScreenGui")
-            sg.Name = "QH_DroneTouchHud"
-            sg.ResetOnSpawn = false
-            sg.IgnoreGuiInset = true
-            sg.DisplayOrder = 50
-            sg.Parent = parentGui
-            touchGui = sg
-
-            local holder = Instance.new("Frame")
-            holder.Size = UDim2.fromOffset(64, 172)
-            holder.Position = UDim2.new(1, -80, 0.5, -86)
-            holder.BackgroundColor3 = Color3.fromRGB(16, 18, 22)
-            holder.BackgroundTransparency = 0.25
-            holder.BorderSizePixel = 0
-            holder.Parent = sg
-
-            local corner = Instance.new("UICorner")
-            corner.CornerRadius = UDim.new(0, 8)
-            corner.Parent = holder
-
-            local stroke = Instance.new("UIStroke")
-            stroke.Color = Color3.fromRGB(58, 64, 74)
-            stroke.Thickness = 1
-            stroke.Parent = holder
-
-            local layout = Instance.new("UIListLayout")
-            layout.Padding = UDim.new(0, 8)
-            layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-            layout.VerticalAlignment = Enum.VerticalAlignment.Center
-            layout.Parent = holder
-
-            local function makeHoldBtn(text, keyField, accent)
-                local btn = Instance.new("TextButton")
-                btn.Size = UDim2.fromOffset(48, 44)
-                btn.BackgroundColor3 = Color3.fromRGB(28, 32, 38)
-                btn.Text = text
-                btn.Font = Enum.Font.Code
-                btn.TextSize = 12
-                btn.TextColor3 = Color3.fromRGB(235, 240, 245)
-                btn.AutoButtonColor = false
-                btn.Parent = holder
-
-                local bc = Instance.new("UICorner")
-                bc.CornerRadius = UDim.new(0, 6)
-                bc.Parent = btn
-
-                local bs = Instance.new("UIStroke")
-                bs.Color = Color3.fromRGB(70, 76, 88)
-                bs.Thickness = 1
-                bs.Parent = btn
-
-                btn.InputBegan:Connect(function(inp)
-                    if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-                        inputState[keyField] = 1
-                        btn.BackgroundColor3 = accent
-                    end
-                end)
-                btn.InputEnded:Connect(function(inp)
-                    if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-                        inputState[keyField] = 0
-                        btn.BackgroundColor3 = Color3.fromRGB(28, 32, 38)
-                    end
-                end)
-            end
-
-            makeHoldBtn("UP", "TouchUp", Color3.fromRGB(46, 128, 92))
-            makeHoldBtn("BOOST", "TouchBoost", Color3.fromRGB(168, 114, 42))
-            makeHoldBtn("DOWN", "TouchDown", Color3.fromRGB(46, 128, 92))
-        end)
     end
 
     local function onInputBegan(input, gameProcessed)
@@ -1003,15 +899,15 @@ do
         if inputState.S > 0 then moveDir = moveDir - forwardVec * inputState.S end
         if inputState.D > 0 then moveDir = moveDir + rightVec * inputState.D end
         if inputState.A > 0 then moveDir = moveDir - rightVec * inputState.A end
-        if inputState.E > 0 or inputState.Space > 0 or inputState.TouchUp > 0 then moveDir = moveDir + upVec end
-        if inputState.Q > 0 or inputState.Ctrl > 0 or inputState.TouchDown > 0 then moveDir = moveDir - upVec end
+        if inputState.E > 0 or inputState.Space > 0 then moveDir = moveDir + upVec end
+        if inputState.Q > 0 or inputState.Ctrl > 0 then moveDir = moveDir - upVec end
 
         if moveDir.Magnitude > 1 then
             moveDir = moveDir.Unit
         end
 
         local baseSpeed = (_G.FreeCamSpeed or 5) * 16
-        local boostMult = (inputState.Shift > 0 or inputState.TouchBoost > 0) and 3 or 1
+        local boostMult = (inputState.Shift > 0) and 3 or 1
         targetPos = targetPos + moveDir * (baseSpeed * boostMult * dt)
         currentPos = currentPos:Lerp(targetPos, posAlpha)
 
@@ -1082,7 +978,6 @@ do
         UserInputService.MouseBehavior = Enum.MouseBehavior.Default
         UserInputService.MouseIconEnabled = true
         resetInput()
-        createTouchHud()
 
         inputBeganConn = UserInputService.InputBegan:Connect(onInputBegan)
         inputEndedConn = UserInputService.InputEnded:Connect(onInputEnded)
@@ -1111,7 +1006,6 @@ do
         if charAddedConn then charAddedConn:Disconnect(); charAddedConn = nil end
 
         resetInput()
-        destroyTouchHud()
 
         pcall(function()
             local ps = LocalPlayer:FindFirstChild("PlayerScripts") or LocalPlayer:WaitForChild("PlayerScripts", 5)
@@ -2115,6 +2009,8 @@ local _visualBagState = {
     lastRealFish = nil,
     fishMax = nil,
     hookedLabels = setmetatable({}, { __mode = "k" }),
+    lastAppliedText = setmetatable({}, { __mode = "k" }),
+    pendingGuard = setmetatable({}, { __mode = "k" }),
 }
 local _visualFishBagList = {}
 local _bagHookedPd = nil
@@ -2327,6 +2223,8 @@ end
 
 local _visualHotbarList = {}
 local _visualHotbarSet = {}
+local _visualFishModelCache = {}
+local _visualFishCacheHooked = false
 local _heldVisualFishModel = nil
 local _heldVisualFishUUID = nil
 local _heldVisualCharConn = nil
@@ -2335,9 +2233,285 @@ local _backpackHoldHooked = false
 local _origBcRefresh = nil
 local _visualHotbarSyncBusy = false
 
+local function cacheFishTemplateFromEquipped(fishId, fishName, srcModel, srcChar, isClean)
+    if fishId == nil or typeof(srcModel) ~= "Instance" then return false end
+    local isVis = false
+    pcall(function() isVis = srcModel:GetAttribute("_qhVisualFish") == true end)
+    if isVis then return false end
+    if not (srcModel:IsA("Model") or srcModel:IsA("BasePart")) then return false end
+
+    local keyId = tonumber(fishId) or fishId
+    local existing = _visualFishModelCache[keyId]
+    if existing and existing.isClean and not isClean then
+        return true
+    end
+
+    local savedGrip = nil
+    if srcChar then
+        for _, d in ipairs(srcModel:GetDescendants()) do
+            if d:IsA("Weld") or d:IsA("ManualWeld") then
+                local p0, p1 = d.Part0, d.Part1
+                if p0 and p1 then
+                    local p0InChar = p0:IsDescendantOf(srcChar) and not p0:IsDescendantOf(srcModel)
+                    local p1InChar = p1:IsDescendantOf(srcChar) and not p1:IsDescendantOf(srcModel)
+                    if p0InChar or p1InChar then
+                        local limb = p0InChar and p0 or p1
+                        local mdlPart = p0InChar and p1 or p0
+                        savedGrip = {
+                            limbName = limb.Name,
+                            modelPartName = mdlPart.Name,
+                            isPart0Char = p0InChar,
+                            c0 = d.C0,
+                            c1 = d.C1,
+                        }
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    local prevArch = srcModel.Archivable
+    local okClone, clone = pcall(function()
+        srcModel.Archivable = true
+        return srcModel:Clone()
+    end)
+    pcall(function() srcModel.Archivable = prevArch end)
+    if not okClone or not clone then return false end
+
+    local srcScale = 1
+    pcall(function()
+        if clone:IsA("Model") then
+            srcScale = clone:GetScale()
+        end
+    end)
+
+    for _, d in ipairs(clone:GetDescendants()) do
+        if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+            local p0, p1 = d.Part0, d.Part1
+            local keep0 = p0 and (p0 == clone or p0:IsDescendantOf(clone))
+            local keep1 = p1 and (p1 == clone or p1:IsDescendantOf(clone))
+            if not (keep0 and keep1) then
+                pcall(function() d:Destroy() end)
+            end
+        end
+    end
+
+    pcall(function() clone:SetAttribute("_qhVisualFish", nil) end)
+    pcall(function()
+        if clone:IsA("Model") and srcScale and srcScale > 0.01 and math.abs(srcScale - 1) > 0.001 then
+            clone:ScaleTo(1)
+        end
+    end)
+
+    local keyId = tonumber(fishId) or fishId
+    local oldEntry = _visualFishModelCache[keyId]
+    if oldEntry and oldEntry.model then
+        pcall(function() oldEntry.model:Destroy() end)
+    end
+    local cacheEntry = {
+        id = keyId,
+        name = fishName,
+        model = clone,
+        srcScale = (type(srcScale) == "number" and srcScale > 0.01) and srcScale or 1,
+        grip = savedGrip,
+        isClean = isClean == true,
+    }
+    _visualFishModelCache[keyId] = cacheEntry
+    if type(fishName) == "string" and fishName ~= "" then
+        _visualFishModelCache[fishName] = cacheEntry
+    end
+    return true
+end
+
+local function inspectRealEquippedTool(char, tool)
+    if not (char and tool and tool.Name == "!!!EQUIPPED_TOOL!!!") then return end
+    local isVis = false
+    pcall(function() isVis = tool:GetAttribute("_qhVisualFish") == true end)
+    if isVis then return end
+
+    task.delay(0.18, function()
+        if not (tool and tool.Parent == char) then return end
+        local isVisNow = false
+        pcall(function() isVisNow = tool:GetAttribute("_qhVisualFish") == true end)
+        if isVisNow then return end
+
+        local pd = GetPlayerDataReplion()
+        local sh = ReplicatedStorage:FindFirstChild("Shared")
+        local iu = ItemUtility or (sh and sh:FindFirstChild("ItemUtility") and require(sh.ItemUtility))
+        local psu = nil
+        pcall(function()
+            local psMod = sh and sh:FindFirstChild("PlayerStatsUtility")
+            if psMod then psu = require(psMod) end
+        end)
+        if not (pd and iu and psu) then return end
+
+        local realEquippedId = nil
+        pcall(function() realEquippedId = pd:Get("EquippedId") or pd:GetExpect("EquippedId") end)
+        if type(realEquippedId) ~= "string" or realEquippedId == "" or realEquippedId:sub(1, 7) == "QH_VIS_" then
+            return
+        end
+
+        local invItem = nil
+        pcall(function()
+            invItem = psu:GetItemFromInventory(pd, function(itm)
+                return itm and itm.UUID == realEquippedId
+            end, "Items")
+        end)
+        if type(invItem) ~= "table" or invItem.Id == nil then return end
+
+        local itemData = nil
+        pcall(function()
+            if iu.GetItemDataFromItemType then
+                itemData = iu.GetItemDataFromItemType("Fish", invItem.Id)
+            end
+        end)
+        if type(itemData) ~= "table" or type(itemData.Data) ~= "table" or itemData.Data.Type ~= "Fish" then
+            return
+        end
+
+        local isCleanModel = true
+        if type(invItem.Metadata) == "table" and invItem.Metadata.VariantId ~= nil and invItem.Metadata.VariantId ~= "" then
+            isCleanModel = false
+        end
+        cacheFishTemplateFromEquipped(invItem.Id, itemData.Data.Name, tool, char, isCleanModel)
+    end)
+end
+
+local function ensureFishModelCacheWatcher()
+    if _visualFishCacheHooked then return end
+    _visualFishCacheHooked = true
+    local function attachChar(char)
+        if not char then return end
+        local cur = char:FindFirstChild("!!!EQUIPPED_TOOL!!!")
+        if cur then
+            task.spawn(inspectRealEquippedTool, char, cur)
+        end
+        char.ChildAdded:Connect(function(child)
+            if child and child.Name == "!!!EQUIPPED_TOOL!!!" then
+                inspectRealEquippedTool(char, child)
+            end
+        end)
+    end
+    if LocalPlayer then
+        if LocalPlayer.Character then
+            attachChar(LocalPlayer.Character)
+        end
+        LocalPlayer.CharacterAdded:Connect(attachChar)
+    end
+end
+
+local function resolveVisualVariantObject(rawVar)
+    if rawVar == nil or rawVar == "" or rawVar == "None" then return nil, nil end
+    local sh = ReplicatedStorage:FindFirstChild("Shared")
+    local iu = ItemUtility or (sh and sh:FindFirstChild("ItemUtility") and require(sh.ItemUtility))
+    if not (iu and type(iu.GetVariantData) == "function") then return nil, rawVar end
+    local ok1, v1 = pcall(function() return iu:GetVariantData(rawVar) end)
+    if ok1 and type(v1) == "table" then
+        return v1, rawVar
+    end
+    local num = tonumber(rawVar)
+    if num then
+        local okN, vn = pcall(function() return iu:GetVariantData(num) end)
+        if okN and type(vn) == "table" then
+            return vn, num
+        end
+    end
+    local rawLower = tostring(rawVar):lower()
+    local vf = ReplicatedStorage:FindFirstChild("Variants")
+    if vf then
+        for _, m in ipairs(vf:GetChildren()) do
+            if m:IsA("ModuleScript") then
+                local okR, d = pcall(require, m)
+                if okR and type(d) == "table" and type(d.Data) == "table" then
+                    local nm = tostring(d.Data.Name or m.Name):lower()
+                    if nm == rawLower or m.Name:lower() == rawLower then
+                        if d.Data.Id ~= nil then
+                            local okI, vi = pcall(function() return iu:GetVariantData(d.Data.Id) end)
+                            if okI and type(vi) == "table" then return vi, d.Data.Id end
+                        end
+                        local okS, vs = pcall(function() return iu:GetVariantData(d.Data.Name or m.Name) end)
+                        if okS and type(vs) == "table" then return vs, (d.Data.Name or m.Name) end
+                        return d, (d.Data.Id or d.Data.Name or m.Name)
+                    end
+                end
+            end
+        end
+    end
+    return nil, rawVar
+end
+_catchFX.resolveVariant = resolveVisualVariantObject
+
+local function applyVisualFishLookToModel(built, rootPart, meta)
+    if not built or type(meta) ~= "table" then return end
+    local mpMod = ReplicatedStorage:FindFirstChild("ModelProvider")
+    local mp = nil
+    pcall(function() if mpMod then mp = require(mpMod) end end)
+    if not mp then return end
+
+    local varData = nil
+    if meta.VariantId ~= nil and meta.VariantId ~= "" and meta.VariantId ~= "None" then
+        varData = select(1, resolveVisualVariantObject(meta.VariantId))
+    end
+
+    if varData and type(mp._updateMutation) == "function" then
+        for _, d in ipairs(built:GetDescendants()) do
+            if d:IsA("Texture") and d.Name:sub(1, 16) == "MutationTexture_" then
+                pcall(function() d:Destroy() end)
+            elseif d:IsA("Attachment") and d:GetAttribute("AttachedModel") ~= nil then
+                pcall(function() d:SetAttribute("AttachedModel", nil) end)
+            end
+        end
+        local seed = tonumber(meta.VariantSeed) or math.random(1, 999999)
+        pcall(function()
+            mp:_updateMutation(built, seed, varData)
+        end)
+    end
+
+    if meta.Shiny and rootPart and type(mp._addShiny) == "function" then
+        pcall(function()
+            mp:_addShiny(rootPart)
+        end)
+        if not varData and type(mp._groupModel) == "function" then
+            pcall(function()
+                local grp = mp:_groupModel(built, 1, 1)
+                if type(grp) == "table" and type(grp.Particles) == "table" then
+                    for _, pt in ipairs(grp.Particles) do
+                        pt.Enabled = true
+                    end
+                end
+            end)
+        end
+    end
+
+    if type(mp.ApplyTraitTags) == "function" then
+        pcall(function()
+            mp:ApplyTraitTags(built, "Fish", meta)
+        end)
+    end
+end
+
+function _catchFX.getCachedFishModel(fishIdOrName, meta)
+    local ce = _visualFishModelCache[tonumber(fishIdOrName) or fishIdOrName]
+    if ce and ce.model then
+        local okC, cl = pcall(function() return ce.model:Clone() end)
+        if okC and cl then
+            if type(meta) == "table" then
+                local rp = cl:IsA("BasePart") and cl or (cl:FindFirstChild("Handle") or cl.PrimaryPart or cl:FindFirstChildWhichIsA("BasePart", true))
+                applyVisualFishLookToModel(cl, rp, meta)
+            end
+            return cl, ce
+        end
+    end
+    return nil, nil
+end
+
 local function isHotbarUiCaller()
+    if _visualHotbarSyncBusy then
+        return true
+    end
     if type(debug) == "table" and type(debug.info) == "function" then
-        for lvl = 2, 7 do
+        for lvl = 2, 14 do
             local okS, src = pcall(debug.info, lvl, "s")
             if okS and type(src) == "string" and src ~= "" then
                 if src:find("InventoryController", 1, true)
@@ -2380,26 +2554,40 @@ local function ensureVisualBagHook()
     local origGet = pd.Get
     local origFind = pd.Find
 
+    local function shouldInjectInvNow()
+        local invGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("Inventory")
+        local isInvOpen = invGui and invGui.Enabled == true
+        return isInvOpen or isHotbarUiCaller()
+    end
+
+    local function cloneMergedItemsArray(itemsTbl)
+        local merged = {}
+        for i, v in ipairs(itemsTbl) do
+            merged[i] = v
+        end
+        for _, vf in ipairs(_visualFishBagList) do
+            table.insert(merged, vf)
+        end
+        return merged
+    end
+
     local function patchReplionValue(self, key, res)
-        if type(key) == "table" and key[1] == "Inventory" and #key == 1 and #_visualFishBagList > 0 then
-            if type(res) == "table" and type(res.Items) == "table" then
-                local invGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("Inventory")
-                local isInvOpen = invGui and invGui.Enabled == true
-                if isInvOpen or isHotbarUiCaller() then
-                    local clonedInv = {}
-                    for k, v in pairs(res) do
-                        clonedInv[k] = v
-                    end
-                    local merged = {}
-                    for i, v in ipairs(res.Items) do
-                        merged[i] = v
-                    end
-                    for _, vf in ipairs(_visualFishBagList) do
-                        table.insert(merged, vf)
-                    end
-                    clonedInv.Items = merged
-                    return clonedInv
+        local isFullInvKey = (key == "Inventory")
+            or (type(key) == "table" and #key == 1 and key[1] == "Inventory")
+        local isItemsArrKey = (type(key) == "table" and #key == 2 and key[1] == "Inventory" and key[2] == "Items")
+
+        if isFullInvKey and #_visualFishBagList > 0 then
+            if type(res) == "table" and type(res.Items) == "table" and shouldInjectInvNow() then
+                local clonedInv = {}
+                for k, v in pairs(res) do
+                    clonedInv[k] = v
                 end
+                clonedInv.Items = cloneMergedItemsArray(res.Items)
+                return clonedInv
+            end
+        elseif isItemsArrKey and #_visualFishBagList > 0 then
+            if type(res) == "table" and shouldInjectInvNow() then
+                return cloneMergedItemsArray(res)
             end
         elseif key == "EquippedItems" and #_visualHotbarList > 0 and type(res) == "table" then
             if isHotbarUiCaller() then
@@ -2461,14 +2649,22 @@ local function applyBagLabelVisual(lbl, kind)
     _visualModApplying = true
     if kind == "Notif" and _visualBagState.notifCur ~= nil then
         local val = math.max(0, math.floor(_visualBagState.notifCur))
-        lbl.Text = tostring(val)
+        local txt = tostring(val)
+        _visualBagState.lastAppliedText[lbl] = txt
+        if lbl.Text ~= txt then
+            lbl.Text = txt
+        end
         if lbl.Parent and lbl.Parent:IsA("GuiObject") then
             lbl.Parent.Visible = (val > 0)
         end
     elseif kind == "BagSize" and _visualBagState.lastRealFish ~= nil then
         local maxV = math.max(1, tonumber(_visualBagState.fishMax) or 4500)
         local curV = getVisualBagDisplayFishCount()
-        lbl.Text = string.format("%s/%s", formatModifierCommas(curV), formatModifierCommas(maxV))
+        local txt = string.format("%s/%s", formatModifierCommas(curV), formatModifierCommas(maxV))
+        _visualBagState.lastAppliedText[lbl] = txt
+        if lbl.Text ~= txt then
+            lbl.Text = txt
+        end
     end
     _visualModApplying = false
 end
@@ -2478,12 +2674,14 @@ local function ensureBagLabelGuard(lbl, kind)
     if _visualBagState.hookedLabels[lbl] then return end
     _visualBagState.hookedLabels[lbl] = true
     lbl:GetPropertyChangedSignal("Text"):Connect(function()
-        if _visualModApplying then return end
+        if _visualModApplying or _visualBagState.pendingGuard[lbl] then return end
+        local curText = tostring(lbl.Text or "")
+        if _visualBagState.lastAppliedText[lbl] == curText then return end
         local yttaOn = (Config.YTTA and Config.YTTA.Active) or Config.amblatant
         if kind == "Notif" then
             if not yttaOn or _visualBagState.notifCur == nil then return end
         elseif kind == "BagSize" then
-            local rawB = tostring(lbl.Text or ""):gsub(",", "")
+            local rawB = curText:gsub(",", "")
             local cStr, mStr = rawB:match("^(%d+)/(%d+)$")
             if cStr and mStr then
                 _visualBagState.lastRealFish = tonumber(cStr) or _visualBagState.lastRealFish
@@ -2493,7 +2691,9 @@ local function ensureBagLabelGuard(lbl, kind)
         else
             return
         end
+        _visualBagState.pendingGuard[lbl] = true
         task.defer(function()
+            _visualBagState.pendingGuard[lbl] = nil
             if _visualModApplying then return end
             local activeNow = (Config.YTTA and Config.YTTA.Active) or Config.amblatant
             if kind == "Notif" and not activeNow then return end
@@ -2581,6 +2781,18 @@ function _catchFX.addVisualFishToBag(fishId, metadata)
     end
     if copyMeta.Weight == nil then
         copyMeta.Weight = 1
+    end
+    if copyMeta.VariantId == "Shiny" then
+        copyMeta.Shiny = true
+        copyMeta.VariantId = nil
+    elseif copyMeta.VariantId ~= nil and copyMeta.VariantId ~= "" and copyMeta.VariantId ~= "None" then
+        local _, resolvedId = resolveVisualVariantObject(copyMeta.VariantId)
+        if resolvedId ~= nil then
+            copyMeta.VariantId = resolvedId
+        end
+        if copyMeta.VariantSeed == nil then
+            copyMeta.VariantSeed = math.random(1, 999999)
+        end
     end
 
     local entry = {
@@ -2877,6 +3089,9 @@ function _catchFX.holdVisualFish(entry)
         end
     end
     if meta.Weight == nil then meta.Weight = 1 end
+    if meta.VariantId ~= nil and meta.VariantId ~= "" and meta.VariantId ~= "None" and meta.VariantSeed == nil then
+        meta.VariantSeed = math.random(1, 999999)
+    end
     local weight = tonumber(meta.Weight) or 1
 
     _catchFX.unholdVisualFish()
@@ -2893,23 +3108,215 @@ function _catchFX.holdVisualFish(entry)
         end
     end
 
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    local okPlace, model = pcall(function()
-        return welder.placeModel(itemData, {
-            character = char,
-            humanoid = hum,
-            parent = char,
-            selectedItem = {
-                Id = entry.Id,
-                UUID = entry.UUID or ("QH_VIS_" .. tostring(entry.Id)),
-                Metadata = meta,
-            },
-            weight = weight,
-            shouldWait = true,
-            applyCharacterEffects = false,
-        })
+    local md = nil
+    pcall(function()
+        local mods = ReplicatedStorage:FindFirstChild("Modules")
+        local mdMod = mods and mods:FindFirstChild("ModelDownloader")
+        if mdMod then md = require(mdMod) end
     end)
-    if not okPlace or not model then
+
+    ensureFishModelCacheWatcher()
+
+    local localCacheClone, localCacheMeta = _catchFX.getCachedFishModel(entry.Id)
+    if not localCacheClone and itemData.Data.Name then
+        localCacheClone, localCacheMeta = _catchFX.getCachedFishModel(itemData.Data.Name)
+    end
+
+    local cachedMdl = nil
+    if not localCacheClone and md and type(md.GetModel) == "function" then
+        pcall(function()
+            cachedMdl = md:GetModel("Fish", entry.Id, false)
+        end)
+        if not cachedMdl and itemData.Downloadable == true then
+            local reDL = GetServerRemote("RE/ModelDownload") or (net and net:FindFirstChild("RE/ModelDownload"))
+            local dlName = (itemData.Data.OverrideModelName or itemData.Data.Name)
+            if reDL and dlName then
+                pcall(function() reDL:FireServer("Fish", dlName) end)
+                local deadline = os.clock() + 3.0
+                while not cachedMdl and os.clock() < deadline do
+                    task.wait(0.1)
+                    pcall(function()
+                        cachedMdl = md:GetModel("Fish", entry.Id, false)
+                    end)
+                end
+            end
+        end
+    end
+
+    local assetFallback = nil
+    if not localCacheClone and not cachedMdl then
+        pcall(function()
+            local assets = ReplicatedStorage:FindFirstChild("Assets")
+            local cand = assets and assets:FindFirstChild(tostring(entry.Id))
+            if cand and (cand:IsA("Model") or cand:IsA("BasePart")) then
+                assetFallback = cand
+            end
+            if not assetFallback then
+                local schoolAssets = ReplicatedStorage:FindFirstChild("FishSchoolAssets")
+                local schoolCand = schoolAssets and schoolAssets:FindFirstChild(tostring(itemData.Data.OverrideModelName or itemData.Data.Name))
+                if schoolCand and (schoolCand:IsA("Model") or schoolCand:IsA("BasePart")) then
+                    assetFallback = schoolCand
+                end
+            end
+        end)
+    end
+
+    if not localCacheClone and not cachedMdl and not assetFallback then
+        NotifyWarning("Visual Fish", tostring(itemData.Data.Name or "Ikan") .. " belum di-cache. Pegang ikan aslinya 1x dulu di session ini.")
+        return false
+    end
+
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local gripArm = char:FindFirstChild("Right Arm") and "Right Arm" or (char:FindFirstChild("RightHand") and "RightHand" or "Right Arm")
+    local okPlace, model = false, nil
+    if cachedMdl then
+        okPlace, model = pcall(function()
+            return welder.placeModel(itemData, {
+                character = char,
+                humanoid = hum,
+                gripName = gripArm,
+                parent = char,
+                selectedItem = {
+                    Id = entry.Id,
+                    UUID = entry.UUID or ("QH_VIS_" .. tostring(entry.Id)),
+                    Metadata = meta,
+                },
+                weight = weight,
+                shouldWait = false,
+                applyCharacterEffects = false,
+            })
+        end)
+    end
+
+    if (not okPlace or not model) and (localCacheClone or cachedMdl or assetFallback) then
+        local okManual, manualMdl = pcall(function()
+            local built = localCacheClone
+            local usedCache = (localCacheClone ~= nil)
+            if not built then
+                local mpMod = ReplicatedStorage:FindFirstChild("ModelProvider")
+                local mp = mpMod and require(mpMod)
+                if assetFallback then
+                    built = assetFallback:Clone()
+                elseif mp and type(mp.GetModel) == "function" then
+                    built = mp:GetModel(LocalPlayer, "Fish", { Id = entry.Id, Metadata = meta }, false)
+                end
+                if not built and cachedMdl then
+                    built = cachedMdl:Clone()
+                end
+            end
+            if not built then return nil end
+
+            local targetScale = 1
+            if itemData.Weight and itemData.Weight.Default and tonumber(itemData.Weight.Default.Min) and itemData.Weight.Default.Min > 0 then
+                targetScale = math.clamp(weight / itemData.Weight.Default.Min, 1, 8)
+            end
+            if built:IsA("Model") and targetScale > 1 then
+                pcall(function() built:ScaleTo(targetScale) end)
+            end
+
+            local rootPart = nil
+            if built:IsA("BasePart") then
+                rootPart = built
+            elseif built:IsA("Model") then
+                local savedPartName = localCacheMeta and localCacheMeta.grip and localCacheMeta.grip.modelPartName
+                rootPart = (savedPartName and built:FindFirstChild(savedPartName, true))
+                    or built:FindFirstChild("Handle")
+                    or built.PrimaryPart
+                    or built:FindFirstChildWhichIsA("BasePart", true)
+                if rootPart and not built.PrimaryPart then
+                    built.PrimaryPart = rootPart
+                end
+            end
+            if not rootPart then
+                built:Destroy()
+                return nil
+            end
+
+            if usedCache or assetFallback then
+                applyVisualFishLookToModel(built, rootPart, meta)
+            end
+
+            if built:IsA("Model") then
+                for _, d in ipairs(built:GetDescendants()) do
+                    if d:IsA("BasePart") then
+                        d.CanCollide = false
+                        d.CanTouch = false
+                        d.CanQuery = false
+                        d.Massless = true
+                        d.Anchored = false
+                        if d ~= rootPart and not d:FindFirstAncestorOfClass("WeldConstraint") then
+                            local hasInternalWeld = false
+                            for _, ch in ipairs(d:GetChildren()) do
+                                if ch:IsA("WeldConstraint") or ch:IsA("Weld") or ch:IsA("ManualWeld") then
+                                    hasInternalWeld = true
+                                    break
+                                end
+                            end
+                            if not hasInternalWeld then
+                                local wc = Instance.new("WeldConstraint")
+                                wc.Part0 = rootPart
+                                wc.Part1 = d
+                                wc.Parent = rootPart
+                            end
+                        end
+                    end
+                end
+            else
+                rootPart.CanCollide = false
+                rootPart.CanTouch = false
+                rootPart.CanQuery = false
+                rootPart.Massless = true
+                rootPart.Anchored = false
+            end
+
+            local savedGrip = localCacheMeta and localCacheMeta.grip
+            local handPart = (savedGrip and savedGrip.limbName and char:FindFirstChild(savedGrip.limbName))
+                or char:FindFirstChild("Right Arm")
+                or char:FindFirstChild("RightHand")
+                or char:FindFirstChild("Torso")
+                or char:FindFirstChild("UpperTorso")
+            if not handPart then
+                built:Destroy()
+                return nil
+            end
+
+            local weld = Instance.new("Weld")
+            if savedGrip then
+                local ratio = targetScale / math.max(tonumber(localCacheMeta.srcScale) or 1, 0.01)
+                local c0 = savedGrip.c0 or CFrame.identity
+                local c1 = savedGrip.c1 or CFrame.identity
+                if math.abs(ratio - 1) > 0.05 then
+                    c0 = CFrame.new(c0.Position * ratio) * c0.Rotation
+                end
+                if savedGrip.isPart0Char then
+                    weld.Part0 = handPart
+                    weld.Part1 = rootPart
+                else
+                    weld.Part0 = rootPart
+                    weld.Part1 = handPart
+                end
+                weld.C0 = c0
+                weld.C1 = c1
+            else
+                weld.Part0 = handPart
+                weld.Part1 = rootPart
+                weld.C0 = CFrame.new(0, -(handPart.Size.Y * 0.5 + rootPart.Size.Y * 0.25), 0) * CFrame.fromOrientation(0, math.rad(90), math.rad(-80))
+            end
+            weld.Parent = rootPart
+            built.Name = "!!!EQUIPPED_TOOL!!!"
+            built.Parent = char
+            return built
+        end)
+        if okManual and manualMdl then
+            model = manualMdl
+        elseif localCacheClone and localCacheClone.Parent == nil then
+            pcall(function() localCacheClone:Destroy() end)
+        end
+    elseif localCacheClone then
+        pcall(function() localCacheClone:Destroy() end)
+    end
+
+    if not model then
         return false
     end
 
@@ -3006,7 +3413,9 @@ function _catchFX.ensureTileHoldHook()
                                 end
                             end
                             if targetEntry then
-                                _catchFX.toggleHoldVisualFish(targetEntry)
+                                task.spawn(function()
+                                    _catchFX.toggleHoldVisualFish(targetEntry)
+                                end)
                             else
                                 _catchFX.removeVisualHotbar(uuid)
                             end
@@ -3057,6 +3466,7 @@ end
 task.defer(function()
     task.wait(2.0)
     pcall(_catchFX.ensureTileHoldHook)
+    pcall(ensureFishModelCacheWatcher)
 end)
 
 function _catchFX.stepBagCounters()
@@ -19536,6 +19946,8 @@ if MainTab then
 
         local CraftAutoState = {
             Withering = false,
+            WitheringBait = false,
+            WitheringBaitBusy = false,
             Tribunal = false,
             Voidspire = false,
             NaturalRhythm = false,
@@ -19565,6 +19977,9 @@ if MainTab then
 
         local function getTargetGradeForBar(barCount, barIdx)
             local isTrib = (tonumber(barCount) or 4) >= 5
+            if not isTrib and (CraftAutoState.WitheringBaitBusy or (CraftAutoState.WitheringBait and not CraftAutoState.Withering)) then
+                return "Perfect", ROD_GRADE_TARGETS.Perfect
+            end
             local tbl = isTrib and CraftAutoState.TribunalBars or CraftAutoState.WitheringBars
             local g = tbl and tbl[barIdx] or "Perfect"
             return normalizeRodGrade(g), ROD_GRADE_TARGETS[normalizeRodGrade(g)]
@@ -19607,7 +20022,7 @@ if MainTab then
         end
 
         local function anyCraftEnabled()
-            return CraftAutoState.Withering or CraftAutoState.Tribunal or CraftAutoState.Voidspire
+            return CraftAutoState.Withering or CraftAutoState.WitheringBait or CraftAutoState.Tribunal or CraftAutoState.Voidspire
         end
 
         local function getOneWayLatency()
@@ -19717,7 +20132,7 @@ if MainTab then
             if (tonumber(barCount) or 4) >= 5 then
                 return CraftAutoState.Tribunal
             end
-            return CraftAutoState.Withering
+            return CraftAutoState.Withering or CraftAutoState.WitheringBait or CraftAutoState.WitheringBaitBusy
         end
 
         local function invokeRemoteBounded(rf, timeoutSec, abortCheck, ...)
@@ -20297,7 +20712,7 @@ if MainTab then
         end
 
         local function syncRodBarCraftHook()
-            local anyBarEnabled = CraftAutoState.Withering or CraftAutoState.Tribunal
+            local anyBarEnabled = CraftAutoState.Withering or CraftAutoState.WitheringBait or CraftAutoState.WitheringBaitBusy or CraftAutoState.Tribunal
             pcall(function()
                 local ctrlFolder = ReplicatedStorage:FindFirstChild("Controllers")
                 local mod = ctrlFolder and ctrlFolder:FindFirstChild("RodCraftingMinigameController")
@@ -20911,6 +21326,349 @@ if MainTab then
                 _G._QH_InstallRhythmPlayHook()
             end
             updateCraftStatusUI()
+        end)
+
+        _G._QH_WitherBaitCraft = {
+            setHookEnabled = function(enabled)
+                CraftAutoState.WitheringBait = enabled == true
+                syncRodBarCraftHook()
+            end,
+            setLoopBusy = function(busy)
+                CraftAutoState.WitheringBaitBusy = busy == true
+                syncRodBarCraftHook()
+            end,
+            isBarBusy = function()
+                return CraftAutoState.BarBusy == true
+            end,
+            getLastResult = function()
+                return CraftAutoState.LastResult
+            end,
+        }
+    end)
+end
+
+if MainTab then
+    pcall(function()
+        local Section_MainTab_WitheringBait = MainTab:AddSection("Withering Bait Crafting", "rbxassetid://10723376114")
+
+        local WB_CRAFT_ID = 6
+        local WitherBaitState = {
+            Running = false,
+            Busy = false,
+            AutoRetry = true,
+            DelaySec = 0.85,
+            Attempts = 0,
+            Status = "Idle",
+            Thread = nil,
+        }
+
+        local function getWitherBaitMods()
+            local sh = ReplicatedStorage:FindFirstChild("Shared")
+            local ciMod = sh and sh:FindFirstChild("CraftingItems")
+            local iuMod = sh and sh:FindFirstChild("ItemUtility")
+            local psMod = sh and sh:FindFirstChild("PlayerStatsUtility")
+            local rMod = ReplicatedStorage:FindFirstChild("Packages") and ReplicatedStorage.Packages:FindFirstChild("Replion")
+            local ci, iu, ps, dataRep = nil, nil, nil, nil
+            pcall(function() if ciMod then ci = require(ciMod) end end)
+            pcall(function() if iuMod then iu = require(iuMod) end end)
+            pcall(function() if psMod then ps = require(psMod) end end)
+            pcall(function()
+                if rMod then
+                    local rep = require(rMod)
+                    if rep and rep.Client and type(rep.Client.GetReplion) == "function" then
+                        dataRep = rep.Client:GetReplion("Data")
+                    end
+                end
+            end)
+            return ci, iu, ps, dataRep
+        end
+
+        local function hasOwnedBaitVariant(targetName)
+            local _, iu, ps, dataRep = getWitherBaitMods()
+            if not (iu and ps and dataRep) then return false end
+            local targetData = nil
+            pcall(function()
+                targetData = iu.GetItemDataFromItemType("Baits", targetName)
+            end)
+            local targetId = targetData and targetData.Data and targetData.Data.Id
+            if not targetId then return false end
+            local okFound, found = pcall(function()
+                return ps:GetItemFromInventory(dataRep, function(itm)
+                    return itm and itm.Id == targetId
+                end, "Baits")
+            end)
+            return okFound and found ~= nil
+        end
+
+        local function checkWitherBaitReadiness()
+            if hasOwnedBaitVariant("Perfect Withering Bait") then
+                return false, "Perfect Owned", "Sudah punya Perfect Withering Bait", true
+            end
+            local ci, _, _, dataRep = getWitherBaitMods()
+            if not (ci and dataRep and type(ci.SecureVerify) == "function") then
+                return true, "Unknown", "-", false
+            end
+            local okV, canCraft, _, isReroll, reqList = pcall(function()
+                return ci:SecureVerify(dataRep, WB_CRAFT_ID)
+            end)
+            local ingText = "-"
+            if type(reqList) == "table" and #reqList > 0 then
+                local parts = {}
+                for _, ing in ipairs(reqList) do
+                    if type(ing) == "table" and ing.Identifier then
+                        table.insert(parts, string.format("%s x%d", tostring(ing.Identifier), tonumber(ing.Quantity) or 1))
+                    end
+                end
+                if #parts > 0 then ingText = table.concat(parts, ", ") end
+            end
+            local modeLabel = isReroll and "Reroll" or "First Craft"
+            if okV then
+                return canCraft == true, modeLabel, ingText, false
+            end
+            return true, modeLabel, ingText, false
+        end
+
+        local WitherBaitParagraph = Section_MainTab_WitheringBait:AddParagraph({
+            Title = "Perfect Withering Bait Status",
+            Content = "Perfect Owned  : -\nMode / Bahan   : -\nPercobaan      : 0\nStatus         : Idle"
+        })
+
+        local function updateWitherBaitUI(statusText)
+            if statusText then WitherBaitState.Status = statusText end
+            local readyOk, modeLabel, ingText, isPerf = checkWitherBaitReadiness()
+            pcall(function()
+                SafeUpdateParagraph(WitherBaitParagraph, string.format(
+                    "Perfect Owned  : %s\nMode / Bahan   : %s | %s (%s)\nPercobaan      : %d\nStatus         : %s",
+                    isPerf and "YES" or "NO",
+                    tostring(modeLabel),
+                    tostring(ingText),
+                    isPerf and "Selesai" or (readyOk and "Ready" or "Bahan Kurang"),
+                    WitherBaitState.Attempts,
+                    tostring(WitherBaitState.Status)
+                ))
+            end)
+        end
+
+        local function getWitherBaitRemotes()
+            local rfStart = GetServerRemote("RF/StartCrafting") or (net and net:FindFirstChild("RF/StartCrafting"))
+            local rfConfirm = GetServerRemote("RF/ConfirmCrafting") or (net and net:FindFirstChild("RF/ConfirmCrafting"))
+            local rfCancel = GetServerRemote("RF/CancelCrafting") or (net and net:FindFirstChild("RF/CancelCrafting"))
+            return rfStart, rfConfirm, rfCancel
+        end
+
+        local function executeSinglePerfectWitherBait()
+            local readyOk, _, _, isPerf = checkWitherBaitReadiness()
+            if isPerf then
+                return true, "AlreadyPerfect"
+            end
+            if not readyOk then
+                return false, "Bahan kurang"
+            end
+            local rfStart, rfConfirm, rfCancel = getWitherBaitRemotes()
+            if not rfStart or not rfConfirm then
+                return false, "Remote crafting tidak ditemukan"
+            end
+
+            if _G._QH_WitherBaitCraft and type(_G._QH_WitherBaitCraft.setLoopBusy) == "function" then
+                _G._QH_WitherBaitCraft.setLoopBusy(true)
+            end
+
+            local okS, startRes, startErr = pcall(function()
+                return rfStart:InvokeServer(WB_CRAFT_ID)
+            end)
+            if not okS or not startRes then
+                if rfCancel then pcall(function() rfCancel:InvokeServer() end) end
+                if _G._QH_WitherBaitCraft and type(_G._QH_WitherBaitCraft.setLoopBusy) == "function" then
+                    _G._QH_WitherBaitCraft.setLoopBusy(false)
+                end
+                return false, tostring(startErr or startRes or "StartCrafting ditolak (cek quest The Withering Bait)")
+            end
+
+            task.wait(0.1)
+
+            local okC, confirmRes, confirmErr = pcall(function()
+                return rfConfirm:InvokeServer()
+            end)
+
+            if rfCancel then pcall(function() rfCancel:InvokeServer() end) end
+            if _G._QH_WitherBaitCraft and type(_G._QH_WitherBaitCraft.setLoopBusy) == "function" then
+                _G._QH_WitherBaitCraft.setLoopBusy(false)
+            end
+
+            if not okC or not confirmRes then
+                return false, tostring(confirmErr or confirmRes or "ConfirmCrafting gagal")
+            end
+
+            task.wait(0.35)
+            if hasOwnedBaitVariant("Perfect Withering Bait") then
+                return true, "Perfect"
+            end
+            return true, "NotPerfectYet"
+        end
+
+        local function stopAutoWitherBait(reason)
+            WitherBaitState.Running = false
+            local _, _, rfCancel = getWitherBaitRemotes()
+            if rfCancel then pcall(function() rfCancel:InvokeServer() end) end
+            if _G._QH_WitherBaitCraft then
+                pcall(function() _G._QH_WitherBaitCraft.setLoopBusy(false) end)
+                pcall(function() _G._QH_WitherBaitCraft.setHookEnabled(false) end)
+            end
+            updateWitherBaitUI(reason or "Idle")
+            pcall(function()
+                if Fluent and Fluent.Options and Fluent.Options.Toggle_AutoPerfectWitheringBait
+                    and Fluent.Options.Toggle_AutoPerfectWitheringBait.Value then
+                    Fluent.Options.Toggle_AutoPerfectWitheringBait:SetValue(false)
+                end
+            end)
+        end
+
+        Section_MainTab_WitheringBait:AddToggle("Toggle_RetryPerfectWitheringBait", {
+            Title = "Auto Retry Sampai Perfect",
+            Description = "Ulangi craft/reroll otomatis (1x Withering Core) jika hasil belum Perfect Withering Bait",
+            Default = true,
+            Callback = function(val)
+                WitherBaitState.AutoRetry = val == true
+            end
+        })
+
+        Section_MainTab_WitheringBait:AddSlider("Slider_AutoWitherBaitDelay", {
+            Title = "Craft Delay (s)",
+            Description = "Jeda antar percobaan craft/reroll Withering Bait",
+            Default = 0.85,
+            Min = 0.35,
+            Max = 3.0,
+            Rounding = 2,
+            Callback = function(val)
+                WitherBaitState.DelaySec = math.clamp(tonumber(val) or 0.85, 0.35, 3.0)
+            end
+        })
+
+        Section_MainTab_WitheringBait:AddToggle("Toggle_AutoPerfectWitheringBait", {
+            Title = "Auto Craft Perfect Withering Bait",
+            Description = "Otomatis craft Withering Bait (4 bar Perfect) dan berhenti otomatis begitu dapat Perfect Withering Bait",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                if val then
+                    if WitherBaitState.Running then return end
+                    if hasOwnedBaitVariant("Perfect Withering Bait") then
+                        updateWitherBaitUI("Sudah punya Perfect!")
+                        NotifySuccess("Withering Bait", "Kamu sudah memiliki Perfect Withering Bait!")
+                        pcall(function()
+                            if Fluent and Fluent.Options and Fluent.Options.Toggle_AutoPerfectWitheringBait then
+                                Fluent.Options.Toggle_AutoPerfectWitheringBait:SetValue(false)
+                            end
+                        end)
+                        return
+                    end
+                    WitherBaitState.Running = true
+                    WitherBaitState.Attempts = 0
+                    if _G._QH_WitherBaitCraft and type(_G._QH_WitherBaitCraft.setHookEnabled) == "function" then
+                        _G._QH_WitherBaitCraft.setHookEnabled(true)
+                    end
+                    updateWitherBaitUI("Running")
+                    NotifySuccess("Withering Bait", "Auto Craft Perfect Withering Bait aktif!")
+
+                    WitherBaitState.Thread = task.spawn(function()
+                        local failStreak = 0
+                        while WitherBaitState.Running do
+                            WitherBaitState.Busy = true
+                            WitherBaitState.Attempts = WitherBaitState.Attempts + 1
+                            updateWitherBaitUI("Crafting #" .. tostring(WitherBaitState.Attempts))
+                            local ok, msg = executeSinglePerfectWitherBait()
+                            WitherBaitState.Busy = false
+
+                            if not WitherBaitState.Running then break end
+
+                            if ok and (msg == "Perfect" or msg == "AlreadyPerfect") then
+                                stopAutoWitherBait("Perfect Didapat!")
+                                NotifySuccess("Withering Bait", "Berhasil mendapatkan Perfect Withering Bait!")
+                                break
+                            elseif ok and msg == "NotPerfectYet" then
+                                failStreak = 0
+                                if not WitherBaitState.AutoRetry then
+                                    stopAutoWitherBait("Selesai (Belum Perfect)")
+                                    NotifyInfo("Withering Bait", "Craft selesai namun belum Perfect (Auto Retry OFF).")
+                                    break
+                                end
+                                updateWitherBaitUI("Belum Perfect, retry...")
+                                task.wait(WitherBaitState.DelaySec)
+                            else
+                                if msg == "Bahan kurang" then
+                                    stopAutoWitherBait("Bahan kurang")
+                                    NotifyWarning("Withering Bait", "Withering Core / Ancient Withering Crystal kurang!")
+                                    break
+                                end
+                                failStreak = failStreak + 1
+                                updateWitherBaitUI("Gagal: " .. tostring(msg))
+                                if failStreak >= 3 then
+                                    stopAutoWitherBait("Error: " .. tostring(msg))
+                                    NotifyError("Withering Bait", "Dihentikan karena gagal 3x: " .. tostring(msg))
+                                    break
+                                end
+                                task.wait(math.max(WitherBaitState.DelaySec, 0.8))
+                            end
+                        end
+                    end)
+                else
+                    if WitherBaitState.Running then
+                        WitherBaitState.Running = false
+                        local _, _, rfCancel = getWitherBaitRemotes()
+                        if rfCancel then pcall(function() rfCancel:InvokeServer() end) end
+                        if _G._QH_WitherBaitCraft then
+                            pcall(function() _G._QH_WitherBaitCraft.setLoopBusy(false) end)
+                            pcall(function() _G._QH_WitherBaitCraft.setHookEnabled(false) end)
+                        end
+                        updateWitherBaitUI("Idle")
+                        NotifyInfo("Withering Bait", "Auto Craft Perfect Withering Bait dimatikan.")
+                    end
+                end
+            end
+        })
+
+        Section_MainTab_WitheringBait:AddButton({
+            Title = "Craft Perfect Withering Bait 1x",
+            Description = "Jalankan 1x craft/reroll Withering Bait dengan auto 4 bar Perfect",
+            Callback = function()
+                if WitherBaitState.Busy then
+                    NotifyWarning("Withering Bait", "Sedang memproses craft sebelumnya.")
+                    return
+                end
+                task.spawn(function()
+                    if _G._QH_WitherBaitCraft and type(_G._QH_WitherBaitCraft.setHookEnabled) == "function" then
+                        _G._QH_WitherBaitCraft.setHookEnabled(true)
+                    end
+                    WitherBaitState.Busy = true
+                    WitherBaitState.Attempts = WitherBaitState.Attempts + 1
+                    updateWitherBaitUI("Crafting 1x...")
+                    local ok, msg = executeSinglePerfectWitherBait()
+                    WitherBaitState.Busy = false
+                    if not WitherBaitState.Running and _G._QH_WitherBaitCraft and type(_G._QH_WitherBaitCraft.setHookEnabled) == "function" then
+                        _G._QH_WitherBaitCraft.setHookEnabled(false)
+                    end
+                    if ok and (msg == "Perfect" or msg == "AlreadyPerfect") then
+                        updateWitherBaitUI("Perfect!")
+                        NotifySuccess("Withering Bait", msg == "AlreadyPerfect" and "Sudah memiliki Perfect Withering Bait!" or "Berhasil craft Perfect Withering Bait!")
+                    elseif ok then
+                        updateWitherBaitUI("Crafted (Non-Perfect)")
+                        NotifyWarning("Withering Bait", "Craft selesai tapi belum Perfect. Bisa reroll lagi dengan 1x Withering Core.")
+                    else
+                        updateWitherBaitUI("Gagal: " .. tostring(msg))
+                        NotifyError("Withering Bait", tostring(msg))
+                    end
+                end)
+            end
+        })
+
+        task.defer(function()
+            updateWitherBaitUI()
+            local _, _, _, dataRep = getWitherBaitMods()
+            if dataRep and type(dataRep.OnChange) == "function" then
+                dataRep:OnChange("Inventory", function()
+                    task.defer(updateWitherBaitUI)
+                end)
+            end
         end)
     end)
 end
@@ -22907,40 +23665,43 @@ local function getActiveFishingModeName()
 end
 
 local function pauseFishingMode(modeName)
-    if modeName == "Smart" then
-        pcall(Config.SmartFish.Toggle, false)
-    elseif modeName == "UB" then
-        pcall(onToggleUB, false)
-    elseif modeName == "YTTA" then
-        pcall(onToggleYTTA, false)
-    elseif modeName == "Legit" then
-        pcall(onToggleLegitFishing, false)
-    elseif modeName == "InstantV2" then
-        pcall(stopInstantV2)
-    else
-        pcall(function()
-            local cancelRem = (Config.UB and Config.UB.Remotes and Config.UB.Remotes.CancelFishingInputs) or GetServerRemote("RF/CancelFishingInputs")
-            if cancelRem and cancelRem.Parent then
-                cancelRem:InvokeServer(false)
-            end
-        end)
+    local modeToggleMap = {
+        Smart = "Toggle_SmartAutoFishing",
+        UB = "Toggle_QuantumFishingBeta",
+        YTTA = "Toggle_QuantumYTTA",
+        Legit = "Toggle_LegitFishingAutoCatch",
+        InstantV2 = "Toggle_EnableInstantFishingV2",
+        Perfection = "Toggle_PerfectionEnchant",
+    }
+    local optId = modeToggleMap[modeName]
+    if optId and Fluent and Fluent.Options and Fluent.Options[optId] and Fluent.Options[optId].Value then
+        pcall(function() Fluent.Options[optId]:SetValue(false) end)
     end
-end
-
-local function resumeFishingMode(modeName)
     if modeName == "Smart" then
-        pcall(Config.SmartFish.Toggle, true)
+        if Config.SmartFish and Config.SmartFish.Active then pcall(Config.SmartFish.Toggle, false) end
     elseif modeName == "UB" then
-        pcall(onToggleUB, true)
+        if Config.UB and Config.UB.Active then pcall(onToggleUB, false) end
     elseif modeName == "YTTA" then
-        pcall(onToggleYTTA, true)
+        if (Config.YTTA and Config.YTTA.Active) or Config.amblatant then pcall(onToggleYTTA, false) end
     elseif modeName == "Legit" then
-        pcall(onToggleLegitFishing, true)
+        if Config.AutoCatch then pcall(onToggleLegitFishing, false) end
     elseif modeName == "InstantV2" then
-        pcall(startInstantV2)
+        if Config.InstantV2 and Config.InstantV2.Active then pcall(stopInstantV2) end
     elseif modeName == "Perfection" or modeName == "NativeAuto" then
-        pcall(setGameAutoFishing, true)
+        Config.PerfectionEnchant = false
+        pcall(setGameAutoFishing, false)
     end
+    pcall(setGameAutoFishing, false)
+    pcall(function()
+        local cancelRem = (Config.UB and Config.UB.Remotes and Config.UB.Remotes.CancelFishingInputs) or GetServerRemote("RF/CancelFishingInputs")
+        if cancelRem and cancelRem.Parent then
+            if cancelRem:IsA("RemoteFunction") then
+                cancelRem:InvokeServer(false)
+            elseif cancelRem:IsA("RemoteEvent") then
+                cancelRem:FireServer(false)
+            end
+        end
+    end)
 end
 
 local function formatPityCommas(n)
@@ -22989,7 +23750,7 @@ Section_AutoSecretPity:AddDropdown("Dropdown_SecretPityLocation", {
 
 Section_AutoSecretPity:AddSlider("Slider_SecretPityThreshold", {
     Title = "Trigger Pity (%)",
-    Description = "Otomatis TP ke target spot dan lanjut mancing saat SECRET Pity mencapai persentase ini",
+    Description = "Otomatis berhenti mancing & TP ke target spot saat SECRET Pity mencapai persentase ini (diam sampai fishing dinyalakan lagi)",
     Default = 99,
     Min = 50,
     Max = 100,
@@ -23006,7 +23767,7 @@ Section_AutoSecretPity:AddSlider("Slider_SecretPityThreshold", {
 
 Section_AutoSecretPity:AddToggle("Toggle_AutoSecretPity", {
     Title = "Auto Secret Pity",
-    Description = "Otomatis TP ke lokasi pilihan saat SECRET Pity hampir 100% dan aktifkan lagi auto fishing yang sedang jalan",
+    Description = "Otomatis stop mancing & TP ke lokasi pilihan saat SECRET Pity hampir 100%, lalu diam sampai fishing dinyalakan manual",
     Default = false,
     Callback = function(val)
         secretPityState.Enabled = val == true
@@ -23041,11 +23802,11 @@ Section_AutoSecretPity:AddToggle("Toggle_AutoSecretPity", {
                             if targetLoc then
                                 local targetCF = (typeof(targetLoc) == "CFrame") and targetLoc or CFrame.new(targetLoc + Vector3.new(0, 3, 0))
                                 local hrpNow = getHRP()
+                                if activeMode ~= "None" then
+                                    pauseFishingMode(activeMode)
+                                    task.wait(0.25)
+                                end
                                 if not hrpNow or (hrpNow.Position - targetCF.Position).Magnitude > 120 then
-                                    if activeMode ~= "None" then
-                                        pauseFishingMode(activeMode)
-                                        task.wait(0.25)
-                                    end
                                     pcall(function()
                                         if LocalPlayer and type(LocalPlayer.RequestStreamAroundAsync) == "function" then
                                             LocalPlayer:RequestStreamAroundAsync(targetCF.Position, 10)
@@ -23053,16 +23814,10 @@ Section_AutoSecretPity:AddToggle("Toggle_AutoSecretPity", {
                                     end)
                                     TeleportTo(targetCF)
                                     task.wait(0.45)
-                                    pcall(function() ensureRodEquipped(false) end)
-                                    task.wait(0.2)
-                                    if activeMode ~= "None" then
-                                        resumeFishingMode(activeMode)
-                                    end
-                                    secretPityState.StatusText = "Fishing at Target"
-                                    NotifySuccess("Auto Secret Pity", string.format("Pity %.1f%% -> TP ke %s & lanjut mancing!", pct, tostring(secretPityState.TargetSpot)))
-                                else
-                                    secretPityState.StatusText = "Fishing at Target"
                                 end
+                                pcall(function() ensureRodEquipped(false) end)
+                                secretPityState.StatusText = "Idle at Target"
+                                NotifySuccess("Auto Secret Pity", string.format("Pity %.1f%% -> TP ke %s & diam (hidupkan fishing lagi secara manual).", pct, tostring(secretPityState.TargetSpot)))
                             else
                                 secretPityState.StatusText = "Invalid Target"
                                 NotifyWarning("Auto Secret Pity", "Lokasi target tidak ditemukan.")
@@ -29682,6 +30437,359 @@ if ShopTab then
     if not okShopStone then
         warn("[Quantum] ShopTab StoneShop error: " .. tostring(errShopStone))
     end
+
+    local okShopCharm, errShopCharm = pcall(function()
+        local Section_ShopTab_CharmShop = ShopTab:AddSection("Charm Shop", "rbxassetid://10734952273")
+
+        local CS_Shop = {
+            Catalog = {},
+            ByLabel = {},
+            SelectedLabels = {},
+            SelectedList = {},
+            TargetPerCharm = 0,
+            DelaySec = 0.35,
+            BoughtTotal = 0,
+            BoughtPerId = {},
+            AutoBuy = false,
+            Busy = false,
+            AutoThread = nil,
+            ParagraphRef = nil,
+            DropdownRef = nil,
+            StatusNote = "Idle",
+        }
+
+        local function getCharmDataReplion()
+            local dataRep = nil
+            pcall(function()
+                if Replion and Replion.Client then
+                    dataRep = Replion.Client:GetReplion("Data")
+                end
+            end)
+            return dataRep
+        end
+
+        local function getCharmCoins()
+            local dataRep = getCharmDataReplion()
+            if not dataRep then return 0 end
+            local coins = 0
+            pcall(function()
+                coins = tonumber(dataRep:GetExpect("Coins")) or tonumber(dataRep:Get("Coins")) or 0
+            end)
+            return coins
+        end
+
+        local function syncSelectedCharms()
+            local outList = {}
+            for _, entry in ipairs(CS_Shop.Catalog) do
+                if CS_Shop.SelectedLabels[entry.Label] then
+                    table.insert(outList, entry)
+                end
+            end
+            CS_Shop.SelectedList = outList
+            return outList
+        end
+
+        local function ScanCharmShop()
+            local list = {}
+            local byLabel = {}
+            local seenId = {}
+            pcall(function()
+                local chFolder = ReplicatedStorage:FindFirstChild("Charms")
+                if not chFolder then return end
+                for _, mod in ipairs(chFolder:GetDescendants()) do
+                    if mod:IsA("ModuleScript") then
+                        local okR, data = pcall(require, mod)
+                        if okR and type(data) == "table" and tonumber(data.Price) and data.Price > 0 and type(data.Data) == "table" then
+                            local cid = tonumber(data.Data.Id)
+                            local cname = tostring(data.Data.Name or mod.Name)
+                            if cid and not seenId[cid] then
+                                seenId[cid] = true
+                                local tag = data.EventTag and ("[Event " .. tostring(data.EventTag) .. "] ") or ""
+                                local lbl = string.format("%s%s (%s)", tag, cname, FormatBMPrice(data.Price))
+                                local entry = {
+                                    Id = cid,
+                                    Name = cname,
+                                    Label = lbl,
+                                    Price = tonumber(data.Price),
+                                    Uses = tonumber(data.Uses) or 0,
+                                    EligiblePath = data.EligiblePath,
+                                    EventTag = data.EventTag,
+                                    IsEvent = data.EventTag ~= nil,
+                                    Description = tostring(data.Data.Description or ""),
+                                }
+                                table.insert(list, entry)
+                                byLabel[lbl] = entry
+                            end
+                        end
+                    end
+                end
+            end)
+            table.sort(list, function(a, b)
+                if a.IsEvent ~= b.IsEvent then
+                    return not a.IsEvent
+                end
+                if a.Price ~= b.Price then
+                    return a.Price < b.Price
+                end
+                return a.Name < b.Name
+            end)
+            CS_Shop.Catalog = list
+            CS_Shop.ByLabel = byLabel
+            syncSelectedCharms()
+            return list
+        end
+
+        local function UpdateCharmShopUI(note)
+            if note then CS_Shop.StatusNote = note end
+            local coins = getCharmCoins()
+            local sel = CS_Shop.SelectedList
+            local selSummary = "-"
+            if #sel > 0 then
+                local names = {}
+                for i = 1, math.min(#sel, 3) do
+                    table.insert(names, sel[i].Name)
+                end
+                selSummary = table.concat(names, ", ")
+                if #sel > 3 then
+                    selSummary = selSummary .. string.format(" (+%d)", #sel - 3)
+                end
+            end
+            local tgtStr = (CS_Shop.TargetPerCharm > 0) and string.format("%d/charm", CS_Shop.TargetPerCharm) or "Unlimited"
+            pcall(function()
+                if CS_Shop.ParagraphRef then
+                    SafeUpdateParagraph(CS_Shop.ParagraphRef, string.format(
+                        "Coins    : %s\nSelected : %s (%s)\nBought   : %d\nStatus   : %s",
+                        FormatBMPrice(coins),
+                        selSummary,
+                        tgtStr,
+                        CS_Shop.BoughtTotal,
+                        tostring(CS_Shop.StatusNote)
+                    ))
+                end
+            end)
+        end
+
+        ScanCharmShop()
+        local charmShopLabels = {}
+        for _, entry in ipairs(CS_Shop.Catalog) do
+            table.insert(charmShopLabels, entry.Label)
+        end
+
+        CS_Shop.ParagraphRef = Section_ShopTab_CharmShop:AddParagraph({
+            Title = "Charm Shop Status",
+            Content = "Coins    : -\nSelected : -\nBought   : 0\nStatus   : Idle"
+        })
+
+        CS_Shop.DropdownRef = Section_ShopTab_CharmShop:AddDropdown("Dropdown_SelectCharm", {
+            Title = "Select Charms",
+            Description = "Pilih 1 atau lebih Charm berbayar Coins yang mau dibeli otomatis",
+            Values = charmShopLabels,
+            Default = {},
+            Multi = true,
+            Searchable = true,
+            Callback = function(val)
+                CS_Shop.SelectedLabels = {}
+                if type(val) == "table" then
+                    for k, v in pairs(val) do
+                        if v == true and type(k) == "string" then
+                            CS_Shop.SelectedLabels[k] = true
+                        elseif type(k) == "number" and type(v) == "string" then
+                            CS_Shop.SelectedLabels[v] = true
+                        end
+                    end
+                elseif type(val) == "string" and val ~= "" then
+                    CS_Shop.SelectedLabels[val] = true
+                end
+                syncSelectedCharms()
+                UpdateCharmShopUI()
+            end
+        })
+
+        Section_ShopTab_CharmShop:AddSlider("Slider_AutoBuyCharmTarget", {
+            Title = "Target Qty / Charm",
+            Description = "Jumlah beli per Charm (0 = beli terus selama Coins mencukupi)",
+            Default = 0,
+            Min = 0,
+            Max = 100,
+            Rounding = 0,
+            Callback = function(val)
+                CS_Shop.TargetPerCharm = math.max(0, math.floor(tonumber(val) or 0))
+                UpdateCharmShopUI()
+            end
+        })
+
+        Section_ShopTab_CharmShop:AddSlider("Slider_AutoBuyCharmDelay", {
+            Title = "Buy Delay (s)",
+            Description = "Jeda antar pembelian Charm dalam detik",
+            Default = 0.35,
+            Min = 0.2,
+            Max = 2.5,
+            Rounding = 2,
+            Callback = function(val)
+                CS_Shop.DelaySec = math.clamp(tonumber(val) or 0.35, 0.2, 2.5)
+            end
+        })
+
+        local function tryBuySingleCharm(entry)
+            local rfBuy = GetServerRemote("RF/PurchaseCharm") or (net and net:FindFirstChild("RF/PurchaseCharm"))
+            if not rfBuy then
+                return false, "Remote RF/PurchaseCharm tidak ditemukan"
+            end
+            local dataRep = getCharmDataReplion()
+            if entry.EligiblePath and dataRep then
+                local okElig, isElig = pcall(function() return dataRep:Get(entry.EligiblePath) end)
+                if okElig and isElig ~= true then
+                    return false, "Belum unlocked: " .. entry.Name
+                end
+            end
+            local coins = getCharmCoins()
+            if coins < entry.Price then
+                return false, "Coins kurang"
+            end
+            local okCall, res, errMsg = pcall(function()
+                return rfBuy:InvokeServer(entry.Id)
+            end)
+            if okCall and res then
+                return true, "Purchased"
+            end
+            return false, tostring(errMsg or (res == false and "Ditolak server (event/limit/lock)" or "Gagal"))
+        end
+
+        Section_ShopTab_CharmShop:AddButton({
+            Title = "Buy Selected Charm 1x",
+            Description = "Beli masing-masing Charm terpilih sebanyak 1x sekarang",
+            Callback = function()
+                if CS_Shop.Busy then
+                    NotifyWarning("Charm Shop", "Sedang memproses pembelian.")
+                    return
+                end
+                local targets = syncSelectedCharms()
+                if #targets == 0 then
+                    NotifyWarning("Charm Shop", "Pilih minimal 1 Charm dulu!")
+                    return
+                end
+                task.spawn(function()
+                    CS_Shop.Busy = true
+                    local boughtNow = 0
+                    local lastErr = nil
+                    for _, entry in ipairs(targets) do
+                        local ok, msg = tryBuySingleCharm(entry)
+                        if ok then
+                            boughtNow = boughtNow + 1
+                            CS_Shop.BoughtTotal = CS_Shop.BoughtTotal + 1
+                            CS_Shop.BoughtPerId[entry.Id] = (CS_Shop.BoughtPerId[entry.Id] or 0) + 1
+                            UpdateCharmShopUI("Bought " .. entry.Name)
+                            task.wait(0.15)
+                        else
+                            lastErr = entry.Name .. ": " .. tostring(msg)
+                        end
+                    end
+                    CS_Shop.Busy = false
+                    if boughtNow > 0 then
+                        NotifySuccess("Charm Shop", string.format("Berhasil beli %d Charm!", boughtNow))
+                    else
+                        UpdateCharmShopUI(lastErr or "Gagal")
+                        NotifyError("Charm Shop", lastErr or "Gagal membeli Charm.")
+                    end
+                end)
+            end
+        })
+
+        Section_ShopTab_CharmShop:AddToggle("Toggle_AutoBuyCharm", {
+            Title = "Auto Buy Charm",
+            Description = "Otomatis beli Charm terpilih sampai Target tercapai atau Coins tidak cukup",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                CS_Shop.AutoBuy = val == true
+                if CS_Shop.AutoThread then
+                    pcall(function() task.cancel(CS_Shop.AutoThread) end)
+                    CS_Shop.AutoThread = nil
+                end
+                if val then
+                    local initTargets = syncSelectedCharms()
+                    if #initTargets == 0 then
+                        NotifyWarning("Charm Shop", "Pilih minimal 1 Charm dulu!")
+                        pcall(function()
+                            if Fluent and Fluent.Options and Fluent.Options.Toggle_AutoBuyCharm then
+                                Fluent.Options.Toggle_AutoBuyCharm:SetValue(false)
+                            end
+                        end)
+                        return
+                    end
+                    CS_Shop.BoughtPerId = {}
+                    UpdateCharmShopUI("Running...")
+                    NotifySuccess("Charm Shop", "Auto Buy Charm aktif!")
+                    CS_Shop.AutoThread = task.spawn(function()
+                        while CS_Shop.AutoBuy do
+                            local targets = syncSelectedCharms()
+                            if #targets == 0 then
+                                UpdateCharmShopUI("Pilih Charm dulu")
+                                task.wait(1.0)
+                            else
+                                local allReached = (CS_Shop.TargetPerCharm > 0)
+                                local boughtAny = false
+                                local lastWaitMsg = nil
+                                for _, entry in ipairs(targets) do
+                                    if not CS_Shop.AutoBuy then break end
+                                    local curCount = CS_Shop.BoughtPerId[entry.Id] or 0
+                                    if CS_Shop.TargetPerCharm == 0 or curCount < CS_Shop.TargetPerCharm then
+                                        allReached = false
+                                        CS_Shop.Busy = true
+                                        local ok, msg = tryBuySingleCharm(entry)
+                                        CS_Shop.Busy = false
+                                        if ok then
+                                            boughtAny = true
+                                            CS_Shop.BoughtTotal = CS_Shop.BoughtTotal + 1
+                                            CS_Shop.BoughtPerId[entry.Id] = curCount + 1
+                                            UpdateCharmShopUI(string.format("Bought %s (%d)", entry.Name, CS_Shop.BoughtPerId[entry.Id]))
+                                            task.wait(CS_Shop.DelaySec)
+                                        else
+                                            lastWaitMsg = entry.Name .. ": " .. tostring(msg)
+                                        end
+                                    end
+                                end
+                                if not CS_Shop.AutoBuy then break end
+                                if allReached then
+                                    CS_Shop.AutoBuy = false
+                                    UpdateCharmShopUI("Target Tercapai!")
+                                    NotifySuccess("Charm Shop", "Target Auto Buy Charm tercapai!")
+                                    pcall(function()
+                                        if Fluent and Fluent.Options and Fluent.Options.Toggle_AutoBuyCharm then
+                                            Fluent.Options.Toggle_AutoBuyCharm:SetValue(false)
+                                        end
+                                    end)
+                                    break
+                                end
+                                if not boughtAny then
+                                    UpdateCharmShopUI(lastWaitMsg or "Waiting Coins...")
+                                    task.wait(1.2)
+                                end
+                            end
+                        end
+                        CS_Shop.AutoThread = nil
+                    end)
+                else
+                    CS_Shop.Busy = false
+                    UpdateCharmShopUI("Idle")
+                    NotifyInfo("Charm Shop", "Auto Buy Charm dimatikan.")
+                end
+            end
+        })
+
+        task.defer(function()
+            UpdateCharmShopUI()
+            local dataRep = getCharmDataReplion()
+            if dataRep and type(dataRep.OnChange) == "function" then
+                dataRep:OnChange("Coins", function()
+                    task.defer(UpdateCharmShopUI)
+                end)
+            end
+        end)
+    end)
+    if not okShopCharm then
+        warn("[Quantum] ShopTab CharmShop error: " .. tostring(errShopCharm))
+    end
 end
 
 if MiscTab then
@@ -32394,6 +33502,7 @@ if VisualTab then
 
         local secretFishDropdown = nil
         local forgottenFishDropdown = nil
+        local fakeMutationDropdown = nil
 
         local function getVisualModules()
             local mods = {}
@@ -32511,18 +33620,50 @@ if VisualTab then
                     forgottenFishDropdown:SetValues(forgValues)
                 end
             end)
+
+            local mutValues = { "None" }
+            local mutSeen = { None = true }
+            pcall(function()
+                local cat = GetVariantCatalog and GetVariantCatalog()
+                if cat and type(cat.list) == "table" then
+                    for _, vn in ipairs(cat.list) do
+                        if type(vn) == "string" and vn ~= "" and not mutSeen[vn] then
+                            mutSeen[vn] = true
+                            table.insert(mutValues, vn)
+                        end
+                    end
+                end
+            end)
+            if #mutValues > 1 then
+                pcall(function()
+                    if fakeMutationDropdown and fakeMutationDropdown.SetValues then
+                        fakeMutationDropdown:SetValues(mutValues)
+                    end
+                end)
+            end
         end
 
         local function spawnRisingVisualFish(mods, fishId, metadata, spawnPos, isForgotten, isRunning)
             if not mods.ModelProvider then return end
             task.spawn(function()
-                local model = nil
+                local canWait = false
                 pcall(function()
-                    model = mods.ModelProvider:GetModel(LocalPlayer, "Fish", {
-                        Id = fishId,
-                        Metadata = metadata
-                    }, true)
+                    local iu = ReplicatedStorage:FindFirstChild("Shared") and require(ReplicatedStorage.Shared.ItemUtility)
+                    local d = iu and iu.GetItemDataFromItemType("Fish", fishId)
+                    if d and d.Downloadable == true then canWait = true end
                 end)
+                local model = nil
+                if _catchFX and type(_catchFX.getCachedFishModel) == "function" then
+                    model = _catchFX.getCachedFishModel(fishId, metadata)
+                end
+                if not model then
+                    pcall(function()
+                        model = mods.ModelProvider:GetModel(LocalPlayer, "Fish", {
+                            Id = fishId,
+                            Metadata = metadata
+                        }, canWait)
+                    end)
+                end
                 if not model then return end
 
                 for _, desc in ipairs(model:GetDescendants()) do
@@ -32705,8 +33846,15 @@ if VisualTab then
                 end
 
                 local mutPrefix = ""
-                if metadata and type(metadata.VariantId) == "string" and metadata.VariantId ~= "" and metadata.VariantId ~= "None" then
-                    mutPrefix = escapeRichText(metadata.VariantId) .. " "
+                if metadata then
+                    if metadata.VariantId ~= nil and metadata.VariantId ~= "" and metadata.VariantId ~= "None" then
+                        local vName = ResolveVariantName and ResolveVariantName(metadata.VariantId) or tostring(metadata.VariantId)
+                        if vName ~= "" then
+                            mutPrefix = escapeRichText(vName) .. " "
+                        end
+                    elseif metadata.Shiny == true then
+                        mutPrefix = "Shiny "
+                    end
                 end
 
                 local chanceVal = chosen.Chance
@@ -32849,7 +33997,13 @@ if VisualTab then
                         Weight = math.random(1500, 9500)
                     }
                     if fakeCatchState.Mutation and fakeCatchState.Mutation ~= "None" then
-                        metadata.VariantId = fakeCatchState.Mutation
+                        if fakeCatchState.Mutation == "Shiny" then
+                            metadata.Shiny = true
+                        else
+                            local resolvedId = (_catchFX and _catchFX.resolveVariant) and select(2, _catchFX.resolveVariant(fakeCatchState.Mutation)) or nil
+                            metadata.VariantId = (resolvedId ~= nil) and resolvedId or fakeCatchState.Mutation
+                            metadata.VariantSeed = math.random(1, 999999)
+                        end
                     end
 
                     playVisualCastAndPull(mods, spawnPos, isRunning)
@@ -32892,6 +34046,7 @@ if VisualTab then
                                     Type = "Item",
                                     ItemType = "Fish",
                                     ItemId = chosen.Id,
+                                    Metadata = metadata,
                                     Quantity = 1,
                                     Text = "Anda mendapatkan"
                                 })
@@ -32959,10 +34114,10 @@ if VisualTab then
             Multi = false
         })
 
-        Section_VisualTab_FakeCatch:AddDropdown("Dropdown_FakeCatchMutation", {
+        fakeMutationDropdown = Section_VisualTab_FakeCatch:AddDropdown("Dropdown_FakeCatchMutation", {
             Title = "Mutation",
             Description = "Pilih efek mutasi visual pada ikan Secret atau Forgotten",
-            Values = { "None", "Galaxy", "Corrupt", "Abyssal", "Frozen", "Radioactive", "Gold", "Festive", "Gemstone", "Radiant", "Midnight", "Albino", "Electric", "Neon" },
+            Values = { "None", "Shiny", "Galaxy", "Corrupt", "Abyssal", "Frozen", "Radioactive", "Gold", "Festive", "Gemstone", "Midnight", "Albino", "Lightning", "Stone", "Leviathan Rage", "Crystalized" },
             Default = "None",
             Callback = function(val)
                 local sel = typeof(val) == "table" and val[1] or tostring(val)
@@ -33074,7 +34229,7 @@ if VisualTab then
 
         Section_VisualTab_CinematicCam:AddToggle("Toggle_CinematicCamera", {
             Title = "Cinematic Drone Camera",
-            Description = "Terbang bebas seperti drone (PC: WASD + E/Q + Klik Kanan | HP: Seret kiri gerak, kanan putar + tombol UP/DOWN)",
+            Description = "Terbang bebas seperti drone (PC: WASD + E/Q + Klik Kanan | HP: Seret kiri gerak, kanan putar)",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
