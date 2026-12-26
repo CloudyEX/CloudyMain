@@ -344,6 +344,7 @@ local aa = {
                         rawGui.ResetOnSpawn = gui.ResetOnSpawn
                         rawGui.ZIndexBehavior = gui.ZIndexBehavior
                         rawGui.IgnoreGuiInset = gui.IgnoreGuiInset
+                        pcall(function() rawGui:SetAttribute("_QuantumScriptGui", true) end)
                         if props then
                             for k, v in pairs(props) do
                                 if k ~= "Parent" and k ~= "Name" then
@@ -5194,14 +5195,14 @@ local aa = {
             local function getSafeViewportSize()
                 if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
                     local okAs, as = pcall(function() return floatGui.AbsoluteSize end)
-                    if okAs and as and as.X > 120 and as.Y > 120 then
+                    if okAs and as and as.X >= 320 and as.Y >= 240 then
                         return as.X, as.Y, true
                     end
                 end
                 local cam = workspace.CurrentCamera
                 if cam and cam.Parent then
                     local okVp, vp = pcall(function() return cam.ViewportSize end)
-                    if okVp and vp and vp.X > 120 and vp.Y > 120 then
+                    if okVp and vp and vp.X >= 320 and vp.Y >= 240 then
                         return vp.X, vp.Y, true
                     end
                 end
@@ -5239,7 +5240,7 @@ local aa = {
             local halfFloat = math.ceil(floatSize / 2)
 
             if u and type(u.CreateProtectedGui) == "function" then
-                local okFg, fgRes = pcall(u.CreateProtectedGui, {DisplayOrder = 10000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumToggle")
+                local okFg, fgRes = pcall(u.CreateProtectedGui, {DisplayOrder = 999999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumToggle")
                 if okFg and typeof(fgRes) == "Instance" and fgRes.Parent then
                     floatGui = fgRes
                 elseif okFg and typeof(fgRes) == "Instance" and not fgRes.Parent then
@@ -5263,7 +5264,8 @@ local aa = {
                 Size = UDim2.fromOffset(floatSize, floatSize),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromOffset(initFloatX, initFloatY),
-                BackgroundTransparency = 1,
+                BackgroundColor3 = Color3.fromRGB(16, 16, 22),
+                BackgroundTransparency = 0.22,
                 BorderSizePixel = 0,
                 AutoButtonColor = false,
                 Active = true,
@@ -5273,11 +5275,33 @@ local aa = {
                 ZIndex = 1000,
                 Visible = true,
                 Parent = floatGui,
+            }, {
+                s("UICorner", {CornerRadius = UDim.new(0, 14)}),
+                s("UIStroke", {
+                    Color = Color3.fromRGB(220, 30, 45),
+                    Thickness = 1.4,
+                    Transparency = 0.35,
+                }),
+            })
+
+            local floatFallbackLbl = s("TextLabel", {
+                Name = "FallbackBadge",
+                Size = UDim2.fromScale(1, 1),
+                Position = UDim2.fromScale(0.5, 0.5),
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundTransparency = 1,
+                Text = "Q",
+                TextColor3 = Color3.fromRGB(240, 240, 248),
+                Font = Enum.Font.GothamBold,
+                TextSize = math.max(20, math.floor(floatSize * 0.42)),
+                ZIndex = 1001,
+                Visible = true,
+                Parent = floatBtn,
             })
 
             local floatIconImg = s("ImageLabel", {
                 Name = "Icon",
-                Size = UDim2.fromScale(1, 1),
+                Size = UDim2.fromScale(0.92, 0.92),
                 Position = UDim2.fromScale(0.5, 0.5),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 BackgroundTransparency = 1,
@@ -5286,7 +5310,7 @@ local aa = {
                 ImageColor3 = Color3.fromRGB(255, 255, 255),
                 ImageTransparency = 0,
                 ScaleType = Enum.ScaleType.Fit,
-                ZIndex = 1001,
+                ZIndex = 1002,
                 Visible = true,
                 Parent = floatBtn,
             })
@@ -5295,6 +5319,24 @@ local aa = {
                 Scale = 1,
                 Parent = floatBtn,
             })
+
+            local function isFloatIconLoaded()
+                if not floatIconImg or not floatIconImg.Parent or floatIconImg.Image == "" then
+                    return false
+                end
+                local ok, res = pcall(function() return floatIconImg.IsLoaded == true end)
+                return ok and res
+            end
+
+            local function syncFloatVisualFallback()
+                local loaded = isFloatIconLoaded()
+                if floatFallbackLbl and floatFallbackLbl.Parent then
+                    floatFallbackLbl.Visible = not loaded
+                end
+                if floatBtn and floatBtn.Parent then
+                    floatBtn.BackgroundTransparency = loaded and 0.65 or 0.18
+                end
+            end
 
             local _floatApplyToken = 0
             local function applyFloatIcon(iconData)
@@ -5314,49 +5356,17 @@ local aa = {
                 end
                 floatIconImg.Visible = true
                 floatIconImg.ImageTransparency = 0
+                syncFloatVisualFallback()
                 if primaryImg ~= "" then
-                    local numId = primaryImg:match("^rbxassetid://(%d+)$") or primaryImg:match("^(%d+)$")
                     task.spawn(function()
                         local cp = _svc("ContentProvider")
-                        local function isImgLoaded()
-                            local ok, res = pcall(function() return floatIconImg.IsLoaded == true end)
-                            return ok and res
-                        end
                         pcall(function()
                             if cp and cp.PreloadAsync then
                                 cp:PreloadAsync({floatIconImg})
                             end
                         end)
                         if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                        if isImgLoaded() then return end
-
-                        task.wait(0.6)
-                        if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                        if isImgLoaded() then return end
-
-                        if numId then
-                            local thumb420 = "rbxthumb://type=Asset&id=" .. numId .. "&w=420&h=420"
-                            floatIconImg.Image = thumb420
-                            floatIconImg.ImageRectOffset = Vector2.new()
-                            floatIconImg.ImageRectSize = Vector2.new()
-                            pcall(function()
-                                if cp and cp.PreloadAsync then cp:PreloadAsync({floatIconImg}) end
-                            end)
-                            task.wait(1.0)
-                            if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                            if isImgLoaded() then return end
-
-                            local thumb150 = "rbxthumb://type=Asset&id=" .. numId .. "&w=150&h=150"
-                            floatIconImg.Image = thumb150
-                            pcall(function()
-                                if cp and cp.PreloadAsync then cp:PreloadAsync({floatIconImg}) end
-                            end)
-                        else
-                            floatIconImg.Image = ""
-                            task.wait(0.05)
-                            if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                            floatIconImg.Image = primaryImg
-                        end
+                        syncFloatVisualFallback()
                     end)
                 end
             end
@@ -5392,11 +5402,13 @@ local aa = {
 
             local fDragging = false
             local fDragMoved = false
+            local _userMovedFloat = false
             local fDragInput = nil
             local fIsTouch = false
             local fTouchPos = Vector2.new()
             local fDragStartBtnPos = Vector2.new()
             local fDragStartMouse = Vector2.new()
+            local fDragStartTick = 0
             local fDragConn = nil
             local _lastFloatTapTick = 0
             local _lastFloatDragEndTick = 0
@@ -5416,7 +5428,9 @@ local aa = {
                         return
                     end
                     local inputReleased = false
-                    if fIsTouch then
+                    if (tick() - fDragStartTick) > 15 then
+                        inputReleased = true
+                    elseif fIsTouch then
                         if not fDragInput or fDragInput.UserInputState == Enum.UserInputState.End or fDragInput.UserInputState == Enum.UserInputState.Cancel then
                             inputReleased = true
                         end
@@ -5447,6 +5461,7 @@ local aa = {
                     if not fDragMoved then
                         if delta.Magnitude > dragThreshold then
                             fDragMoved = true
+                            _userMovedFloat = true
                         else
                             return
                         end
@@ -5477,6 +5492,7 @@ local aa = {
                     fDragging = true
                     fDragMoved = false
                     fDragInput = M
+                    fDragStartTick = tick()
                     fIsTouch = (M.UserInputType == Enum.UserInputType.Touch)
                     local curPointer = fIsTouch and Vector2.new(M.Position.X, M.Position.Y) or h:GetMouseLocation()
                     if fIsTouch then
@@ -5503,6 +5519,7 @@ local aa = {
                 local dragThreshold = fIsTouch and 10 or 6
                 if (curPointer - fDragStartMouse).Magnitude > dragThreshold then
                     fDragMoved = true
+                    _userMovedFloat = true
                 end
             end)
             m.AddSignal(h.InputEnded, function(M)
@@ -5541,27 +5558,35 @@ local aa = {
 
             local function ensureFloatAliveAndVisible()
                 if _winDestroyed then return end
-                if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
-                    if not floatGui.Parent then
-                        local fallbackParent = (u and (u.PopupGUI or u.GUI)) or t.Parent
-                        if fallbackParent then
-                            floatGui = fallbackParent
-                            if floatBtn then floatBtn.Parent = floatGui end
+                if not floatGui or typeof(floatGui) ~= "Instance" or not floatGui.Parent then
+                    local fallbackParent = (u and (u.PopupGUI or u.GUI)) or t.Parent
+                    if fallbackParent then
+                        floatGui = fallbackParent
+                    elseif u and type(u.CreateProtectedGui) == "function" then
+                        local okFg, fgRes = pcall(u.CreateProtectedGui, {DisplayOrder = 999999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true}, "QuantumToggle")
+                        if okFg and typeof(fgRes) == "Instance" and fgRes.Parent then
+                            floatGui = fgRes
                         end
                     end
+                end
+                if floatGui and typeof(floatGui) == "Instance" and floatGui:IsA("ScreenGui") then
                     if not floatGui.Enabled then floatGui.Enabled = true end
-                    if floatGui.DisplayOrder < 10000 then floatGui.DisplayOrder = 10000 end
+                    if floatGui.ResetOnSpawn then floatGui.ResetOnSpawn = false end
+                    if floatGui.DisplayOrder < 999999 then floatGui.DisplayOrder = 999999 end
                     if floatBtn and floatBtn.Parent ~= floatGui then
-                        floatBtn.Parent = floatGui
+                        pcall(function() floatBtn.Parent = floatGui end)
                     end
                 end
-                if floatBtn then
+                if floatBtn and floatBtn.Parent then
                     if not floatBtn.Visible then floatBtn.Visible = true end
                     if not floatBtn.Active then floatBtn.Active = true end
+                    if floatIconScale and not fDragging and floatIconScale.Scale < 0.8 then
+                        floatIconScale.Scale = 1
+                    end
                     if not fDragging then
                         local vpX, vpY, hasReal = getSafeViewportSize()
                         if hasReal then
-                            if not _initVpReal then
+                            if not _initVpReal and not _userMovedFloat then
                                 _initVpReal = true
                                 local minX = halfFloat + 8
                                 local maxX = math.max(minX, vpX - halfFloat - 8)
@@ -5572,6 +5597,7 @@ local aa = {
                                     math.clamp(math.floor(vpY * 0.22), minY, maxY)
                                 )
                             else
+                                _initVpReal = true
                                 local curX = floatBtn.Position.X.Scale * vpX + floatBtn.Position.X.Offset
                                 local curY = floatBtn.Position.Y.Scale * vpY + floatBtn.Position.Y.Offset
                                 local clampedX, clampedY = clampFloatPos(curX, curY)
@@ -5582,13 +5608,14 @@ local aa = {
                         end
                     end
                 end
-                if floatIconImg then
+                if floatIconImg and floatIconImg.Parent then
                     if not floatIconImg.Visible then floatIconImg.Visible = true end
                     if floatIconImg.ImageTransparency ~= 0 then floatIconImg.ImageTransparency = 0 end
                     if floatIconImg.Image == "" and v.MinimizeIcon then
                         applyFloatIcon(v.MinimizeIcon)
                     end
                 end
+                syncFloatVisualFallback()
             end
 
             local _floatVpConn = nil
@@ -5614,11 +5641,9 @@ local aa = {
                 task.defer(ensureFloatAliveAndVisible)
             end)
             task.spawn(function()
-                for _ = 1, 10 do
-                    if _winDestroyed then break end
+                while not _winDestroyed do
                     ensureFloatAliveAndVisible()
-                    if _initVpReal then break end
-                    task.wait(0.25)
+                    task.wait(_initVpReal and 2.0 or 0.25)
                 end
             end)
 
@@ -5916,7 +5941,17 @@ local aa = {
                 if tick() - _lastMinTick < 0.25 then return end
                 _lastMinTick = tick()
                 v.Minimized = not v.Minimized
-                v.Root.Visible = not v.Minimized
+                if not v.Minimized then
+                    if u and u.GUI and typeof(u.GUI) == "Instance" and u.GUI:IsA("ScreenGui") then
+                        if not u.GUI.Enabled then u.GUI.Enabled = true end
+                        if v.Root and not v.Root.Parent then
+                            pcall(function() v.Root.Parent = u.GUI end)
+                        end
+                    end
+                end
+                if v.Root then
+                    v.Root.Visible = not v.Minimized
+                end
                 ensureFloatAliveAndVisible()
                 pcall(function()
                     if v.TabsAPI then
