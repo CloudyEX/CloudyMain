@@ -19237,6 +19237,7 @@ if MainTab then
             AutoHop = false,
             SkipCutscene = false,
             ReturnToSpot = true,
+            OriginCF = nil,
             LastReward = "None",
             StatusText = "Idle",
             Thread = nil,
@@ -19247,6 +19248,7 @@ if MainTab then
             LastScanTears = {},
             LastScanAt = 0,
             CachedMapPoints = nil,
+            CachedIslandPoints = nil,
             MapCursor = 1,
             FullPassDone = false,
             OpenedConn = nil,
@@ -19340,101 +19342,110 @@ if MainTab then
             return nil
         end
 
-        local function collectMapScanPoints(forceRefresh)
-            if not forceRefresh and type(AnomalyState.CachedMapPoints) == "table" and #AnomalyState.CachedMapPoints > 0 then
-                return AnomalyState.CachedMapPoints
+        local function extractTargetCFrame(v)
+            if typeof(v) == "CFrame" then
+                return v, v.Position
+            elseif typeof(v) == "Instance" and v:IsA("CFrameValue") then
+                return v.Value, v.Value.Position
+            end
+            local pos = extractPos(v)
+            if not pos then return nil, nil end
+            return CFrame.new(pos + Vector3.new(0, 4, 0)), pos
+        end
+
+        local function stabilizeHRP()
+            local hrp = getHRP()
+            if hrp then
+                pcall(function()
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                    hrp.AssemblyAngularVelocity = Vector3.zero
+                end)
+            end
+        end
+
+        local function returnToAnomalyOrigin(targetCF)
+            local destCF = targetCF or AnomalyState.OriginCF
+            if not destCF then return false end
+            pcall(function()
+                if LocalPlayer and typeof(LocalPlayer.RequestStreamAroundAsync) == "function" then
+                    LocalPlayer:RequestStreamAroundAsync(destCF.Position, 2)
+                end
+            end)
+            TeleportTo(destCF)
+            stabilizeHRP()
+            task.wait(0.15)
+            stabilizeHRP()
+            return true
+        end
+
+        local function collectIslandScanPoints(forceRefresh, refPos)
+            if not forceRefresh and type(AnomalyState.CachedIslandPoints) == "table" and #AnomalyState.CachedIslandPoints > 0 then
+                return AnomalyState.CachedIslandPoints
             end
 
-            local points = {}
-            local function addPoint(v, minSpacing)
-                local pos = extractPos(v)
-                if not pos then return false end
-                local spacing = minSpacing or 520
-                for _, existing in ipairs(points) do
-                    if (existing - pos).Magnitude < spacing then
-                        return false
+            local rawList = {}
+            if type(LOCATIONS) == "table" then
+                for name, loc in pairs(LOCATIONS) do
+                    local cf, pos = extractTargetCFrame(loc)
+                    if cf and pos then
+                        table.insert(rawList, {
+                            Name = tostring(name),
+                            Position = pos,
+                            CFrame = cf,
+                        })
                     end
                 end
-                table.insert(points, pos)
-                return true
             end
 
-            local spawnLocs = workspace:FindFirstChild("!!! SPAWN LOCATIONS")
-            if spawnLocs then
-                for _, child in ipairs(spawnLocs:GetChildren()) do
-                    addPoint(child, 520)
+            table.sort(rawList, function(a, b)
+                return a.Name < b.Name
+            end)
+
+            local islands = {}
+            local clusterRadius = 400
+            for _, item in ipairs(rawList) do
+                local nearExisting = false
+                for _, kept in ipairs(islands) do
+                    if (kept.Position - item.Position).Magnitude < clusterRadius then
+                        nearExisting = true
+                        break
+                    end
+                end
+                if not nearExisting then
+                    table.insert(islands, item)
                 end
             end
 
-            local islandLocs = workspace:FindFirstChild("!!!! ISLAND LOCATIONS !!!!")
-            if islandLocs then
-                for _, child in ipairs(islandLocs:GetChildren()) do
-                    addPoint(child, 520)
-                end
+            local startPos = refPos or (AnomalyState.OriginCF and AnomalyState.OriginCF.Position)
+            if not startPos then
+                local hrp = getHRP()
+                startPos = hrp and hrp.Position or nil
             end
-
-            if type(LOCATIONS) == "table" then
-                for _, loc in pairs(LOCATIONS) do
-                    addPoint(loc, 520)
-                end
-            end
-
-            local ws = workspace:FindFirstChild("WorldSetup")
-            local tearLocs = ws and ws:FindFirstChild("AnomalyTearLocations")
-            if tearLocs then
-                for _, child in ipairs(tearLocs:GetChildren()) do
-                    addPoint(child, 520)
-                end
-            end
-
-            local zones = workspace:FindFirstChild("Zones")
-            if zones then
-                for _, zone in ipairs(zones:GetChildren()) do
-                    if zone:IsA("BasePart") then
-                        addPoint(zone.Position, 540)
-                    else
-                        for _, zp in ipairs(zone:GetChildren()) do
-                            if zp:IsA("BasePart") then
-                                local sx, sz = zp.Size.X, zp.Size.Z
-                                if sx > 800 or sz > 800 then
-                                    local halfX = math.min(sx * 0.5, 2500)
-                                    local halfZ = math.min(sz * 0.5, 2500)
-                                    local c = zp.Position
-                                    for dx = -halfX, halfX, 680 do
-                                        for dz = -halfZ, halfZ, 680 do
-                                            addPoint(Vector3.new(c.X + dx, math.max(c.Y + zp.Size.Y * 0.5, 10), c.Z + dz), 540)
-                                        end
-                                    end
-                                else
-                                    addPoint(zp.Position, 540)
-                                end
+            if startPos and #islands > 1 then
+                local ordered = {}
+                local used = {}
+                local curPos = startPos
+                for _ = 1, #islands do
+                    local bestIdx, bestDist = nil, math.huge
+                    for j, cand in ipairs(islands) do
+                        if not used[j] then
+                            local d = (cand.Position - curPos).Magnitude
+                            if d < bestDist then
+                                bestDist = d
+                                bestIdx = j
                             end
                         end
                     end
+                    if not bestIdx then break end
+                    used[bestIdx] = true
+                    table.insert(ordered, islands[bestIdx])
+                    curPos = islands[bestIdx].Position
                 end
+                islands = ordered
             end
 
-            -- Hexagonal grid covering open ocean and outer map corners within StreamingTargetRadius (448)
-            local row = 0
-            for z = -1200, 5600, 660 do
-                local xOff = (row % 2 == 1) and 380 or 0
-                for x = -4300 + xOff, 3600, 760 do
-                    addPoint(Vector3.new(x, 12, z), 540)
-                end
-                row = row + 1
-            end
-
-            local hrp = getHRP()
-            if hrp then
-                local myPos = hrp.Position
-                table.sort(points, function(a, b)
-                    return (a - myPos).Magnitude < (b - myPos).Magnitude
-                end)
-            end
-
-            AnomalyState.CachedMapPoints = points
-            AnomalyState.MapCursor = 1
-            return points
+            AnomalyState.CachedIslandPoints = islands
+            return islands
         end
 
         local function pickNearestFromList(list)
@@ -19510,88 +19521,7 @@ if MainTab then
             return added
         end
 
-        local function scanMapBatchForTears(batchSize, showProgress, isAutoLoop)
-            local liveNow = getActiveAnomalyTears()
-            if #liveNow > 0 then
-                AnomalyState.LastScanTears = liveNow
-                AnomalyState.LastScanAt = os.clock()
-                AnomalyState.FullPassDone = false
-                return liveNow, true
-            end
-
-            if AnomalyState.Scanning then
-                return AnomalyState.LastScanTears, false
-            end
-
-            AnomalyState.Scanning = true
-            local foundEntries = nil
-
-            pcall(function()
-                local canStream = LocalPlayer and typeof(LocalPlayer.RequestStreamAroundAsync) == "function"
-                if not canStream then
-                    AnomalyState.FullPassDone = true
-                    return
-                end
-
-                local points = collectMapScanPoints(false)
-                local total = #points
-                if total == 0 then
-                    AnomalyState.FullPassDone = true
-                    return
-                end
-
-                local count = math.min(batchSize or 4, total)
-                for _ = 1, count do
-                    if isAutoLoop and not AnomalyState.Active and not AnomalyState.AutoHop then
-                        break
-                    end
-                    local idx = AnomalyState.MapCursor or 1
-                    if idx > total then
-                        idx = 1
-                    end
-                    if idx == 1 then
-                        AnomalyState.FullPassDone = false
-                    end
-
-                    local pt = points[idx]
-                    AnomalyState.MapCursor = idx + 1
-                    if AnomalyState.MapCursor > total then
-                        AnomalyState.MapCursor = 1
-                        AnomalyState.FullPassDone = true
-                    end
-
-                    if showProgress then
-                        updateAnomalyStatus(string.format("Scanning map (%d/%d)", idx, total))
-                    end
-
-                    pcall(function()
-                        LocalPlayer:RequestStreamAroundAsync(pt, 0.14)
-                    end)
-                    RunService.Heartbeat:Wait()
-
-                    local live = getActiveAnomalyTears()
-                    if #live > 0 then
-                        foundEntries = live
-                        break
-                    end
-                    task.wait(0.03)
-                end
-            end)
-
-            if foundEntries and #foundEntries > 0 then
-                AnomalyState.LastScanTears = foundEntries
-                AnomalyState.LastScanAt = os.clock()
-                AnomalyState.FullPassDone = false
-                AnomalyState.Scanning = false
-                updateAnomalyStatus("Tear detected")
-                return foundEntries, true
-            end
-
-            AnomalyState.Scanning = false
-            return AnomalyState.LastScanTears, false
-        end
-
-        local function scanFullMapForTears(showProgress, isAutoLoop, stopOnFirst)
+        local function scanFullMapForTears(showProgress, isAutoLoop, stopOnFirst, returnAfter)
             local liveNow = getActiveAnomalyTears()
             if #liveNow > 0 and stopOnFirst ~= false then
                 AnomalyState.LastScanTears = liveNow
@@ -19601,7 +19531,7 @@ if MainTab then
             end
 
             if AnomalyState.Scanning then
-                local waitStop = os.clock() + 10
+                local waitStop = os.clock() + 15
                 while AnomalyState.Scanning and os.clock() < waitStop do
                     task.wait(0.15)
                 end
@@ -19610,7 +19540,8 @@ if MainTab then
 
             AnomalyState.Scanning = true
             local discoveredByKey = {}
-            local lastUiAt = 0
+            local hrpStart = getHRP()
+            local savedCF = AnomalyState.OriginCF or (hrpStart and hrpStart.CFrame or nil)
 
             pcall(function()
                 local initial = getActiveAnomalyTears()
@@ -19619,38 +19550,45 @@ if MainTab then
                     return
                 end
 
-                local canStream = LocalPlayer and typeof(LocalPlayer.RequestStreamAroundAsync) == "function"
-                if canStream then
-                    local points = collectMapScanPoints(true)
-                    local total = #points
-                    for i, pt in ipairs(points) do
+                local islands = collectIslandScanPoints(true, savedCF and savedCF.Position or nil)
+                local total = #islands
+                for i, island in ipairs(islands) do
+                    if isAutoLoop and not AnomalyState.Active and not AnomalyState.AutoHop then
+                        break
+                    end
+                    if showProgress then
+                        updateAnomalyStatus(string.format("Cek Pulau: %s (%d/%d)", island.Name, i, total))
+                    end
+                    TeleportTo(island.CFrame)
+                    stabilizeHRP()
+
+                    local live = {}
+                    for _ = 1, 2 do
                         if isAutoLoop and not AnomalyState.Active and not AnomalyState.AutoHop then
                             break
                         end
-                        if showProgress and (os.clock() - lastUiAt >= 0.45 or i == 1 or i == total) then
-                            lastUiAt = os.clock()
-                            updateAnomalyStatus(string.format("Scanning map (%d/%d)", i, total))
-                        end
-                        pcall(function()
-                            LocalPlayer:RequestStreamAroundAsync(pt, 0.14)
-                        end)
-                        RunService.Heartbeat:Wait()
-
-                        local live = getActiveAnomalyTears()
+                        task.wait(0.17)
+                        live = getActiveAnomalyTears()
                         if #live > 0 then
-                            mergeDiscoveredTears(discoveredByKey, live)
-                            if stopOnFirst ~= false then
-                                break
-                            end
+                            break
                         end
-                        if i % 8 == 0 then
-                            task.wait(0.10)
-                        else
-                            task.wait(0.02)
+                    end
+
+                    if #live > 0 then
+                        mergeDiscoveredTears(discoveredByKey, live)
+                        if stopOnFirst ~= false then
+                            break
                         end
                     end
                 end
             end)
+
+            if returnAfter ~= false and AnomalyState.ReturnToSpot and savedCF then
+                if showProgress then
+                    updateAnomalyStatus("Balik ke Spot Awal")
+                end
+                returnToAnomalyOrigin(savedCF)
+            end
 
             local results = {}
             for _, entry in pairs(discoveredByKey) do
@@ -19658,6 +19596,7 @@ if MainTab then
             end
             AnomalyState.LastScanTears = results
             AnomalyState.LastScanAt = os.clock()
+            AnomalyState.FullPassDone = true
             AnomalyState.Scanning = false
             updateAnomalyStatus()
             return results
@@ -19706,7 +19645,7 @@ if MainTab then
             end)
         end
 
-        local function openAnomalyTear(entry)
+        local function openAnomalyTear(entry, skipReturn)
             if not entry then return false end
             local targetPos = (entry.Part and entry.Part.Parent and entry.Part.Position) or entry.Position
             if not targetPos then return false end
@@ -19714,15 +19653,18 @@ if MainTab then
             AnomalyState.Busy = true
 
             local hrp = getHRP()
-            local savedCF = hrp and hrp.CFrame or nil
+            local savedCF = AnomalyState.OriginCF or (hrp and hrp.CFrame or nil)
             local opened = false
 
             local ok = pcall(function()
                 updateAnomalyStatus("Teleporting to Tear")
                 pcall(function()
-                    LocalPlayer:RequestStreamAroundAsync(targetPos, 3)
+                    if LocalPlayer and typeof(LocalPlayer.RequestStreamAroundAsync) == "function" then
+                        LocalPlayer:RequestStreamAroundAsync(targetPos, 3)
+                    end
                 end)
                 TeleportTo(CFrame.new(targetPos + Vector3.new(0, 3, 4), targetPos))
+                stabilizeHRP()
                 task.wait(0.3)
 
                 local tearModel = (entry.Model and entry.Model.Parent) and entry.Model or nil
@@ -19786,14 +19728,8 @@ if MainTab then
                 end
             end)
 
-            if AnomalyState.ReturnToSpot and savedCF then
-                pcall(function()
-                    if LocalPlayer and typeof(LocalPlayer.RequestStreamAroundAsync) == "function" then
-                        LocalPlayer:RequestStreamAroundAsync(savedCF.Position, 2)
-                    end
-                end)
-                task.wait(0.15)
-                TeleportTo(savedCF)
+            if not skipReturn and AnomalyState.ReturnToSpot and savedCF then
+                returnToAnomalyOrigin(savedCF)
             end
 
             if opened and #AnomalyState.LastScanTears > 0 then
@@ -19807,7 +19743,7 @@ if MainTab then
             end
 
             AnomalyState.Busy = false
-            updateAnomalyStatus(AnomalyState.Active and "Scanning map" or "Idle")
+            updateAnomalyStatus(AnomalyState.Active and "Cek Pulau..." or "Idle")
             return ok and opened
         end
 
@@ -19834,7 +19770,7 @@ if MainTab then
             if tick() < (AnomalyState.HopCooldownUntil or 0) then return false end
             local _, _, count = getNearestTear(true)
             if count == 0 and not AnomalyState.FullPassDone and (os.clock() - (AnomalyState.LastScanAt or 0)) >= 15 then
-                scanFullMapForTears(true, true, true)
+                scanFullMapForTears(true, true, true, false)
                 _, _, count = getNearestTear(true)
             end
             if count > 0 then return false end
@@ -19847,18 +19783,29 @@ if MainTab then
             return true
         end
 
-        Section_MainTab_AnomalyTear:AddToggle("Toggle_AutoAnomalyTear", {
+        local Toggle_AutoAnomalyTearRef = nil
+        local _autoStoppingAnomaly = false
+
+        Toggle_AutoAnomalyTearRef = Section_MainTab_AnomalyTear:AddToggle("Toggle_AutoAnomalyTear", {
             Title = "Auto Anomaly Tear",
-            Description = "Cari dan buka Anomaly Tear aktif secara otomatis di seluruh map",
+            Description = "Teleport cek semua pulau untuk buka Anomaly Tear lalu kembali ke spot awal dan berhenti",
             Default = false,
             Callback = function(val)
                 if not _uiReady then return end
+                if not val and _autoStoppingAnomaly then
+                    _autoStoppingAnomaly = false
+                    AnomalyState.Active = false
+                    return
+                end
                 AnomalyState.Active = val
                 if val then
                     ensureOpenedListener()
+                    local hrpNow = getHRP()
+                    AnomalyState.OriginCF = hrpNow and hrpNow.CFrame or nil
                     AnomalyState.FullPassDone = false
                     AnomalyState.MapCursor = 1
                     AnomalyState.CachedMapPoints = nil
+                    AnomalyState.CachedIslandPoints = nil
                     if not AnomalyState.AddedConn then
                         AnomalyState.AddedConn = CollectionService:GetInstanceAddedSignal("AnomalyTear"):Connect(function()
                             if not AnomalyState.Scanning then updateAnomalyStatus("Tear detected") end
@@ -19886,34 +19833,125 @@ if MainTab then
                         pcall(task.cancel, AnomalyState.Thread)
                     end
                     AnomalyState.Thread = task.spawn(function()
-                        updateAnomalyStatus("Scanning map")
-                        while AnomalyState.Active do
-                            local nearest = getNearestTear(true)
-                            if nearest then
-                                AnomalyState.FullPassDone = false
-                                openAnomalyTear(nearest)
-                                task.wait(0.4)
-                            else
-                                local _, found = scanMapBatchForTears(4, true, true)
-                                if found then
-                                    nearest = getNearestTear(true)
-                                    if nearest then
-                                        openAnomalyTear(nearest)
-                                    end
-                                elseif AnomalyState.FullPassDone and AnomalyState.AutoHop then
-                                    tryHopForAnomalyTear()
-                                    task.wait(1.5)
+                        if not AnomalyState.OriginCF then
+                            local h = getHRP()
+                            AnomalyState.OriginCF = h and h.CFrame or nil
+                        end
+
+                        local foundInPass = false
+                        local openedCount = 0
+
+                        local localLive = getActiveAnomalyTears()
+                        if #localLive > 0 then
+                            foundInPass = true
+                            for _, tear in ipairs(localLive) do
+                                if not AnomalyState.Active then break end
+                                if openAnomalyTear(tear, true) then
+                                    openedCount = openedCount + 1
                                 end
-                                task.wait(0.45)
+                                task.wait(0.2)
                             end
                         end
+
+                        if AnomalyState.Active then
+                            AnomalyState.Scanning = true
+                            AnomalyState.FullPassDone = false
+                            local originPos = AnomalyState.OriginCF and AnomalyState.OriginCF.Position or nil
+                            local islands = collectIslandScanPoints(true, originPos)
+                            local total = #islands
+
+                            for idx, island in ipairs(islands) do
+                                if not AnomalyState.Active then break end
+
+                                updateAnomalyStatus(string.format("Cek Pulau: %s (%d/%d)", island.Name, idx, total))
+                                TeleportTo(island.CFrame)
+                                stabilizeHRP()
+
+                                local live = {}
+                                for _ = 1, 2 do
+                                    if not AnomalyState.Active then break end
+                                    task.wait(0.17)
+                                    live = getActiveAnomalyTears()
+                                    if #live > 0 then
+                                        break
+                                    end
+                                end
+
+                                if #live > 0 then
+                                    foundInPass = true
+                                    AnomalyState.LastScanTears = live
+                                    AnomalyState.LastScanAt = os.clock()
+                                    AnomalyState.Scanning = false
+                                    for _, tear in ipairs(live) do
+                                        if not AnomalyState.Active then break end
+                                        if openAnomalyTear(tear, true) then
+                                            openedCount = openedCount + 1
+                                        end
+                                        task.wait(0.15)
+                                    end
+                                    AnomalyState.Scanning = true
+                                end
+                            end
+
+                            AnomalyState.Scanning = false
+                            AnomalyState.FullPassDone = true
+                            AnomalyState.LastScanAt = os.clock()
+                            if not foundInPass then
+                                AnomalyState.LastScanTears = {}
+                            end
+                        end
+
+                        local retCF = AnomalyState.OriginCF
+                        if AnomalyState.Active and AnomalyState.ReturnToSpot and retCF then
+                            updateAnomalyStatus("Balik ke Spot Awal")
+                            returnToAnomalyOrigin(retCF)
+                        end
+
+                        local shouldHop = AnomalyState.Active and not foundInPass and AnomalyState.AutoHop
+                        AnomalyState.Thread = nil
+                        AnomalyState.Active = false
+                        AnomalyState.Scanning = false
+                        AnomalyState.Busy = false
+                        AnomalyState.OriginCF = nil
+
+                        if AnomalyState.AddedConn then
+                            pcall(function() AnomalyState.AddedConn:Disconnect() end)
+                            AnomalyState.AddedConn = nil
+                        end
+                        if AnomalyState.RemovedConn then
+                            pcall(function() AnomalyState.RemovedConn:Disconnect() end)
+                            AnomalyState.RemovedConn = nil
+                        end
+                        if AnomalyState.FolderAddedConn then
+                            pcall(function() AnomalyState.FolderAddedConn:Disconnect() end)
+                            AnomalyState.FolderAddedConn = nil
+                        end
+                        if AnomalyState.FolderRemovedConn then
+                            pcall(function() AnomalyState.FolderRemovedConn:Disconnect() end)
+                            AnomalyState.FolderRemovedConn = nil
+                        end
+
+                        if Toggle_AutoAnomalyTearRef and Toggle_AutoAnomalyTearRef.SetValue then
+                            _autoStoppingAnomaly = true
+                            pcall(function() Toggle_AutoAnomalyTearRef:SetValue(false) end)
+                            _autoStoppingAnomaly = false
+                        end
+
+                        if shouldHop then
+                            tryHopForAnomalyTear()
+                        else
+                            updateAnomalyStatus(string.format("Selesai (%d tear dibuka)", openedCount))
+                            NotifySuccess("Anomaly Tear", string.format("Selesai cek semua pulau & balik ke spot awal! (%d tear dibuka)", openedCount))
+                        end
                     end)
-                    NotifySuccess("Anomaly Tear", "Auto Anomaly Tear aktif!")
+                    NotifySuccess("Anomaly Tear", "Auto Anomaly Tear mulai cek pulau!")
                 else
                     if AnomalyState.Thread then
                         pcall(task.cancel, AnomalyState.Thread)
                         AnomalyState.Thread = nil
                     end
+                    AnomalyState.Scanning = false
+                    AnomalyState.Busy = false
                     if AnomalyState.AddedConn then
                         pcall(function() AnomalyState.AddedConn:Disconnect() end)
                         AnomalyState.AddedConn = nil
@@ -19930,7 +19968,21 @@ if MainTab then
                         pcall(function() AnomalyState.FolderRemovedConn:Disconnect() end)
                         AnomalyState.FolderRemovedConn = nil
                     end
-                    updateAnomalyStatus("Idle")
+                    local retCF = AnomalyState.OriginCF
+                    AnomalyState.OriginCF = nil
+                    if AnomalyState.ReturnToSpot and retCF then
+                        local hrpNow = getHRP()
+                        if not hrpNow or (hrpNow.Position - retCF.Position).Magnitude > 12 then
+                            task.spawn(function()
+                                returnToAnomalyOrigin(retCF)
+                                updateAnomalyStatus("Idle")
+                            end)
+                        else
+                            updateAnomalyStatus("Idle")
+                        end
+                    else
+                        updateAnomalyStatus("Idle")
+                    end
                     NotifyInfo("Anomaly Tear", "Auto Anomaly Tear dimatikan.")
                 end
             end
@@ -19953,7 +20005,7 @@ if MainTab then
                             if not AnomalyState.Active and not AnomalyState.Busy and not AnomalyState.Scanning then
                                 local nearest = getNearestTear(true)
                                 if not nearest and (os.clock() - (AnomalyState.LastScanAt or 0)) >= 20 then
-                                    scanFullMapForTears(true, true, true)
+                                    scanFullMapForTears(true, true, true, true)
                                     nearest = getNearestTear(true)
                                 end
                                 if not nearest then
@@ -19988,7 +20040,7 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddToggle("Toggle_ReturnAnomalySpot", {
             Title = "Return to Spot",
-            Description = "Kembali ke lokasi mancing sebelumnya setelah membuka tear",
+            Description = "Kembali ke lokasi awal saat fitur diaktifkan setelah cek semua pulau",
             Default = true,
             Callback = function(val)
                 AnomalyState.ReturnToSpot = val
@@ -19997,10 +20049,10 @@ if MainTab then
 
         Section_MainTab_AnomalyTear:AddButton({
             Title = "Scan Active Tears",
-            Description = "Pindai ulang lokasi dan jumlah Anomaly Tear yang aktif di map",
+            Description = "Teleport cek semua pulau untuk hitung Anomaly Tear aktif lalu kembali",
             Callback = function()
                 task.spawn(function()
-                    scanFullMapForTears(true, false, false)
+                    scanFullMapForTears(true, false, false, true)
                     local nearest, dist, count = getNearestTear(true)
                     if count > 0 and nearest then
                         updateAnomalyStatus("Tear found in server")
@@ -20020,7 +20072,7 @@ if MainTab then
                 task.spawn(function()
                     local nearest, _, count = getNearestTear(true)
                     if not nearest or count == 0 then
-                        scanFullMapForTears(true, false, true)
+                        scanFullMapForTears(true, false, true, false)
                         nearest, _, count = getNearestTear(true)
                     end
                     if not nearest or count == 0 then
@@ -20028,7 +20080,7 @@ if MainTab then
                         NotifyWarning("Anomaly Tear", "Belum ada Anomaly Tear yang spawn di seluruh map.")
                         return
                     end
-                    openAnomalyTear(nearest)
+                    openAnomalyTear(nearest, false)
                 end)
             end
         })
@@ -24646,6 +24698,8 @@ if ExclusiveTab then
             end
         })
 
+        local antiAfkIdledConn = nil
+
         Section_Fishing_QoL:AddToggle("Toggle_AntiAFK", {
             Title = "Anti-AFK",
             Description = "Cegah kick otomatis setelah 20 menit AFK",
@@ -24653,14 +24707,34 @@ if ExclusiveTab then
             Callback = function(value)
                 if not _uiReady then return end
                 _G.AntiAFKEnabled = value
-                local sange = getconnections or get_signal_cons
-                if sange then
-                    for _, v in next, sange(Players.LocalPlayer.Idled) do
-                        if value then
-                            v:Disable()
-                        else
-                            v:Enable()
-                        end
+                if antiAfkIdledConn then
+                    pcall(function() antiAfkIdledConn:Disconnect() end)
+                    antiAfkIdledConn = nil
+                end
+
+                if value then
+                    local lp = LocalPlayer or Players.LocalPlayer
+                    if not lp then return end
+                    local getConns = getconnections or get_signal_cons
+                    if getConns and lp.Idled then
+                        pcall(function()
+                            for _, c in pairs(getConns(lp.Idled)) do
+                                pcall(function() c:Disable() end)
+                                pcall(function() c:Disconnect() end)
+                            end
+                        end)
+                    end
+
+                    if lp.Idled then
+                        antiAfkIdledConn = lp.Idled:Connect(function()
+                            if not _G.AntiAFKEnabled then return end
+                            pcall(function()
+                                local vim = Instance.new("VirtualInputManager")
+                                vim:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+                                vim:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+                                vim:Destroy()
+                            end)
+                        end)
                     end
                 end
             end
