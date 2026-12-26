@@ -5264,8 +5264,7 @@ local aa = {
                 Size = UDim2.fromOffset(floatSize, floatSize),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromOffset(initFloatX, initFloatY),
-                BackgroundColor3 = Color3.fromRGB(16, 16, 22),
-                BackgroundTransparency = 0.22,
+                BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 AutoButtonColor = false,
                 Active = true,
@@ -5275,33 +5274,11 @@ local aa = {
                 ZIndex = 1000,
                 Visible = true,
                 Parent = floatGui,
-            }, {
-                s("UICorner", {CornerRadius = UDim.new(0, 14)}),
-                s("UIStroke", {
-                    Color = Color3.fromRGB(220, 30, 45),
-                    Thickness = 1.4,
-                    Transparency = 0.35,
-                }),
-            })
-
-            local floatFallbackLbl = s("TextLabel", {
-                Name = "FallbackBadge",
-                Size = UDim2.fromScale(1, 1),
-                Position = UDim2.fromScale(0.5, 0.5),
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                BackgroundTransparency = 1,
-                Text = "Q",
-                TextColor3 = Color3.fromRGB(240, 240, 248),
-                Font = Enum.Font.GothamBold,
-                TextSize = math.max(20, math.floor(floatSize * 0.42)),
-                ZIndex = 1001,
-                Visible = true,
-                Parent = floatBtn,
             })
 
             local floatIconImg = s("ImageLabel", {
                 Name = "Icon",
-                Size = UDim2.fromScale(0.92, 0.92),
+                Size = UDim2.fromScale(1, 1),
                 Position = UDim2.fromScale(0.5, 0.5),
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 BackgroundTransparency = 1,
@@ -5310,7 +5287,7 @@ local aa = {
                 ImageColor3 = Color3.fromRGB(255, 255, 255),
                 ImageTransparency = 0,
                 ScaleType = Enum.ScaleType.Fit,
-                ZIndex = 1002,
+                ZIndex = 1001,
                 Visible = true,
                 Parent = floatBtn,
             })
@@ -5319,24 +5296,6 @@ local aa = {
                 Scale = 1,
                 Parent = floatBtn,
             })
-
-            local function isFloatIconLoaded()
-                if not floatIconImg or not floatIconImg.Parent or floatIconImg.Image == "" then
-                    return false
-                end
-                local ok, res = pcall(function() return floatIconImg.IsLoaded == true end)
-                return ok and res
-            end
-
-            local function syncFloatVisualFallback()
-                local loaded = isFloatIconLoaded()
-                if floatFallbackLbl and floatFallbackLbl.Parent then
-                    floatFallbackLbl.Visible = not loaded
-                end
-                if floatBtn and floatBtn.Parent then
-                    floatBtn.BackgroundTransparency = loaded and 0.65 or 0.18
-                end
-            end
 
             local _floatApplyToken = 0
             local function applyFloatIcon(iconData)
@@ -5356,17 +5315,44 @@ local aa = {
                 end
                 floatIconImg.Visible = true
                 floatIconImg.ImageTransparency = 0
-                syncFloatVisualFallback()
                 if primaryImg ~= "" then
+                    local numId = primaryImg:match("^rbxassetid://(%d+)$") or primaryImg:match("^(%d+)$")
                     task.spawn(function()
                         local cp = _svc("ContentProvider")
+                        local function isImgLoaded()
+                            local ok, res = pcall(function() return floatIconImg.IsLoaded == true end)
+                            return ok and res
+                        end
                         pcall(function()
                             if cp and cp.PreloadAsync then
                                 cp:PreloadAsync({floatIconImg})
                             end
                         end)
                         if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
-                        syncFloatVisualFallback()
+                        if isImgLoaded() then return end
+
+                        task.wait(0.6)
+                        if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
+                        if isImgLoaded() then return end
+
+                        if numId then
+                            local thumb420 = "rbxthumb://type=Asset&id=" .. numId .. "&w=420&h=420"
+                            floatIconImg.Image = thumb420
+                            floatIconImg.ImageRectOffset = Vector2.new()
+                            floatIconImg.ImageRectSize = Vector2.new()
+                            pcall(function()
+                                if cp and cp.PreloadAsync then cp:PreloadAsync({floatIconImg}) end
+                            end)
+                            task.wait(1.0)
+                            if _winDestroyed or myToken ~= _floatApplyToken or not floatIconImg or not floatIconImg.Parent then return end
+                            if isImgLoaded() then return end
+
+                            local thumb150 = "rbxthumb://type=Asset&id=" .. numId .. "&w=150&h=150"
+                            floatIconImg.Image = thumb150
+                            pcall(function()
+                                if cp and cp.PreloadAsync then cp:PreloadAsync({floatIconImg}) end
+                            end)
+                        end
                     end)
                 end
             end
@@ -5615,7 +5601,6 @@ local aa = {
                         applyFloatIcon(v.MinimizeIcon)
                     end
                 end
-                syncFloatVisualFallback()
             end
 
             local _floatVpConn = nil
@@ -5649,7 +5634,7 @@ local aa = {
 
             function v.SetMinimizeIcon(self, iconId)
                 local resolved = resolveFloatIcon(iconId)
-                if v.MinimizeIcon == resolved and floatIconImg and floatIconImg.Image == tostring(resolved) then
+                if v.MinimizeIcon == resolved and floatIconImg and floatIconImg.Image ~= "" then
                     return
                 end
                 v.MinimizeIcon = resolved
