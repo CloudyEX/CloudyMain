@@ -1266,10 +1266,10 @@ local aa = {
                 print "You cannot create more than one window."
                 return
             end
-            local FIXED_SIZE = UDim2.fromOffset(525, 290)
-            local FIXED_VEC = Vector2.new(525, 290)
-            local sidebarW = 145
-            local topbarH  = 38
+            local FIXED_SIZE = UDim2.fromOffset(476, 264)
+            local FIXED_VEC = Vector2.new(476, 264)
+            local sidebarW = 132
+            local topbarH  = 34
             D.SidebarWidth = sidebarW
             D.TabWidth = sidebarW
             D.TopbarHeight = topbarH
@@ -2706,10 +2706,10 @@ local aa = {
                     Text = m,
                     RichText = _hasRichTag(m),
                     TextColor3 = Color3.fromRGB(240, 240, 240),
-                    TextSize = 13,
+                    TextSize = 12,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
-                    Size = UDim2.new(1, 0, 0, 14),
+                    Size = UDim2.new(1, 0, 0, 13),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     BackgroundTransparency = 1,
                     ThemeTag = {TextColor3 = "Text"}
@@ -2723,13 +2723,13 @@ local aa = {
                     Text = n,
                     RichText = _hasRichTag(n),
                     TextColor3 = Color3.fromRGB(200, 200, 200),
-                    TextSize = 12,
+                    TextSize = 11,
                     TextWrapped = true,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(1, 0, 0, 14),
+                    Size = UDim2.new(1, 0, 0, 12),
                     ThemeTag = {TextColor3 = "SubText"}
                 }
             )
@@ -2740,15 +2740,15 @@ local aa = {
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     BackgroundTransparency = 1,
-                    Position = UDim2.fromOffset(10, 0),
-                    Size = UDim2.new(1, -28, 0, 0)
+                    Position = UDim2.fromOffset(9, 0),
+                    Size = UDim2.new(1, -24, 0, 0)
                 },
                 {
                     k(
                         "UIListLayout",
                         {SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center}
                     ),
-                    k("UIPadding", {PaddingBottom = UDim.new(0, 13), PaddingTop = UDim.new(0, 13)}),
+                    k("UIPadding", {PaddingBottom = UDim.new(0, 10), PaddingTop = UDim.new(0, 10)}),
                     q.TitleLabel,
                     q.DescLabel
                 }
@@ -3178,20 +3178,20 @@ local aa = {
         end
         function o.GetCurrentTabPos(p)
             local sel = o.Tabs[o.SelectedTab]
-            if not sel or not sel.Frame then return 17 end
+            if not sel or not sel.Frame then return 15 end
             local tlc = o.Window and o.Window.TabListContainer
-            if not tlc then return 17 end
+            if not tlc then return 15 end
             local tabH = sel.Frame.AbsoluteSize.Y
-            if tabH <= 0 then tabH = 34 end
+            if tabH <= 0 then tabH = 30 end
             if sel.Frame.AbsolutePosition.Y > 0 and tlc.AbsolutePosition.Y > 0 then
                 local tabY = sel.Frame.AbsolutePosition.Y - tlc.AbsolutePosition.Y
                 return tabY + (tabH / 2)
             end
             local ord = sel.Frame.LayoutOrder
             if ord and ord < 0 then
-                return (math.abs(ord) - 1000000) * 38 + 17
+                return (math.abs(ord) - 1000000) * 33 + 15
             end
-            return (o.SelectedTab - 1) * 38 + 17
+            return (o.SelectedTab - 1) * 33 + 15
         end
         function o.ReapplyFavoriteOrder(p)
             local im = e(h).InterfaceManager
@@ -3238,7 +3238,7 @@ local aa = {
                 k(
                 "TextButton",
                 {
-                    Size = UDim2.new(1, 0, 0, 34),
+                    Size = UDim2.new(1, 0, 0, 30),
                     BackgroundTransparency = 1,
                     Parent = s,
                     ThemeTag = {BackgroundColor3 = "Tab"}
@@ -3249,7 +3249,7 @@ local aa = {
                         "TextLabel",
                         {
                             AnchorPoint = Vector2.new(0, 0.5),
-                            Position = (r ~= nil) and UDim2.new(0, 30, 0.5, 0) or UDim2.new(0, 12, 0.5, 0),
+                            Position = (r ~= nil) and UDim2.new(0, 26, 0.5, 0) or UDim2.new(0, 10, 0.5, 0),
                             Text = q,
                             RichText = true,
                             TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -3259,10 +3259,10 @@ local aa = {
                                 Enum.FontWeight.Regular,
                                 Enum.FontStyle.Normal
                             ),
-                            TextSize = 13,
+                            TextSize = 12,
                             TextXAlignment = "Left",
                             TextYAlignment = "Center",
-                            Size = UDim2.new(1, -30, 1, 0),
+                            Size = UDim2.new(1, -26, 1, 0),
                             TextTruncate = Enum.TextTruncate.AtEnd,
                             BackgroundTransparency = 1,
                             ThemeTag = {TextColor3 = "Text"}
@@ -3272,8 +3272,8 @@ local aa = {
                         "ImageLabel",
                         {
                             AnchorPoint = Vector2.new(0, 0.5),
-                            Size = UDim2.fromOffset(16, 16),
-                            Position = UDim2.new(0, 8, 0.5, 0),
+                            Size = UDim2.fromOffset(14, 14),
+                            Position = UDim2.new(0, 7, 0.5, 0),
                             BackgroundTransparency = 1,
                             Visible = r ~= nil,
                             Image = r and (type(r) == "table" and r.Image or r) or "",
@@ -3284,7 +3284,7 @@ local aa = {
                     )
                 }
             )
-            local y = k("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder})
+            local y = k("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder})
             x.ContainerFrame =
                 k(
                 "ScrollingFrame",
@@ -3531,8 +3531,8 @@ local aa = {
             )
             local _lib = t
             local _favStar = k("TextButton", {
-                Size = UDim2.fromOffset(20, 20),
-                Position = UDim2.new(1, -6, 0.5, 0),
+                Size = UDim2.fromOffset(18, 18),
+                Position = UDim2.new(1, -4, 0.5, 0),
                 AnchorPoint = Vector2.new(1, 0.5),
                 BackgroundTransparency = 1,
                 Text = "",
@@ -3605,12 +3605,13 @@ local aa = {
                 local im2        = _lib and _lib.InterfaceManager
                 local savedOpen2 = (im2 and im2.GetSectionState) and im2:GetSectionState(secKey2) or nil
                 local startOpen2 = (savedOpen2 ~= nil) and (savedOpen2 == true) or (cfg.Open == true)
-                local pad2 = 5
-                local sectionMargin = 12
+                local pad2 = 4
+                local sectionMargin = 9
+                local secHdrH = 23
                 local ts2 = _svc("TweenService")
 
                 local outerWrap2 = k("Frame", {
-                    Size = UDim2.new(1, 0, 0, 26 + sectionMargin),
+                    Size = UDim2.new(1, 0, 0, secHdrH + sectionMargin),
                     BackgroundTransparency = 1,
                     Visible = true,
                     LayoutOrder = _order,
@@ -3618,19 +3619,19 @@ local aa = {
                 })
 
                 local header2 = k("TextButton", {
-                    Size = UDim2.new(1, 0, 0, 26),
+                    Size = UDim2.new(1, 0, 0, secHdrH),
                     BackgroundTransparency = 1,
                     Text = "",
                     AutoButtonColor = false,
                     Parent = outerWrap2,
                 })
 
-                local titleOffX2 = iconKey2 and 22 or 0
+                local titleOffX2 = iconKey2 and 20 or 0
                 if iconKey2 then
                     local hIco2 = k("ImageLabel", {
                         Name = "_SecIcon",
-                        Size = UDim2.fromOffset(14, 14),
-                        Position = UDim2.fromOffset(0, 4),
+                        Size = UDim2.fromOffset(13, 13),
+                        Position = UDim2.fromOffset(0, 5),
                         BackgroundTransparency = 1,
                         ImageColor3 = Color3.fromRGB(255, 255, 255),
                         ImageTransparency = 0.2,
@@ -3655,11 +3656,11 @@ local aa = {
                     Text = title2,
                     TextTransparency = 0,
                     FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal),
-                    TextSize = 15,
+                    TextSize = 13,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextYAlignment = Enum.TextYAlignment.Center,
-                    Size = UDim2.new(1, -36, 0, 20),
-                    Position = UDim2.fromOffset(titleOffX2, 3),
+                    Size = UDim2.new(1, -32, 0, 18),
+                    Position = UDim2.fromOffset(titleOffX2, 2),
                     BackgroundTransparency = 1,
                     ThemeTag = {TextColor3 = "Text"},
                     Parent = header2,
@@ -3667,9 +3668,9 @@ local aa = {
 
                 local arrowIco2 = k("ImageLabel", {
                     Name = "_SecChevron",
-                    Size = UDim2.fromOffset(16, 16),
+                    Size = UDim2.fromOffset(14, 14),
                     AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, 0, 0, 13),
+                    Position = UDim2.new(1, 0, 0, 11),
                     BackgroundTransparency = 1,
                     ImageColor3 = Color3.fromRGB(255, 255, 255),
                     ImageTransparency = 0.2,
@@ -3685,7 +3686,7 @@ local aa = {
                 local contentBg2 = k("Frame", {
                     Name = "Container",
                     Size = UDim2.new(1, 0, 0, 0),
-                    Position = UDim2.fromOffset(0, 26),
+                    Position = UDim2.fromOffset(0, secHdrH),
                     BackgroundTransparency = 1,
                     ClipsDescendants = true,
                     Visible = startOpen2,
@@ -3721,7 +3722,7 @@ local aa = {
                         if child:IsA("GuiObject") and child.Name ~= "_ElemIcon" and not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
                             local chH = child.AbsoluteSize.Y
                             if chH <= 0 then chH = child.Size.Y.Offset end
-                            if chH <= 0 then chH = 42 end
+                            if chH <= 0 then chH = 38 end
                             total = total + chH + pad2
                         end
                     end
@@ -3764,7 +3765,7 @@ local aa = {
                     local curContentH = calcContentH()
                     if curContentH > 0 then innerH2 = curContentH end
                     local ch = open and (innerH2 + pad2 * 2) or 0
-                    local oh = 26 + ch + sectionMargin
+                    local oh = secHdrH + ch + sectionMargin
 
                     if anim then
                         _animating = true
@@ -3778,14 +3779,14 @@ local aa = {
                             if not isOpen2 then
                                 contentBg2.Visible = false
                                 contentBg2.Size = UDim2.new(1, 0, 0, 0)
-                                outerWrap2.Size = UDim2.new(1, 0, 0, 26 + sectionMargin)
+                                outerWrap2.Size = UDim2.new(1, 0, 0, secHdrH + sectionMargin)
                             else
                                 local finalH = calcContentH()
                                 if finalH > 0 then
                                     innerH2 = finalH
                                     local realCh = finalH + pad2 * 2
                                     contentBg2.Size = UDim2.new(1, 0, 0, realCh)
-                                    outerWrap2.Size = UDim2.new(1, 0, 0, 26 + realCh + sectionMargin)
+                                    outerWrap2.Size = UDim2.new(1, 0, 0, secHdrH + realCh + sectionMargin)
                                 end
                             end
                             syncTabCanvas()
@@ -3809,12 +3810,12 @@ local aa = {
                             innerH2 = newH
                             local ch = newH + pad2 * 2
                             contentBg2.Size = UDim2.new(1, 0, 0, ch)
-                            outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
+                            outerWrap2.Size = UDim2.new(1, 0, 0, secHdrH + ch + sectionMargin)
                         end
                     elseif not isOpen2 and not _animating then
                         contentBg2.Visible = false
                         contentBg2.Size = UDim2.new(1, 0, 0, 0)
-                        outerWrap2.Size = UDim2.new(1, 0, 0, 26 + sectionMargin)
+                        outerWrap2.Size = UDim2.new(1, 0, 0, secHdrH + sectionMargin)
                     end
                 end)
 
@@ -3828,7 +3829,7 @@ local aa = {
                     end
                     local ch = (newH > 0 and newH or calcContentH()) + pad2 * 2
                     contentBg2.Size = UDim2.new(1, 0, 0, ch)
-                    outerWrap2.Size = UDim2.new(1, 0, 0, 26 + ch + sectionMargin)
+                    outerWrap2.Size = UDim2.new(1, 0, 0, secHdrH + ch + sectionMargin)
                     syncTabCanvas()
                 end)
 
@@ -3999,7 +4000,7 @@ local aa = {
                 {
                     FontFace = Font.new "rbxasset://fonts/families/GothamSSm.json",
                     TextColor3 = Color3.fromRGB(200, 200, 200),
-                    TextSize = 14,
+                    TextSize = 12,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextYAlignment = Enum.TextYAlignment.Center,
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -4119,7 +4120,7 @@ local aa = {
                         l(
                         "TextButton",
                         {
-                            Size = UDim2.new(0, 34, 1, -8),
+                            Size = UDim2.new(0, 30, 1, -6),
                             AnchorPoint = Vector2.new(1, 0),
                             BackgroundTransparency = 1,
                             Parent = q,
@@ -4128,12 +4129,12 @@ local aa = {
                             ThemeTag = {BackgroundColor3 = "Text"}
                         },
                         {
-                            l("UICorner", {CornerRadius = UDim.new(0, 7)}),
+                            l("UICorner", {CornerRadius = UDim.new(0, 6)}),
                             l(
                                 "ImageLabel",
                                 {
                                     Image = o,
-                                    Size = UDim2.fromOffset(16, 16),
+                                    Size = UDim2.fromOffset(14, 14),
                                     Position = UDim2.fromScale(0.5, 0.5),
                                     AnchorPoint = Vector2.new(0.5, 0.5),
                                     BackgroundTransparency = 1,
@@ -4174,7 +4175,7 @@ local aa = {
                     end
                     return s
                 end
-            local topH = (p.Window and p.Window.TopbarHeight) or (n.TopbarHeight) or 40
+            local topH = (p.Window and p.Window.TopbarHeight) or (n.TopbarHeight) or 34
             o.Frame =
                 l(
                 "Frame",
@@ -4183,12 +4184,12 @@ local aa = {
                     l("UICorner", {CornerRadius = UDim.new(0, 10)}),
                     l(
                         "Frame",
-                        {Size = UDim2.new(1, -84, 1, 0), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1},
+                        {Size = UDim2.new(1, -72, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1},
                         {
                             l(
                                 "UIListLayout",
                                 {
-                                    Padding = UDim.new(0, 8),
+                                    Padding = UDim.new(0, 6),
                                     FillDirection = Enum.FillDirection.Horizontal,
                                     VerticalAlignment = Enum.VerticalAlignment.Center,
                                     SortOrder = Enum.SortOrder.LayoutOrder
@@ -4199,7 +4200,7 @@ local aa = {
                                 {
                                     Name = "TitleIcon",
                                     Image = "",
-                                    Size = UDim2.fromOffset(20, 20),
+                                    Size = UDim2.fromOffset(18, 18),
                                     BackgroundTransparency = 1,
                                     Visible = n.Icon ~= nil,
                                     LayoutOrder = 0,
@@ -4209,7 +4210,7 @@ local aa = {
                             l(
                                 "Frame",
                                 {
-                                    Size = UDim2.new(1, -30, 1, 0),
+                                    Size = UDim2.new(1, -24, 1, 0),
                                     BackgroundTransparency = 1,
                                     LayoutOrder = 1,
                                 },
@@ -4233,11 +4234,11 @@ local aa = {
                                                 Enum.FontWeight.Bold,
                                                 Enum.FontStyle.Normal
                                             ),
-                                            TextSize = 16,
+                                            TextSize = 14,
                                             TextXAlignment = "Left",
                                             TextYAlignment = "Center",
                                             AutomaticSize = Enum.AutomaticSize.X,
-                                            Size = UDim2.new(0, 0, 0, 20),
+                                            Size = UDim2.new(0, 0, 0, 17),
                                             BackgroundTransparency = 1,
                                             LayoutOrder = 1,
                                             TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -4260,11 +4261,11 @@ local aa = {
                                                 Enum.FontWeight.Medium,
                                                 Enum.FontStyle.Normal
                                             ),
-                                            TextSize = 11,
+                                            TextSize = 10,
                                             TextXAlignment = "Left",
                                             TextYAlignment = "Center",
                                             AutomaticSize = Enum.AutomaticSize.X,
-                                            Size = UDim2.new(0, 0, 0, 14),
+                                            Size = UDim2.new(0, 0, 0, 12),
                                             BackgroundTransparency = 1,
                                             LayoutOrder = 2,
                                             TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -4331,7 +4332,7 @@ local aa = {
                     end)
                 end
             end
-            local btnY = math.max(math.floor((topH - 26) / 2), 2)
+            local btnY = math.max(math.floor((topH - 22) / 2), 2)
             o.CloseButton =
                 q(
                 i.Close,
@@ -4356,7 +4357,7 @@ local aa = {
             o.MinButton =
                 q(
                 i.Min,
-                UDim2.new(1, -38, 0, btnY),
+                UDim2.new(1, -34, 0, btnY),
                 o.Frame,
                 function()
                     p.Window:Minimize()
@@ -4407,8 +4408,8 @@ local aa = {
                 }
                 local _featSearchBar = j.New("Frame", {
                     Name = "_FeatureSearchBar",
-                    Size = UDim2.fromOffset(142, 26),
-                    Position = UDim2.new(1, -76, 0, 6),
+                    Size = UDim2.fromOffset(122, 23),
+                    Position = UDim2.new(1, -68, 0, 5),
                     AnchorPoint = Vector2.new(1, 0),
                     BackgroundTransparency = 0.72,
                     BorderSizePixel = 0,
@@ -4420,8 +4421,8 @@ local aa = {
                     l("UICorner", { CornerRadius = UDim.new(0, 6) }),
                     l("UIStroke", { Transparency = 0.55, Thickness = 1, ThemeTag = { Color = "ElementBorder" } }),
                     l("ImageLabel", {
-                        Size = UDim2.fromOffset(12, 12),
-                        Position = UDim2.new(0, 8, 0.5, 0),
+                        Size = UDim2.fromOffset(11, 11),
+                        Position = UDim2.new(0, 7, 0.5, 0),
                         AnchorPoint = Vector2.new(0, 0.5),
                         BackgroundTransparency = 1,
                         Image = "rbxassetid://10734943674",
@@ -4432,7 +4433,7 @@ local aa = {
                 })
                 local _featSearchClear = j.New("TextButton", {
                     Name = "_FeatureSearchClear",
-                    Size = UDim2.fromOffset(18, 18),
+                    Size = UDim2.fromOffset(16, 16),
                     Position = UDim2.new(1, -4, 0.5, 0),
                     AnchorPoint = Vector2.new(1, 0.5),
                     BackgroundTransparency = 1,
@@ -4442,7 +4443,7 @@ local aa = {
                     Parent = _featSearchBar,
                 }, {
                     l("ImageLabel", {
-                        Size = UDim2.fromOffset(10, 10),
+                        Size = UDim2.fromOffset(9, 9),
                         Position = UDim2.fromScale(0.5, 0.5),
                         AnchorPoint = Vector2.new(0.5, 0.5),
                         BackgroundTransparency = 1,
@@ -4455,11 +4456,11 @@ local aa = {
                 local _featSearchBox = j.New("TextBox", {
                     Name = "_FeatureSearchBox",
                     FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
-                    TextSize = 11,
+                    TextSize = 10,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(1, -46, 1, 0),
-                    Position = UDim2.new(0, 24, 0, 0),
+                    Size = UDim2.new(1, -40, 1, 0),
+                    Position = UDim2.new(0, 22, 0, 0),
                     PlaceholderText = "Search features...",
                     ClearTextOnFocus = false,
                     Text = "",
@@ -4474,8 +4475,8 @@ local aa = {
 
                 local _devBadge = j.New("Frame", {
                     Name             = "_DeviceBadge",
-                    Size             = UDim2.fromOffset(64, 22),
-                    Position         = UDim2.new(1, -224, 0, 8),
+                    Size             = UDim2.fromOffset(58, 20),
+                    Position         = UDim2.new(1, -194, 0, 7),
                     AnchorPoint      = Vector2.new(1, 0),
                     BackgroundTransparency = 1,
                     BorderSizePixel  = 0,
@@ -4484,7 +4485,7 @@ local aa = {
                 })
                 local _devIco = j.New("ImageLabel", {
                     Name             = "_DevIco",
-                    Size             = UDim2.fromOffset(14, 14),
+                    Size             = UDim2.fromOffset(12, 12),
                     Position         = UDim2.fromOffset(0, 4),
                     AnchorPoint      = Vector2.new(0, 0),
                     BackgroundTransparency = 1,
@@ -4494,11 +4495,11 @@ local aa = {
                 })
                 local _devText = j.New("TextLabel", {
                     Name             = "_DevText",
-                    Size             = UDim2.new(1, -20, 1, 0),
-                    Position         = UDim2.fromOffset(18, 0),
+                    Size             = UDim2.new(1, -16, 1, 0),
+                    Position         = UDim2.fromOffset(15, 0),
                     BackgroundTransparency = 1,
                     Text             = _tooltipNames[_devType] or _devType,
-                    TextSize         = 10,
+                    TextSize         = 9,
                     FontFace         = Font.new("rbxasset://fonts/families/GothamSSm.json"),
                     TextXAlignment   = Enum.TextXAlignment.Left,
                     TextYAlignment   = Enum.TextYAlignment.Center,
@@ -4535,10 +4536,10 @@ local aa = {
         local l, m, n, o, p = e(k.Packages.Flipper), e(k.Creator), e(k.Acrylic), e(d.Parent.Assets), d.Parent
         local q, r, s = l.Spring.new, l.Instant.new, m.New
         return function(t)
-            local FIXED_SIZE = UDim2.fromOffset(525, 290)
-            local FIXED_VEC = Vector2.new(525, 290)
-            local sidebarWidth = 145
-            local topbarHeight = 38
+            local FIXED_SIZE = UDim2.fromOffset(476, 264)
+            local FIXED_VEC = Vector2.new(476, 264)
+            local sidebarWidth = 132
+            local topbarHeight = 34
             local minSize = FIXED_VEC
             t.SidebarWidth = sidebarWidth
             t.TabWidth = sidebarWidth
@@ -4559,8 +4560,8 @@ local aa = {
                     MinSize = FIXED_VEC,
                     CurrentPos = 0,
                     Position = UDim2.fromOffset(
-                        math.max(0, math.floor(((j and j.ViewportSize and j.ViewportSize.X) or 1280) / 2 - 525 / 2)),
-                        math.max(0, math.floor(((j and j.ViewportSize and j.ViewportSize.Y) or 720) / 2 - 290 / 2))
+                        math.max(0, math.floor(((j and j.ViewportSize and j.ViewportSize.X) or 1280) / 2 - 476 / 2)),
+                        math.max(0, math.floor(((j and j.ViewportSize and j.ViewportSize.Y) or 720) / 2 - 264 / 2))
                     )
                 },
                 false
@@ -4604,9 +4605,9 @@ local aa = {
                 s(
                     "Frame",
                     {
-                        Size = UDim2.fromOffset(4, 16),
+                        Size = UDim2.fromOffset(3, 14),
                         BackgroundColor3 = Color3.fromRGB(76, 194, 255),
-                        Position = UDim2.fromOffset(0, 17),
+                        Position = UDim2.fromOffset(0, 15),
                         AnchorPoint = Vector2.new(0, 0.5),
                         ZIndex = 5,
                         ThemeTag = {BackgroundColor3 = "Accent"}
@@ -4794,7 +4795,7 @@ local aa = {
             end
 
             local showSearch = not (t.Search == false)
-            local searchH = 30
+            local searchH = 26
             local searchBox = nil
             if showSearch then
                 local sb = s("Frame",{
@@ -4807,17 +4808,17 @@ local aa = {
                 },{
                     mkCorner(6), mkStroke(0.6),
                     s("ImageLabel",{
-                        Size=UDim2.fromOffset(13,13),
-                        Position=UDim2.new(0,8,0.5,0), AnchorPoint=Vector2.new(0,0.5),
+                        Size=UDim2.fromOffset(12,12),
+                        Position=UDim2.new(0,7,0.5,0), AnchorPoint=Vector2.new(0,0.5),
                         BackgroundTransparency=1, Image="rbxassetid://10734943674",
                         ImageTransparency=0.4, ThemeTag={ImageColor3="SubText"},
                     }),
                 })
                 searchBox = s("TextBox",{
                     FontFace=Font.new("rbxasset://fonts/families/GothamSSm.json"),
-                    TextSize=12, TextXAlignment=Enum.TextXAlignment.Left,
+                    TextSize=11, TextXAlignment=Enum.TextXAlignment.Left,
                     BackgroundTransparency=1,
-                    Size=UDim2.new(1,-32,1,0), Position=UDim2.new(0,26,0,0),
+                    Size=UDim2.new(1,-28,1,0), Position=UDim2.new(0,23,0,0),
                     PlaceholderText="Search...",
                     PlaceholderColor3=Color3.fromRGB(85,85,85),
                     ClearTextOnFocus=false, Text="",
@@ -4951,7 +4952,7 @@ local aa = {
                 table.insert(sidebarChildren, bot)
             end
 
-            local _tabListLayout = s("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder})
+            local _tabListLayout = s("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder})
             v.TabListContainer = s(
                 "Frame",
                 {
@@ -5100,11 +5101,11 @@ local aa = {
                     Text = "Tab",
                     TextTransparency = 0,
                     FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal),
-                    TextSize = 15,
+                    TextSize = 14,
                     TextXAlignment = "Left",
                     TextYAlignment = "Center",
-                    Size = UDim2.new(1, -sidebarWidth - 24, 0, 20),
-                    Position = UDim2.fromOffset(sidebarWidth + 16, topbarHeight + 4),
+                    Size = UDim2.new(1, -sidebarWidth - 22, 0, 18),
+                    Position = UDim2.fromOffset(sidebarWidth + 14, topbarHeight + 3),
                     BackgroundTransparency = 1,
                     ThemeTag = {TextColor3 = "Text"}
                 }
@@ -5117,8 +5118,8 @@ local aa = {
                 s(
                 "Frame",
                 {
-                    Size = UDim2.new(1, -sidebarWidth - 24, 1, -(topbarHeight + 30)),
-                    Position = UDim2.fromOffset(sidebarWidth + 16, topbarHeight + 26),
+                    Size = UDim2.new(1, -sidebarWidth - 22, 1, -(topbarHeight + 26)),
+                    Position = UDim2.fromOffset(sidebarWidth + 14, topbarHeight + 23),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ClipsDescendants = true,
@@ -5639,8 +5640,8 @@ local aa = {
             if e(k).UseAcrylic then
                 v.AcrylicPaint.AddParent(v.Root)
             end
-            v.SelectorPosMotor = l.SingleMotor.new(17)
-            v.SelectorSizeMotor = l.SingleMotor.new(16)
+            v.SelectorPosMotor = l.SingleMotor.new(15)
+            v.SelectorSizeMotor = l.SingleMotor.new(14)
             v.ContainerBackMotor = l.SingleMotor.new(0)
             v.ContainerPosMotor = l.SingleMotor.new(68)
 
@@ -5717,8 +5718,8 @@ local aa = {
             v._isInteracting = false
             _UIState.WindowInteracting = false
 
-            local I, J = 17, tick()
-            local lastSz = 16
+            local I, J = 15, tick()
+            local lastSz = 14
             v.SelectorPosMotor:onStep(
                 function(K)
                     D.Position = UDim2.new(0, 0, 0, K)
@@ -5726,7 +5727,7 @@ local aa = {
                     local M = math.max(L - J, 0.001)
                     if I ~= nil then
                         local spd = math.abs(K - I) / (M * 60)
-                        local sz = math.clamp(spd + 16, 16, 28)
+                        local sz = math.clamp(spd + 14, 14, 24)
                         if math.abs(sz - lastSz) > 0.8 then
                             lastSz = sz
                             v.SelectorSizeMotor:setGoal(q(sz, {frequency = 8}))
@@ -5738,7 +5739,7 @@ local aa = {
             )
             v.SelectorSizeMotor:onStep(
                 function(K)
-                    D.Size = UDim2.new(0, 4, 0, math.max(K, 4))
+                    D.Size = UDim2.new(0, 3, 0, math.max(K, 4))
                 end
             )
             v.ContainerBackMotor:onStep(
@@ -6262,7 +6263,7 @@ local aa = {
                 function()
                     local pos = N:GetCurrentTabPos()
                     if pos then
-                        I = pos + 16
+                        I = pos + 14
                         J = 0
                         v.SelectorPosMotor:setGoal(r(pos))
                     end
@@ -6647,7 +6648,7 @@ local aa = {
                     Image = btnIcon,
                     ImageRectOffset = btnRectOffset,
                     ImageRectSize = btnRectSize,
-                    Size = UDim2.fromOffset(16, 16),
+                    Size = UDim2.fromOffset(14, 14),
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -10, 0.5, 0),
                     BackgroundTransparency = 1,
@@ -7311,7 +7312,7 @@ local aa = {
                         end
                 },
                 ac(f.Element)(j.Title, j.Description, h.Container, false)
-            m.DescLabel.Size = UDim2.new(1, -110, 0, 14)
+            m.DescLabel.Size = UDim2.new(1, -104, 0, 12)
             l.SetTitle = m.SetTitle
             l.SetDesc = m.SetDesc
             local n, o =
@@ -7325,10 +7326,10 @@ local aa = {
                         ),
                         Text = "Value",
                         TextColor3 = Color3.fromRGB(240, 240, 240),
-                        TextSize = 13,
+                        TextSize = 12,
                         TextXAlignment = Enum.TextXAlignment.Left,
-                        Size = UDim2.new(1, -30, 0, 14),
-                        Position = UDim2.new(0, 8, 0.5, 0),
+                        Size = UDim2.new(1, -26, 0, 13),
+                        Position = UDim2.new(0, 7, 0.5, 0),
                         AnchorPoint = Vector2.new(0, 0.5),
                         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                         BackgroundTransparency = 1,
@@ -7340,9 +7341,9 @@ local aa = {
                     "ImageLabel",
                     {
                         Image = "rbxassetid://10709790948",
-                        Size = UDim2.fromOffset(16, 16),
+                        Size = UDim2.fromOffset(14, 14),
                         AnchorPoint = Vector2.new(1, 0.5),
-                        Position = UDim2.new(1, -8, 0.5, 0),
+                        Position = UDim2.new(1, -7, 0.5, 0),
                         BackgroundTransparency = 1,
                         ThemeTag = {ImageColor3 = "SubText"}
                     }
@@ -7351,7 +7352,7 @@ local aa = {
                 e(
                     "TextButton",
                     {
-                        Size = UDim2.fromOffset(95, 26),
+                        Size = UDim2.fromOffset(88, 23),
                         Position = UDim2.new(1, -10, 0.5, 0),
                         AnchorPoint = Vector2.new(1, 0.5),
                         BackgroundTransparency = 0.9,
@@ -8115,13 +8116,13 @@ local aa = {
                     Type = "Input"
                 },
                 ac(aj.Element)(f.Title, f.Description, d.Container, false)
-            i.DescLabel.Size = UDim2.new(1, -110, 0, 14)
+            i.DescLabel.Size = UDim2.new(1, -104, 0, 12)
             h.SetTitle = i.SetTitle
             h.SetDesc = i.SetDesc
             local j = ac(aj.Textbox)(i.Frame, true)
             j.Frame.Position = UDim2.new(1, -10, 0.5, 0)
             j.Frame.AnchorPoint = Vector2.new(1, 0.5)
-            j.Frame.Size = UDim2.fromOffset(95, 26)
+            j.Frame.Size = UDim2.fromOffset(88, 23)
             j.Input.Text = f.Default or ""
             j.Input.PlaceholderText = f.Placeholder or ""
             local k = j.Input
@@ -8224,9 +8225,9 @@ local aa = {
                     ),
                     Text = f.Default,
                     TextColor3 = Color3.fromRGB(240, 240, 240),
-                    TextSize = 13,
+                    TextSize = 12,
                     TextXAlignment = Enum.TextXAlignment.Center,
-                    Size = UDim2.new(0, 0, 0, 14),
+                    Size = UDim2.new(0, 0, 0, 12),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundTransparency = 1,
@@ -8237,7 +8238,7 @@ local aa = {
                 ai(
                 "ImageLabel",
                 {
-                    Size = UDim2.fromOffset(13, 13),
+                    Size = UDim2.fromOffset(12, 12),
                     BackgroundTransparency = 1,
                     Image = "rbxassetid://10734898592",
                     ImageTransparency = 0.35,
@@ -8477,7 +8478,7 @@ local aa = {
                 },
                 false,
                 ac(aj.Element)(f.Title, f.Description, d.Container, false)
-            j.DescLabel.Size = UDim2.new(1, -110, 0, 14)
+            j.DescLabel.Size = UDim2.new(1, -102, 0, 12)
             h.SetTitle = j.SetTitle
             h.SetDesc = j.SetDesc
             local k =
@@ -8486,7 +8487,7 @@ local aa = {
                 {
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     Position = UDim2.new(0, 0, 0.5, 0),
-                    Size = UDim2.fromOffset(16, 16),
+                    Size = UDim2.fromOffset(14, 14),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     ZIndex = 3,
                 },
@@ -8498,7 +8499,7 @@ local aa = {
             local l, m, n =
                 ai(
                     "Frame",
-                    {BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0)},
+                    {BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0)},
                     {k}
                 ),
                 ai(
@@ -8511,12 +8512,12 @@ local aa = {
                     {
                         FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
                         Text = "Value",
-                        TextSize = 13,
+                        TextSize = 12,
                         TextWrapped = true,
                         TextXAlignment = Enum.TextXAlignment.Right,
                         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                         BackgroundTransparency = 1,
-                        Size = UDim2.new(0, 60, 0, 14),
+                        Size = UDim2.new(0, 56, 0, 13),
                         Position = UDim2.new(0, -4, 0.5, 0),
                         AnchorPoint = Vector2.new(1, 0.5),
                         ThemeTag = {TextColor3 = "SubText"}
@@ -8526,7 +8527,7 @@ local aa = {
                 ai(
                 "Frame",
                 {
-                    Size = UDim2.new(1, 0, 0, 6),
+                    Size = UDim2.new(1, 0, 0, 5),
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -10, 0.5, 0),
                     BackgroundTransparency = 0,
@@ -8536,7 +8537,7 @@ local aa = {
                 {
                     ai("UICorner", {CornerRadius = UDim.new(1, 0)}),
                     ai("UIStroke", {Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, ThemeTag = {Color = "InElementBorder"}}),
-                    ai("UISizeConstraint", {MaxSize = Vector2.new(90, math.huge)}),
+                    ai("UISizeConstraint", {MaxSize = Vector2.new(82, math.huge)}),
                     n,
                     m,
                     l
@@ -8636,7 +8637,7 @@ local aa = {
                     Type = "Toggle"
                 },
                 ac(aj.Element)(f.Title, f.Description, d.Container, true)
-            i.DescLabel.Size = UDim2.new(1, -54, 0, 14)
+            i.DescLabel.Size = UDim2.new(1, -48, 0, 12)
             h.SetTitle = i.SetTitle
             h.SetDesc = i.SetDesc
             local j, k =
@@ -8644,7 +8645,7 @@ local aa = {
                     "Frame",
                     {
                         AnchorPoint = Vector2.new(0, 0.5),
-                        Size = UDim2.fromOffset(14, 14),
+                        Size = UDim2.fromOffset(12, 12),
                         Position = UDim2.new(0, 2, 0.5, 0),
                         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                         ZIndex = 2,
@@ -8656,14 +8657,14 @@ local aa = {
                 ai(
                 "Frame",
                 {
-                    Size = UDim2.fromOffset(36, 18),
+                    Size = UDim2.fromOffset(32, 16),
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -10, 0.5, 0),
                     Parent = i.Frame,
                     BackgroundTransparency = 0,
                     ThemeTag = {BackgroundColor3 = "ToggleSlider"}
                 },
-                {ai("UICorner", {CornerRadius = UDim.new(0, 9)}), k, j}
+                {ai("UICorner", {CornerRadius = UDim.new(0, 8)}), k, j}
             )
             local _lastToggleTick = 0
             local _toggleInitDone = false
@@ -8679,7 +8680,7 @@ local aa = {
                 j.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
                 local activeBg = ah.GetThemeProperty("ToggleToggled") or ah.GetThemeProperty("Accent") or Color3.fromRGB(16, 160, 95)
                 local inactiveBg = ah.GetThemeProperty("ToggleSlider") or Color3.fromRGB(30, 30, 35)
-                local targetPos = UDim2.new(0, h.Value and 20 or 2, 0.5, 0)
+                local targetPos = UDim2.new(0, h.Value and 18 or 2, 0.5, 0)
                 local targetCol = h.Value and activeBg or inactiveBg
                 local shouldTween = _toggleInitDone and i.Frame and i.Frame.Visible and g.Window and g.Window.Root and g.Window.Root.Visible
                 if shouldTween then
