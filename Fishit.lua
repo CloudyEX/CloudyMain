@@ -530,6 +530,8 @@ local Config = {
     SmartFish = {
         Active = false,
         Phase = "Idle",
+        CastMode = "Perfect",
+        ForceCastMode = nil,
         CastDelay = 0.08,
         HookDelay = 0.30,
         BestCast = 0.08,
@@ -1942,6 +1944,8 @@ local NOTIF_DELAY_DURATION_YTTA   = 18
 local _currentNotifDelayDuration  = 8
 local enableNotifDelay, disableNotifDelay
 
+local _qhBagFullSignalAt = 0
+
 do
 local _notifDelayActive = false
 local _notifHooksApplied = false
@@ -1956,6 +1960,12 @@ local function setupNotifDelayHooks()
         if TextNotifCtrl and TextNotifCtrl.DeliverNotification then
             local oldDeliver = TextNotifCtrl.DeliverNotification
             TextNotifCtrl.DeliverNotification = function(self, data, ...)
+                if data and type(data) == "table" and data.Text then
+                    local lowTxt = tostring(data.Text):lower()
+                    if (lowTxt:find("inventory", 1, true) or lowTxt:find("bag", 1, true)) and lowTxt:find("full", 1, true) then
+                        _qhBagFullSignalAt = os.clock()
+                    end
+                end
                 if _G.QH_EnableFishNotif == false and data and type(data) == "table" and (data.Type == "Item" or data.Type == "Fish") then
                     return
                 end
@@ -4801,7 +4811,7 @@ do
     end
 
     local function estimateSmartHookSeed(pingMs, reelMult, rod)
-        local rtt = math.clamp(pingMs / 1000, 0.015, 0.8)
+        local rtt = math.clamp(pingMs / 1000, 0.015, 0.65)
         local cp = tonumber(rod and rod.ClickPower) or 0
         local tier = tonumber(rod and rod.Tier) or 1
         local price = tonumber(rod and rod.Price) or 0
@@ -4810,36 +4820,36 @@ do
 
         local baseHook
         if id == 1 or nameLow:find("starter", 1, true) then
-            baseHook = 2.45
+            baseHook = 1.80
         elseif cp > 0 then
             if cp >= 0.35 then
-                baseHook = 0.55
+                baseHook = 0.38
             elseif cp >= 0.20 then
-                baseHook = 0.95
+                baseHook = 0.68
             elseif cp >= 0.12 then
-                baseHook = 1.45
+                baseHook = 1.05
             elseif cp >= 0.07 then
-                baseHook = 1.95
+                baseHook = 1.45
             else
-                baseHook = 2.40
+                baseHook = 1.75
             end
         else
             if tier >= 6 or price >= 1000000 then
-                baseHook = 0.65
+                baseHook = 0.45
             elseif tier >= 4 or price >= 100000 then
-                baseHook = 1.25
+                baseHook = 0.90
             elseif tier >= 3 or price >= 15000 then
-                baseHook = 1.75
+                baseHook = 1.30
             elseif tier >= 2 or price >= 2000 then
-                baseHook = 2.15
+                baseHook = 1.60
             else
-                baseHook = 2.45
+                baseHook = 1.80
             end
         end
 
         local effectiveReel = math.max(reelMult, 0.7)
-        local scaledHook = baseHook / (1 + math.max(effectiveReel - 1, 0) * 0.55)
-        return math.clamp(scaledHook + rtt * 0.65, 0.18, 4.50)
+        local scaledHook = baseHook / (1 + math.max(effectiveReel - 1, 0) * 0.60)
+        return math.clamp(scaledHook + rtt * 0.40, 0.10, 4.0)
     end
 
     local function updateSmartUI()
@@ -4887,21 +4897,20 @@ do
         end
     end
 
-    local function cancelSmartCast()
+    local function cancelSmartCast(hardStop)
         if Config.UB.Remotes.CancelFishingInputs and Config.UB.Remotes.CancelFishingInputs.Parent then
-            pcall(function() Config.UB.Remotes.CancelFishingInputs:InvokeServer(false) end)
+            pcall(function() Config.UB.Remotes.CancelFishingInputs:InvokeServer(hardStop == true) end)
         end
     end
 
     local function runSmartCalibration(pingMs, reelMult, rod)
-        local rtt = math.clamp(pingMs / 1000, 0.015, 0.8)
         sf.PingMs = pingMs
         sf.ReelMult = reelMult
         sf.RodName = (rod and rod.Name) or "Unknown Rod"
         sf.LastRodKey = (rod and rod.Key) or "none"
-        sf.CastDelay = math.clamp(0.05 + rtt * 0.28, 0.03, 0.40)
+        sf.CastDelay = 0
         sf.HookDelay = estimateSmartHookSeed(pingMs, reelMult, rod)
-        sf.BestCast = sf.CastDelay
+        sf.BestCast = 0
         sf.BestHook = sf.HookDelay
         sf.LowMiss = 0
         sf.HighCatch = nil
@@ -4916,7 +4925,7 @@ do
         local lastCalibPing = initPing
         local lastCalibReel = initReel
         local lastCheckAt = os.clock()
-        local lockStreakGoal = 4
+        local lockStreakGoal = 3
         local consecutiveRejects = 0
         updateSmartUI()
 
@@ -4925,6 +4934,17 @@ do
                 if not Config.UB.Remotes.ChargeFishingRod or not Config.UB.Remotes.ChargeFishingRod.Parent then
                     UB_init()
                 end
+
+                while sf.Active and LocalPlayer and (
+                    LocalPlayer:GetAttribute("IsTrading")
+                    or LocalPlayer:GetAttribute("SellAll")
+                    or LocalPlayer:GetAttribute("InCutscene")
+                    or LocalPlayer:GetAttribute("ServerCutsceneBlocker")
+                    or LocalPlayer:GetAttribute("CompleteFishingAction")
+                ) do
+                    task.wait(0.08)
+                end
+                if not sf.Active then return end
 
                 local pingNow, reelNow, rodNow = readSmartTelemetry()
                 sf.PingMs = pingNow
@@ -4939,10 +4959,10 @@ do
                     updateSmartUI()
                 elseif sf.Phase == "Locked Optimal" and (os.clock() - lastCheckAt) >= 10 then
                     lastCheckAt = os.clock()
-                    if math.abs(pingNow - lastCalibPing) >= 70 or math.abs(reelNow - lastCalibReel) >= 0.15 then
+                    if math.abs(pingNow - lastCalibPing) >= 75 or math.abs(reelNow - lastCalibReel) >= 0.15 then
                         lastCalibPing = pingNow
                         lastCalibReel = reelNow
-                        sf.LowMiss = math.max(0, (sf.HookDelay or 0.5) - 0.35)
+                        sf.LowMiss = math.max(0, (sf.HookDelay or 0.4) - 0.30)
                         sf.HighCatch = nil
                         sf.Phase = "Tuning Speed"
                         sf.SuccessStreak = 0
@@ -4953,14 +4973,9 @@ do
                 if typeof(cdUntil) == "number" then
                     local nowUnix = DateTime.now().UnixTimestampMillis / 1000
                     if cdUntil > nowUnix and (cdUntil - nowUnix) <= 6.5 then
-                        task.wait((cdUntil - nowUnix) + 0.025)
+                        task.wait((cdUntil - nowUnix) + 0.008)
                         if not sf.Active then return end
                     end
-                end
-
-                if sf.CastDelay > 0 then
-                    task.wait(sf.CastDelay)
-                    if not sf.Active then return end
                 end
 
                 local chargeOk, chargeAccepted = false, false
@@ -4970,35 +4985,37 @@ do
                     end)
                 end
                 if not chargeOk or not chargeAccepted then
-                    cancelSmartCast()
                     consecutiveRejects = consecutiveRejects + 1
+                    cancelSmartCast(consecutiveRejects >= 2)
                     if consecutiveRejects >= 2 then
                         ensureRodEquipped(true)
-                        task.wait(0.18)
+                        task.wait(0.14)
+                    else
+                        task.wait(0.05)
                     end
-                    sf.CastDelay = math.clamp(sf.CastDelay + 0.04, 0.04, 0.80)
                     updateSmartUI()
-                    task.wait(0.12)
                     return
                 end
 
-                local castY = getUBCastWaterY(1)
+                local activeCastMode = sf.ForceCastMode or sf.CastMode or "Perfect"
+                local smartPower = (activeCastMode == "Normal") and 0 or 1
+                local castY = getUBCastWaterY(smartPower)
                 local castOk, castAccepted, castState = false, false, nil
                 if Config.UB.Remotes.RequestMinigame and Config.UB.Remotes.RequestMinigame.Parent then
                     castOk, castAccepted, castState = pcall(function()
-                        return Config.UB.Remotes.RequestMinigame:InvokeServer(castY, 1, Workspace:GetServerTimeNow())
+                        return Config.UB.Remotes.RequestMinigame:InvokeServer(castY, smartPower, Workspace:GetServerTimeNow())
                     end)
                 end
                 if not castOk or not castAccepted then
-                    cancelSmartCast()
                     consecutiveRejects = consecutiveRejects + 1
+                    cancelSmartCast(consecutiveRejects >= 2)
                     if consecutiveRejects >= 2 then
                         ensureRodEquipped(true)
-                        task.wait(0.18)
+                        task.wait(0.14)
+                    else
+                        task.wait(0.05)
                     end
-                    sf.CastDelay = math.clamp(sf.CastDelay + 0.04, 0.04, 0.80)
                     updateSmartUI()
-                    task.wait(0.12)
                     return
                 end
 
@@ -5006,14 +5023,16 @@ do
 
                 local fishState = (type(castState) == "table" and castState) or (type(castAccepted) == "table" and castAccepted) or nil
                 if Config.ShouldSkipFishState and Config.ShouldSkipFishState(fishState) then
-                    cancelSmartCast()
+                    cancelSmartCast(false)
                     sf.Skipped = (sf.Skipped or 0) + 1
                     updateSmartUI()
-                    task.wait(0.05)
+                    task.wait(0.02)
                     return
                 end
 
-                local usedHook = math.clamp(tonumber(sf.HookDelay) or 1.5, 0.08, 6.0)
+                local probingTighter = (sf.Phase == "Locked Optimal" and (sf.SuccessStreak or 0) >= 18)
+                local baseHook = math.clamp(tonumber(sf.HookDelay) or 1.2, 0.05, 6.0)
+                local usedHook = probingTighter and math.max(0.05, baseHook - 0.025) or baseHook
                 local epoch = sf.CatchSeq or 0
                 local stopEpoch = sf.StoppedSeq or 0
 
@@ -5022,17 +5041,18 @@ do
                     if (sf.CatchSeq or 0) > epoch then
                         break
                     end
-                    task.wait(math.min(0.03, math.max(0.005, waitEnd - os.clock())))
+                    task.wait(math.min(0.015, math.max(0.005, waitEnd - os.clock())))
                 end
                 if not sf.Active then return end
 
                 sf.Attempts = (sf.Attempts or 0) + 1
                 if (sf.CatchSeq or 0) <= epoch then
-                    CompleteFishing("Perfect")
+                    local catchQuality = (activeCastMode == "Normal") and "Good" or "Perfect"
+                    CompleteFishing(catchQuality)
                 end
 
-                local rtt = math.clamp(sf.PingMs / 1000, 0.02, 0.7)
-                local confirmWindow = math.clamp(rtt * 1.6 + 0.45, 0.40, 1.15)
+                local rtt = math.clamp(sf.PingMs / 1000, 0.015, 0.65)
+                local confirmWindow = math.clamp(rtt * 1.4 + 0.34, 0.34, 0.98)
                 local tEnd = os.clock() + confirmWindow
                 local stopSeenAt = nil
                 local caught = false
@@ -5044,35 +5064,38 @@ do
                     if not stopSeenAt and (sf.StoppedSeq or 0) > stopEpoch then
                         stopSeenAt = os.clock()
                     end
-                    if stopSeenAt and (os.clock() - stopSeenAt) >= 0.14 then
+                    if stopSeenAt and (os.clock() - stopSeenAt) >= 0.04 then
                         break
                     end
-                    task.wait(0.02)
+                    task.wait(0.01)
                 end
                 if not sf.Active then return end
 
                 local nowClock = os.clock()
-                local safetyPad = math.max(0.06, rtt * 0.25)
+                local safetyPad = math.max(0.025, rtt * 0.12)
 
                 if caught then
                     sf.Catches = (sf.Catches or 0) + 1
                     sf.MissStreak = 0
-                    sf.SuccessStreak = (sf.SuccessStreak or 0) + 1
+                    sf.SuccessStreak = probingTighter and 0 or ((sf.SuccessStreak or 0) + 1)
                     table.insert(sf.CatchTimes, nowClock)
                     while #sf.CatchTimes > 0 and (nowClock - sf.CatchTimes[1]) > 60 do
                         table.remove(sf.CatchTimes, 1)
                     end
 
                     sf.HighCatch = sf.HighCatch and math.min(sf.HighCatch, usedHook) or usedHook
-                    sf.BestCast = sf.CastDelay
+                    sf.BestCast = 0
                     sf.BestHook = sf.HighCatch
 
-                    if sf.Phase ~= "Locked Optimal" then
+                    if probingTighter then
+                        sf.HookDelay = usedHook
+                        sf.LowMiss = math.min(sf.LowMiss or 0, math.max(0, usedHook - 0.06))
+                    elseif sf.Phase ~= "Locked Optimal" then
                         local lowMiss = tonumber(sf.LowMiss) or 0
                         if lowMiss > 0 then
                             local span = sf.HighCatch - lowMiss
-                            if span <= 0.16 then
-                                sf.HookDelay = math.clamp(sf.HighCatch + safetyPad, 0.08, 6.0)
+                            if span <= 0.09 then
+                                sf.HookDelay = math.clamp(sf.HighCatch + safetyPad, 0.05, 6.0)
                                 sf.BestHook = sf.HookDelay
                                 sf.Phase = "Locked Optimal"
                                 lastCalibPing = sf.PingMs
@@ -5080,15 +5103,14 @@ do
                                 lastCheckAt = nowClock
                             else
                                 sf.Phase = "Tuning Speed"
-                                sf.HookDelay = math.clamp(lowMiss + span * 0.52, 0.08, 6.0)
+                                sf.HookDelay = math.clamp(lowMiss + span * 0.45, 0.05, 6.0)
                             end
                         else
                             sf.Phase = "Tuning Speed"
                             if sf.SuccessStreak >= 2 then
-                                local probeHook = math.max(0.08, usedHook * 0.84)
-                                local nextCast = math.max(0.03, sf.CastDelay * 0.90)
-                                if (usedHook - probeHook) < 0.025 or (sf.Catches >= 10 and sf.SuccessStreak >= lockStreakGoal) then
-                                    sf.HookDelay = math.clamp(usedHook + safetyPad, 0.08, 6.0)
+                                local probeHook = math.max(0.05, usedHook * 0.78)
+                                if (usedHook - probeHook) < 0.02 or (sf.Catches >= 8 and sf.SuccessStreak >= lockStreakGoal) then
+                                    sf.HookDelay = math.clamp(usedHook + safetyPad, 0.05, 6.0)
                                     sf.BestHook = sf.HookDelay
                                     sf.Phase = "Locked Optimal"
                                     lastCalibPing = sf.PingMs
@@ -5096,71 +5118,85 @@ do
                                     lastCheckAt = nowClock
                                 else
                                     sf.HookDelay = probeHook
-                                    sf.CastDelay = nextCast
                                     sf.SuccessStreak = 0
                                 end
                             end
                         end
                     end
                 else
-                    cancelSmartCast()
                     sf.Misses = (sf.Misses or 0) + 1
                     sf.SuccessStreak = 0
-                    sf.MissStreak = (sf.MissStreak or 0) + 1
-                    sf.LowMiss = math.max(tonumber(sf.LowMiss) or 0, usedHook)
 
-                    if sf.HighCatch and usedHook >= sf.HighCatch then
-                        sf.HighCatch = nil
-                    end
-
-                    if sf.HighCatch and (sf.HighCatch - sf.LowMiss) > 0.12 then
-                        local span = sf.HighCatch - sf.LowMiss
-                        if span <= 0.18 and sf.Catches >= 2 then
-                            sf.HookDelay = math.clamp(sf.HighCatch + safetyPad, 0.08, 6.0)
-                            sf.BestHook = sf.HookDelay
-                            sf.Phase = "Locked Optimal"
-                            lastCalibPing = sf.PingMs
-                            lastCalibReel = sf.ReelMult
-                            lastCheckAt = nowClock
-                        else
-                            sf.Phase = "Tuning Speed"
-                            sf.HookDelay = math.clamp(sf.HighCatch + 0.05, 0.08, 6.0)
-                        end
-                    elseif sf.Phase == "Locked Optimal" and sf.MissStreak == 1 then
-                        local bumped = math.clamp(usedHook + 0.08, 0.08, 6.0)
-                        sf.HookDelay = bumped
-                        sf.BestHook = bumped
-                        lastCalibPing = sf.PingMs
-                        lastCalibReel = sf.ReelMult
-                        lastCheckAt = nowClock
+                    if probingTighter then
+                        cancelSmartCast(false)
+                        sf.HookDelay = math.clamp(baseHook + 0.01, 0.05, 6.0)
                     else
-                        sf.Phase = "Finding Range"
-                        sf.HighCatch = nil
-                        local expanded = math.max(usedHook * 1.40 + 0.25, usedHook + 0.45)
-                        if usedHook >= 5.6 then
+                        sf.MissStreak = (sf.MissStreak or 0) + 1
+                        cancelSmartCast(sf.MissStreak >= 2)
+
+                        if sf.MissStreak >= 3 then
                             ensureRodEquipped(true)
-                            expanded = estimateSmartHookSeed(sf.PingMs, sf.ReelMult, rodNow)
                             sf.LowMiss = 0
+                            sf.HighCatch = nil
+                            sf.Phase = "Finding Range"
+                            sf.HookDelay = estimateSmartHookSeed(sf.PingMs, sf.ReelMult, rodNow)
+                            sf.MissStreak = 0
+                            task.wait(0.12)
+                        elseif sf.HighCatch and usedHook < sf.HighCatch then
+                            sf.LowMiss = math.max(tonumber(sf.LowMiss) or 0, usedHook)
+                            local span = sf.HighCatch - sf.LowMiss
+                            if span <= 0.09 then
+                                sf.HookDelay = math.clamp(sf.HighCatch + safetyPad, 0.05, 6.0)
+                                sf.BestHook = sf.HookDelay
+                                sf.Phase = "Locked Optimal"
+                                lastCalibPing = sf.PingMs
+                                lastCalibReel = sf.ReelMult
+                                lastCheckAt = nowClock
+                            else
+                                sf.Phase = "Tuning Speed"
+                                sf.HookDelay = math.clamp(sf.LowMiss + span * 0.45, 0.05, 6.0)
+                            end
+                        elseif sf.MissStreak == 1 then
+                            local bumped = math.clamp(usedHook + 0.06, 0.05, 6.0)
+                            sf.HookDelay = bumped
+                            sf.BestHook = bumped
+                        else
+                            sf.Phase = "Finding Range"
+                            sf.HighCatch = nil
+                            sf.LowMiss = 0
+                            local expanded = math.max(usedHook * 1.28 + 0.12, usedHook + 0.25)
+                            sf.HookDelay = math.clamp(expanded, 0.08, 6.0)
                         end
-                        sf.HookDelay = math.clamp(expanded, 0.12, 6.0)
-                        sf.CastDelay = math.clamp(sf.CastDelay + 0.02, 0.03, 0.60)
                     end
                 end
 
                 updateSmartUI()
-                task.wait(0.06)
             end)
             if not okCycle then
                 warn("[SmartFish] Cycle error: " .. tostring(errCycle))
-                cancelSmartCast()
-                task.wait(0.15)
+                cancelSmartCast(true)
+                task.wait(0.08)
             end
+        end
+    end
+
+    local _syncingSmartToggle = false
+    local function syncSmartToggleVisual(stateBool)
+        if _syncingSmartToggle then return end
+        local opt = Fluent and Fluent.Options and Fluent.Options["Toggle_SmartAutoFishing"]
+        if opt and type(opt.SetValue) == "function" and opt.Value ~= (stateBool == true) then
+            _syncingSmartToggle = true
+            pcall(function() opt:SetValue(stateBool == true) end)
+            _syncingSmartToggle = false
         end
     end
 
     sf.Toggle = function(value)
         if value then
-            if sf.Active then return end
+            if sf.Active then
+                syncSmartToggleVisual(true)
+                return
+            end
             if Config.AutoCatch then onToggleLegitFishing(false) end
             if Config.UB.Active then onToggleUB(false) end
             if Config.amblatant then onToggleYTTA(false) end
@@ -5181,7 +5217,7 @@ do
             EnsureFishingCharHook()
             EnsureFishCaughtNotifHook()
             UB_init()
-            cancelSmartCast()
+            cancelSmartCast(true)
 
             patchInstantBaitOverrideToCastPosition(true, "Smart")
             if LocalPlayer and not LocalPlayer.Character then
@@ -5191,7 +5227,7 @@ do
                 end
             end
             ensureRodEquipped(false)
-            task.wait(0.2)
+            task.wait(0.12)
 
             sf.Attempts = 0
             sf.Catches = 0
@@ -5211,6 +5247,7 @@ do
             attachSmartCatchSignals()
             updateSmartUI()
             sf.Thread = task.spawn(smartFishingLoop)
+            syncSmartToggleVisual(true)
             NotifySuccess("Smart Auto Fishing", "Auto-kalibrasi & mancing optimal dimulai!")
         else
             local wasActive = sf.Active or sf.Thread ~= nil
@@ -5225,9 +5262,10 @@ do
             patchInstantBaitOverrideToCastPosition(false, "Smart")
             disableNotifDelay()
             updateSmartUI()
+            syncSmartToggleVisual(false)
             if not wasActive then return end
             safeFire(function()
-                cancelSmartCast()
+                cancelSmartCast(false)
             end)
             CleanupFishingSystemsIfIdle()
             NotifyWarning("Smart Auto Fishing", "Dimatikan.")
@@ -5235,12 +5273,74 @@ do
     end
 end
 
+local function getAutoSellFishCount()
+    local count = 0
+    pcall(function()
+        local replion = GetPlayerDataReplion()
+        if not replion then return end
+        local okInv, inv = pcall(function() return replion:GetExpect("Inventory") end)
+        if not okInv or type(inv) ~= "table" or type(inv.Items) ~= "table" then return end
+        for _, item in ipairs(inv.Items) do
+            if type(item) == "table" and not (item.IsFavorite or item.Favorited) then
+                local uuid = tostring(item.UUID or "")
+                if uuid:sub(1, 7) ~= "QH_VIS_" then
+                    local isFish = (item.Metadata and item.Metadata.Weight ~= nil) or item.Type == "Fish"
+                    if not isFish and ItemUtility and item.Id then
+                        pcall(function()
+                            local d = ItemUtility:GetItemData(item.Id)
+                            if d and d.Data and tostring(d.Data.Type or ""):lower() == "fish" then
+                                isFish = true
+                            end
+                        end)
+                    end
+                    if isFish then
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end)
+    return count
+end
+
+local function performSafeAutoSell()
+    if not Events.sell or not Events.sell.Parent then
+        Events.sell = GetServerRemote("RF/SellAllItems")
+    end
+    if not Events.sell then return false end
+
+    local beforeCount = getAutoSellFishCount()
+    for attempt = 1, 3 do
+        local ok = pcall(function()
+            if Events.sell:IsA("RemoteFunction") then
+                Events.sell:InvokeServer()
+            elseif Events.sell:IsA("RemoteEvent") then
+                Events.sell:FireServer()
+            end
+        end)
+        task.wait(0.35)
+        local afterCount = getAutoSellFishCount()
+        if ok and (beforeCount <= 0 or afterCount < beforeCount) then
+            return true
+        end
+        if attempt < 3 then
+            task.wait(0.7)
+        end
+    end
+    return false
+end
+
 local function RunAutoSellLoop()
     EnsureCatchTrackingHooks()
     if Tasks.AutoSellThread then pcall(function() task.cancel(Tasks.AutoSellThread) end); Tasks.AutoSellThread = nil end
     Tasks.AutoSellThread = task.spawn(function()
+        pcall(function()
+            enableNotifDelay()
+            disableNotifDelay()
+        end)
         local warnedNoSellRemote = false
         local lastSellNotifAt = 0
+        local lastBagFullHandledAt = _qhBagFullSignalAt or 0
         while Config.AutoSellState do
             if not Events.sell or not Events.sell.Parent then
                 Events.sell = GetServerRemote("RF/SellAllItems")
@@ -5259,16 +5359,12 @@ local function RunAutoSellLoop()
             if method == "Timer" then
                 local startTime = tick()
                 while Config.AutoSellState and Config.AutoSellMethod == "Timer" do
-                    local delaySeconds = math.clamp(tonumber(Config.AutoSellValue) or 50, 1, 9999)
+                    local delaySeconds = math.clamp(tonumber(Config.AutoSellValue) or 50, 1, 99999)
                     if (tick() - startTime) >= delaySeconds then break end
-                    task.wait(0.1)
+                    task.wait(0.15)
                 end
                 if Config.AutoSellState and Config.AutoSellMethod == "Timer" then
-                    local ok = pcall(function()
-                        if Events.sell:IsA("RemoteFunction") then Events.sell:InvokeServer()
-                        elseif Events.sell:IsA("RemoteEvent") then Events.sell:FireServer() end
-                    end)
-                    if ok and (os.clock() - lastSellNotifAt) >= 10 then
+                    if performSafeAutoSell() and (os.clock() - lastSellNotifAt) >= 10 then
                         lastSellNotifAt = os.clock()
                         NotifySuccess("Auto Sell", "Sold all items")
                     end
@@ -5276,20 +5372,39 @@ local function RunAutoSellLoop()
             elseif method == "Catch" then
                 EnsureCatchTrackingHooks()
                 local startCount = _sessionCatchCount or 0
+                local sellReason = nil
                 while Config.AutoSellState and Config.AutoSellMethod == "Catch" do
-                    local targetCount = math.clamp(tonumber(Config.AutoSellValue) or 50, 1, 9999)
-                    if ((_sessionCatchCount or 0) - startCount) >= targetCount then break end
-                    task.wait(0.15)
+                    local targetCount = math.clamp(tonumber(Config.AutoSellValue) or 50, 1, 99999)
+                    local caughtDelta = (_sessionCatchCount or 0) - startCount
+                    local bagFishCount = getAutoSellFishCount()
+                    if bagFishCount >= targetCount then
+                        sellReason = "bag"
+                        break
+                    elseif caughtDelta >= targetCount and bagFishCount > 0 then
+                        sellReason = "catch"
+                        break
+                    elseif _qhBagFullSignalAt > lastBagFullHandledAt and bagFishCount > 0 then
+                        lastBagFullHandledAt = _qhBagFullSignalAt
+                        sellReason = "full"
+                        break
+                    end
+                    task.wait(0.25)
                 end
                 if Config.AutoSellState and Config.AutoSellMethod == "Catch" then
-                    local soldTarget = math.clamp(tonumber(Config.AutoSellValue) or 50, 1, 9999)
-                    local ok = pcall(function()
-                        if Events.sell:IsA("RemoteFunction") then Events.sell:InvokeServer()
-                        elseif Events.sell:IsA("RemoteEvent") then Events.sell:FireServer() end
-                    end)
-                    if ok and (os.clock() - lastSellNotifAt) >= 10 then
-                        lastSellNotifAt = os.clock()
-                        NotifySuccess("Auto Sell", "Sold after " .. tostring(soldTarget) .. " catches")
+                    local soldTarget = math.clamp(tonumber(Config.AutoSellValue) or 50, 1, 99999)
+                    local soldOk = performSafeAutoSell()
+                    if soldOk then
+                        lastBagFullHandledAt = _qhBagFullSignalAt
+                        if (os.clock() - lastSellNotifAt) >= 10 then
+                            lastSellNotifAt = os.clock()
+                            if sellReason == "full" then
+                                NotifySuccess("Auto Sell", "Bag penuh -> otomatis jual semua ikan!")
+                            else
+                                NotifySuccess("Auto Sell", "Sold (" .. tostring(soldTarget) .. " catch target)")
+                            end
+                        end
+                    else
+                        task.wait(1.0)
                     end
                 end
             else
@@ -22110,6 +22225,8 @@ if MainTab then
             LastRodSwapAt = 0,
             SavedUserRodUUID = nil,
             SavedUserRodName = nil,
+            SavedUserBaitId = nil,
+            LastBaitCheckAt = 0,
             SwappedToStarter = false,
             RemoteHooked = false,
             TriedBuyStarter = false,
@@ -22782,6 +22899,33 @@ if MainTab then
             end
         end
 
+        local function getCurrentEquippedBaitId()
+            local baitId = nil
+            pcall(function()
+                local replion = GetPlayerDataReplion()
+                if replion then
+                    baitId = tonumber(replion:Get("EquippedBaitId"))
+                end
+            end)
+            return baitId
+        end
+
+        local function equipBaitByIdSafe(baitId)
+            local targetId = tonumber(baitId)
+            if not targetId or targetId <= 0 then return false end
+            if getCurrentEquippedBaitId() == targetId then return true end
+            local RE_EquipBait = GetServerRemote("RE/EquipBait")
+            if not RE_EquipBait then return false end
+            pcall(function()
+                if RE_EquipBait:IsA("RemoteEvent") then
+                    RE_EquipBait:FireServer(targetId)
+                elseif RE_EquipBait:IsA("RemoteFunction") then
+                    RE_EquipBait:InvokeServer(targetId)
+                end
+            end)
+            return true
+        end
+
         local function equipRodByUUID(targetUUID, displayName)
             if not targetUUID then return false end
             if os.clock() - indexState.LastRodSwapAt < 1.8 then
@@ -22820,6 +22964,13 @@ if MainTab then
                 local heldName = getHeldToolName()
                 local holdingStarter = (curId == 1) or (heldName and heldName:lower():find("starter rod", 1, true) ~= nil)
 
+                if not indexState.SavedUserBaitId then
+                    local curBait = getCurrentEquippedBaitId()
+                    if curBait and curBait > 0 and curBait ~= 1 then
+                        indexState.SavedUserBaitId = curBait
+                    end
+                end
+
                 if not holdingStarter then
                     if not indexState.SwappedToStarter then
                         if curEq and curEq.UUID and curId ~= 1 then
@@ -22835,6 +22986,14 @@ if MainTab then
                     if starter then
                         if equipRodByUUID(starter.UUID, "Starter Rod") then
                             indexState.SwappedToStarter = true
+                            local keepBait = indexState.SavedUserBaitId
+                            if keepBait then
+                                task.delay(0.35, function()
+                                    if indexState.Active then
+                                        pcall(equipBaitByIdSafe, keepBait)
+                                    end
+                                end)
+                            end
                         end
                         return
                     end
@@ -22846,7 +23005,21 @@ if MainTab then
                         pcall(function() hum:EquipTool(starterTool) end)
                         indexState.SwappedToStarter = true
                         indexState.ActiveRodText = "Starter Rod"
+                        local keepBait = indexState.SavedUserBaitId
+                        if keepBait then
+                            task.delay(0.35, function()
+                                if indexState.Active then
+                                    pcall(equipBaitByIdSafe, keepBait)
+                                end
+                            end)
+                        end
                         return
+                    end
+                elseif indexState.SavedUserBaitId and (os.clock() - (indexState.LastBaitCheckAt or 0)) >= 1.5 then
+                    local curBait = getCurrentEquippedBaitId()
+                    if curBait == 1 and indexState.SavedUserBaitId ~= 1 then
+                        indexState.LastBaitCheckAt = os.clock()
+                        pcall(equipBaitByIdSafe, indexState.SavedUserBaitId)
                     end
                 end
                 indexState.ActiveRodText = getCurrentEquippedRodDisplay()
@@ -22857,10 +23030,17 @@ if MainTab then
                 if indexState.SavedUserRodUUID then
                     local restoreUUID = indexState.SavedUserRodUUID
                     local restoreName = indexState.SavedUserRodName or "Rod Awal"
+                    local restoreBait = indexState.SavedUserBaitId
                     if equipRodByUUID(restoreUUID, restoreName) then
                         indexState.SwappedToStarter = false
                         indexState.SavedUserRodUUID = nil
                         indexState.SavedUserRodName = nil
+                        indexState.SavedUserBaitId = nil
+                        if restoreBait then
+                            task.delay(0.35, function()
+                                pcall(equipBaitByIdSafe, restoreBait)
+                            end)
+                        end
                     end
                     return
                 elseif indexState.SavedUserRodName then
@@ -22871,10 +23051,18 @@ if MainTab then
                     if prevTool and hum then
                         pcall(function() hum:EquipTool(prevTool) end)
                     end
+                    local restoreBait = indexState.SavedUserBaitId
                     indexState.SwappedToStarter = false
                     indexState.SavedUserRodName = nil
+                    indexState.SavedUserBaitId = nil
+                    if restoreBait then
+                        task.delay(0.35, function()
+                            pcall(equipBaitByIdSafe, restoreBait)
+                        end)
+                    end
                 else
                     indexState.SwappedToStarter = false
+                    indexState.SavedUserBaitId = nil
                 end
             end
 
@@ -22952,6 +23140,9 @@ if MainTab then
             indexState.Active = false
             indexState.StatusText = "Idle"
             indexState.ActiveAreaName = nil
+            if Config.SmartFish then
+                Config.SmartFish.ForceCastMode = nil
+            end
             if indexState.StartedSmartFish then
                 indexState.StartedSmartFish = false
                 if not setIndexFluentToggle("Toggle_SmartAutoFishing", false) or (Config.SmartFish and Config.SmartFish.Active) then
@@ -22981,6 +23172,9 @@ if MainTab then
                     local okLoop, errLoop = pcall(function()
                         local picked, incomplete, totalTarget, totalUnlocked, totalMissing, totalDeferred, totalEventBlocked = refreshIndexSnapshot()
                         if not picked then
+                            if Config.SmartFish then
+                                Config.SmartFish.ForceCastMode = nil
+                            end
                             if (totalDeferred or 0) > 0 then
                                 indexState.StatusText = "Menunggu jam spawn ikan..."
                                 indexState.LastInfo = "Sisa " .. tostring(totalDeferred) .. " ikan jam tertentu"
@@ -23045,6 +23239,10 @@ if MainTab then
                         local needStarter = indexState.AutoStarterRod and (picked.MissingCommon > 0)
                         syncIndexStarterRod(needStarter)
 
+                        if Config.SmartFish then
+                            Config.SmartFish.ForceCastMode = needStarter and "Normal" or nil
+                        end
+
                         if not (Config.SmartFish and Config.SmartFish.Active) then
                             indexState.StartedSmartFish = true
                             if not setIndexFluentToggle("Toggle_SmartAutoFishing", true) and not (Config.SmartFish and Config.SmartFish.Active) then
@@ -23052,15 +23250,21 @@ if MainTab then
                                     pcall(Config.SmartFish.Toggle, true)
                                 end
                             end
+                        else
+                            local smartOpt = Fluent and Fluent.Options and Fluent.Options["Toggle_SmartAutoFishing"]
+                            if smartOpt and smartOpt.Value ~= true and type(smartOpt.SetValue) == "function" then
+                                pcall(function() smartOpt:SetValue(true) end)
+                            end
                         end
 
                         local fishingOn = isAnyFishingRunning()
                         if not fishingOn then
                             indexState.StatusText = "Menyiapkan Smart Fishing di " .. picked.SpotName
                         elseif needStarter then
-                            indexState.StatusText = "Smart Fishing Common (Starter Rod)"
+                            indexState.StatusText = "Smart Fishing Normal (Starter Rod)"
                         else
-                            indexState.StatusText = "Smart Fishing Tier Atas (Rod Kamu)"
+                            local curMode = (Config.SmartFish and Config.SmartFish.CastMode) or "Perfect"
+                            indexState.StatusText = "Smart Fishing " .. tostring(curMode) .. " (Rod Kamu)"
                         end
 
                         updateIndexStatusUI(picked, totalTarget, totalUnlocked, totalMissing, totalDeferred, totalEventBlocked)
@@ -23170,6 +23374,17 @@ if ExclusiveTab then
                 accStr
             ))
         end
+
+        Section_SmartFishing:AddDropdown("Dropdown_SmartCastMode", {
+            Title = "Cast Mode",
+            Description = "Pilih kualitas lemparan: Perfect atau Normal",
+            Values = {"Perfect", "Normal"},
+            Default = "Perfect",
+            Multi = false,
+            Callback = function(val)
+                Config.SmartFish.CastMode = val or "Perfect"
+            end
+        })
 
         Section_SmartFishing:AddToggle("Toggle_SmartAutoFishing", {
             Title = "Smart Auto Fishing",
@@ -23622,11 +23837,149 @@ local Section_AutoSecretPity = ExclusiveTab:AddSection("Auto Secret Pity", "rbxa
 local secretPityState = {
     Enabled = false,
     TargetSpot = "Treasure Room",
+    TargetRod = "None",
+    TargetBait = "None",
     Threshold = 99,
     TriggeredForCycle = false,
     Thread = nil,
     StatusText = "Idle"
 }
+
+local secretPityRodMap = {}
+local secretPityBaitMap = {}
+local secretPityRodDropdown = nil
+local secretPityBaitDropdown = nil
+
+local function getSecretPityInventoryData()
+    local rodValues = { "None" }
+    local baitValues = { "None" }
+    local rodMap = {}
+    local baitMap = {}
+
+    pcall(function()
+        local replion = GetPlayerDataReplion()
+        if not replion then return end
+        local okInv, inv = pcall(function() return replion:GetExpect("Inventory") end)
+        if not okInv or type(inv) ~= "table" then return end
+
+        local iu = ItemUtility
+        if not iu then
+            pcall(function()
+                local sh = ReplicatedStorage:FindFirstChild("Shared")
+                if sh and sh:FindFirstChild("ItemUtility") then
+                    iu = require(sh.ItemUtility)
+                end
+            end)
+        end
+
+        if type(inv["Fishing Rods"]) == "table" then
+            local seenRod = {}
+            for _, rod in ipairs(inv["Fishing Rods"]) do
+                if type(rod) == "table" and rod.UUID then
+                    local rid = tonumber(rod.Id) or 0
+                    local rName = rod.Name or rod.Identifier
+                    if iu and rid > 0 then
+                        pcall(function()
+                            local d = iu:GetItemData(rid)
+                            if d and d.Data and d.Data.Name then
+                                rName = tostring(d.Data.Name)
+                            end
+                        end)
+                    end
+                    rName = tostring(rName or ("Rod #" .. tostring(rid)))
+                    local label = rName
+                    if seenRod[label] then
+                        seenRod[label] = seenRod[label] + 1
+                        label = rName .. " (" .. tostring(seenRod[label]) .. ")"
+                    else
+                        seenRod[label] = 1
+                    end
+                    rodMap[label] = { UUID = rod.UUID, Id = rid, Name = rName }
+                    table.insert(rodValues, label)
+                end
+            end
+        end
+
+        if type(inv.Baits) == "table" then
+            local seenBait = {}
+            for _, bait in ipairs(inv.Baits) do
+                if type(bait) == "table" and bait.Id then
+                    local bid = tonumber(bait.Id) or 0
+                    local bName = bait.Name or bait.Identifier
+                    if iu and bid > 0 then
+                        pcall(function()
+                            local bd = iu:GetBaitData(bid)
+                            if bd and bd.Data and bd.Data.Name then
+                                bName = tostring(bd.Data.Name)
+                            end
+                        end)
+                    end
+                    bName = tostring(bName or ("Bait #" .. tostring(bid)))
+                    if not seenBait[bName] and bid > 0 then
+                        seenBait[bName] = true
+                        baitMap[bName] = { Id = bid, UUID = bait.UUID, Name = bName }
+                        table.insert(baitValues, bName)
+                    end
+                end
+            end
+        end
+    end)
+
+    return rodValues, rodMap, baitValues, baitMap
+end
+
+local function applySecretPityLoadout()
+    local swappedParts = {}
+    local _, rodMap, _, baitMap = getSecretPityInventoryData()
+    local replion = GetPlayerDataReplion()
+
+    if secretPityState.TargetRod and secretPityState.TargetRod ~= "None" then
+        local rodEntry = rodMap[secretPityState.TargetRod] or secretPityRodMap[secretPityState.TargetRod]
+        if rodEntry and rodEntry.UUID then
+            local RE_EquipItem = Events.equipItemRemote or GetServerRemote("RE/EquipItem")
+            local RE_EquipTool = Events.equipToolRemote or Events.equip or GetServerRemote("RE/EquipToolFromHotbar")
+            if RE_EquipItem then
+                pcall(function()
+                    if RE_EquipItem:IsA("RemoteEvent") then
+                        RE_EquipItem:FireServer(rodEntry.UUID, "Fishing Rods")
+                    elseif RE_EquipItem:IsA("RemoteFunction") then
+                        RE_EquipItem:InvokeServer(rodEntry.UUID, "Fishing Rods")
+                    end
+                end)
+                _lastBoundRodUUID = rodEntry.UUID
+                task.wait(0.25)
+            end
+            if RE_EquipTool then
+                pcall(function() RE_EquipTool:FireServer(1) end)
+                task.wait(0.2)
+            end
+            table.insert(swappedParts, "Rod: " .. tostring(rodEntry.Name))
+        end
+    end
+
+    if secretPityState.TargetBait and secretPityState.TargetBait ~= "None" then
+        local baitEntry = baitMap[secretPityState.TargetBait] or secretPityBaitMap[secretPityState.TargetBait]
+        if baitEntry and baitEntry.Id then
+            local RE_EquipBait = GetServerRemote("RE/EquipBait")
+            if RE_EquipBait then
+                local curBaitId = replion and tonumber(replion:Get("EquippedBaitId")) or nil
+                if curBaitId ~= baitEntry.Id then
+                    pcall(function()
+                        if RE_EquipBait:IsA("RemoteEvent") then
+                            RE_EquipBait:FireServer(baitEntry.Id)
+                        elseif RE_EquipBait:IsA("RemoteFunction") then
+                            RE_EquipBait:InvokeServer(baitEntry.Id)
+                        end
+                    end)
+                    task.wait(0.2)
+                end
+                table.insert(swappedParts, "Bait: " .. tostring(baitEntry.Name))
+            end
+        end
+    end
+
+    return swappedParts
+end
 
 local secretPityLocNames = {}
 if type(LOCATIONS) == "table" then
@@ -23643,7 +23996,7 @@ end
 
 local secretPityPara = Section_AutoSecretPity:AddParagraph({
     Title = "Secret Pity Status",
-    Content = "Status      : Idle\nSECRET Pity : 0.0% (0 / 50,000)\nTarget Spot : " .. secretPityState.TargetSpot .. "\nFishing Mode: None"
+    Content = "Status      : Idle\nSECRET Pity : 0.0% (0 / 50,000)\nTarget Spot : " .. secretPityState.TargetSpot .. "\nTarget Rod  : None\nTarget Bait : None\nFishing Mode: None"
 })
 
 local function getActiveFishingModeName()
@@ -23722,16 +24075,34 @@ local function updateSecretPityStatusUI(liveStats)
         or "None"
     pcall(function()
         SafeUpdateParagraph(secretPityPara, string.format(
-            "Status      : %s\nSECRET Pity : %.1f%% (%s / %s)\nTarget Spot : %s\nFishing Mode: %s",
+            "Status      : %s\nSECRET Pity : %.1f%% (%s / %s)\nTarget Spot : %s\nTarget Rod  : %s\nTarget Bait : %s\nFishing Mode: %s",
             tostring(secretPityState.StatusText),
             tonumber(st.pityPct) or 0,
             formatPityCommas(st.pityCur),
             formatPityCommas(st.pityReq),
             tostring(secretPityState.TargetSpot),
+            tostring(secretPityState.TargetRod or "None"),
+            tostring(secretPityState.TargetBait or "None"),
             modeLabel
         ))
     end)
 end
+
+local function refreshSecretPityEquipmentLists()
+    local rodValues, rodMap, baitValues, baitMap = getSecretPityInventoryData()
+    secretPityRodMap = rodMap
+    secretPityBaitMap = baitMap
+    if secretPityRodDropdown and type(secretPityRodDropdown.SetValues) == "function" then
+        pcall(function() secretPityRodDropdown:SetValues(rodValues) end)
+    end
+    if secretPityBaitDropdown and type(secretPityBaitDropdown.SetValues) == "function" then
+        pcall(function() secretPityBaitDropdown:SetValues(baitValues) end)
+    end
+end
+
+local initRodVals, initRodMap, initBaitVals, initBaitMap = getSecretPityInventoryData()
+secretPityRodMap = initRodMap
+secretPityBaitMap = initBaitMap
 
 Section_AutoSecretPity:AddDropdown("Dropdown_SecretPityLocation", {
     Title = "Target Secret Spot",
@@ -23747,6 +24118,48 @@ Section_AutoSecretPity:AddDropdown("Dropdown_SecretPityLocation", {
         end
     end
 })
+
+secretPityRodDropdown = Section_AutoSecretPity:AddDropdown("Dropdown_SecretPityRod", {
+    Title = "Target Rod",
+    Description = "Otomatis ganti ke rod ini saat SECRET Pity mencapai target (None = tetap rod sekarang)",
+    Values = initRodVals,
+    Default = "None",
+    Multi = false,
+    Callback = function(val)
+        if type(val) == "string" and val ~= "" then
+            secretPityState.TargetRod = val
+            updateSecretPityStatusUI()
+        end
+    end
+})
+
+secretPityBaitDropdown = Section_AutoSecretPity:AddDropdown("Dropdown_SecretPityBait", {
+    Title = "Target Bait",
+    Description = "Otomatis ganti ke bait ini saat SECRET Pity mencapai target (None = tetap bait sekarang)",
+    Values = initBaitVals,
+    Default = "None",
+    Multi = false,
+    Callback = function(val)
+        if type(val) == "string" and val ~= "" then
+            secretPityState.TargetBait = val
+            updateSecretPityStatusUI()
+        end
+    end
+})
+
+Section_AutoSecretPity:AddButton({
+    Title = "Refresh Rod & Bait List",
+    Description = "Perbarui daftar rod dan bait terbaru dari tas kamu",
+    Callback = function()
+        refreshSecretPityEquipmentLists()
+        NotifyInfo("Auto Secret Pity", "Daftar rod & bait diperbarui.")
+    end
+})
+
+task.defer(function()
+    task.wait(1.0)
+    refreshSecretPityEquipmentLists()
+end)
 
 Section_AutoSecretPity:AddSlider("Slider_SecretPityThreshold", {
     Title = "Trigger Pity (%)",
@@ -23815,9 +24228,11 @@ Section_AutoSecretPity:AddToggle("Toggle_AutoSecretPity", {
                                     TeleportTo(targetCF)
                                     task.wait(0.45)
                                 end
+                                local swappedParts = applySecretPityLoadout()
                                 pcall(function() ensureRodEquipped(false) end)
                                 secretPityState.StatusText = "Idle at Target"
-                                NotifySuccess("Auto Secret Pity", string.format("Pity %.1f%% -> TP ke %s & diam (hidupkan fishing lagi secara manual).", pct, tostring(secretPityState.TargetSpot)))
+                                local swapNote = (#swappedParts > 0) and (" (" .. table.concat(swappedParts, ", ") .. ")") or ""
+                                NotifySuccess("Auto Secret Pity", string.format("Pity %.1f%% -> TP ke %s%s & diam (hidupkan fishing lagi secara manual).", pct, tostring(secretPityState.TargetSpot), swapNote))
                             else
                                 secretPityState.StatusText = "Invalid Target"
                                 NotifyWarning("Auto Secret Pity", "Lokasi target tidak ditemukan.")
@@ -23864,7 +24279,7 @@ if ExclusiveTab then
             Numeric = true,
             Callback = function(text)
                 local num = tonumber(text)
-                if num and num > 0 then Config.AutoSellValue = math.clamp(num, 1, 9999) end
+                if num and num > 0 then Config.AutoSellValue = math.clamp(num, 1, 99999) end
             end
         })
 

@@ -8672,12 +8672,26 @@ local aa = {
                 local borderCol = ah.GetThemeProperty("InElementBorder") or Color3.fromRGB(80, 80, 80)
                 k.Color = borderCol
                 j.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                local activeTag = ah.GetThemeProperty("ToggleToggled") and "ToggleToggled" or "Accent"
                 local activeBg = ah.GetThemeProperty("ToggleToggled") or ah.GetThemeProperty("Accent") or Color3.fromRGB(16, 160, 95)
                 local inactiveBg = ah.GetThemeProperty("ToggleSlider") or Color3.fromRGB(30, 30, 35)
+                pcall(function()
+                    ah.OverrideTag(l, {BackgroundColor3 = h.Value and activeTag or "ToggleSlider"})
+                end)
                 local targetPos = UDim2.new(0, h.Value and 18 or 2, 0.5, 0)
                 local targetCol = h.Value and activeBg or inactiveBg
-                local shouldTween = _toggleInitDone and i.Frame and i.Frame.Visible and g.Window and g.Window.Root and g.Window.Root.Visible
-                if shouldTween then
+                local isVis = _toggleInitDone and i.Frame and g.Window and g.Window.Root and g.Window.Root.Visible
+                if isVis then
+                    local cur = i.Frame
+                    while cur and cur ~= g.GUI do
+                        if cur:IsA("GuiObject") and not cur.Visible then
+                            isVis = false
+                            break
+                        end
+                        cur = cur.Parent
+                    end
+                end
+                if isVis then
                     af:Create(j, _toggleTI, {Position = targetPos}):Play()
                     af:Create(l, _toggleTI, {BackgroundColor3 = targetCol}):Play()
                 else
