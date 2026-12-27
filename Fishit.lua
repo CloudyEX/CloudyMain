@@ -36746,43 +36746,43 @@ if EventTab then
         local _yetiBossThread = nil
         local _yetiStartedSmartFish = false
         local _yetiSavedWalkSpeed = nil
-        local _yetiHoverPad = nil
+        local _yetiAntiRagdollHum = nil
 
-        local function destroyYetiHoverPad()
-            if _yetiHoverPad then
-                pcall(function() _yetiHoverPad:Destroy() end)
-                _yetiHoverPad = nil
-            end
-            local leftover = Workspace:FindFirstChild("QH_YetiHoverPad")
-            if leftover then
-                pcall(function() leftover:Destroy() end)
+        local function setYetiAntiRagdoll(hum, enable)
+            if not hum then return end
+            if enable then
+                if _yetiAntiRagdollHum ~= hum then
+                    _yetiAntiRagdollHum = hum
+                    pcall(function()
+                        hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+                        hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+                    end)
+                end
+            elseif _yetiAntiRagdollHum then
+                local h = _yetiAntiRagdollHum
+                _yetiAntiRagdollHum = nil
+                pcall(function()
+                    h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+                    h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+                end)
             end
         end
 
-        local function flyTpYetiTo(hrp, targetFlyWorld, standH)
+        local function clampYetiKnockback(hrp, fallbackWorld)
             if not hrp then return end
-            local padY = targetFlyWorld.Y - (standH or 3.08) - 0.5
-            if not _yetiHoverPad or not _yetiHoverPad.Parent then
-                destroyYetiHoverPad()
-                local p = Instance.new("Part")
-                p.Name = "QH_YetiHoverPad"
-                p.Size = Vector3.new(12, 1, 12)
-                p.Anchored = true
-                p.CanCollide = true
-                p.CanTouch = false
-                p.CanQuery = true
-                p.Transparency = 1
-                p.Parent = Workspace
-                _yetiHoverPad = p
-            end
-            _yetiHoverPad.CFrame = CFrame.new(targetFlyWorld.X, padY, targetFlyWorld.Z)
-            hrp.CFrame = CFrame.new(targetFlyWorld) * hrp.CFrame.Rotation
-            hrp.AssemblyLinearVelocity = Vector3.zero
             hrp.AssemblyAngularVelocity = Vector3.zero
+            local v = hrp.AssemblyLinearVelocity
+            local spdXZ = math.sqrt(v.X * v.X + v.Z * v.Z)
+            if spdXZ > 46 or v.Y > 68 or v.Y < -55 then
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                if typeof(fallbackWorld) == "Vector3" then
+                    hrp.CFrame = CFrame.new(fallbackWorld) * hrp.CFrame.Rotation
+                end
+            end
         end
 
         local function restoreYetiWalkSpeed()
-            destroyYetiHoverPad()
+            setYetiAntiRagdoll(_yetiAntiRagdollHum, false)
             if _yetiSavedWalkSpeed ~= nil then
                 local ws = _yetiSavedWalkSpeed
                 _yetiSavedWalkSpeed = nil
@@ -36807,18 +36807,18 @@ if EventTab then
             end
         end
 
-        local function moveYetiDodge(hrp, hum, targetWorld, forceWarpDist)
+        local function moveYetiDodge(hrp, hum, targetWorld, forceWarpDist, isAirborne)
             if not hrp then return end
             local dx = targetWorld.X - hrp.Position.X
             local dz = targetWorld.Z - hrp.Position.Z
             local distXZ = math.sqrt(dx * dx + dz * dz)
-            local fellBelow = hrp.Position.Y < (targetWorld.Y - 1.5)
-            local warpDist = forceWarpDist or 12
+            local fellBelow = (not isAirborne) and (hrp.Position.Y < (targetWorld.Y - 2.2))
+            local warpDist = forceWarpDist or 16
             if fellBelow or distXZ > warpDist then
                 hrp.CFrame = CFrame.new(targetWorld) * hrp.CFrame.Rotation
                 hrp.AssemblyLinearVelocity = Vector3.zero
                 hrp.AssemblyAngularVelocity = Vector3.zero
-            elseif distXZ > 1.8 and hum and hum.Health > 0 then
+            elseif (not isAirborne) and distXZ > 2.0 and hum and hum.Health > 0 then
                 if _yetiSavedWalkSpeed == nil then
                     _yetiSavedWalkSpeed = hum.WalkSpeed
                 end
@@ -36826,6 +36826,10 @@ if EventTab then
                     hum.WalkSpeed = 30
                 end
                 hum:MoveTo(targetWorld)
+            elseif (not isAirborne) and hum and hum.Health > 0 then
+                hum:MoveTo(hrp.Position)
+                local v = hrp.AssemblyLinearVelocity
+                hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
             end
         end
 
@@ -36911,6 +36915,7 @@ if EventTab then
 
                     _yetiBossThread = task.spawn(function()
                         local lastHoleNotify = false
+                        local holePositioned = false
                         local smartBootUntil = 0
                         local breathCacheKey = ""
                         local breathPillarIdx = nil
@@ -36977,6 +36982,7 @@ if EventTab then
                                     local hrpLoc = surfaceCF:PointToObjectSpace(hrp.Position)
                                     local standH = getStandClearance()
                                     local safeStandZ = math.clamp(holeLoc.Z + holeRadius + 7.5, 22, math.max(halfSize.Z - 8, 22))
+                                    setYetiAntiRagdoll(hum, true)
 
                                     if holeOpen then
                                         restoreYetiWalkSpeed()
@@ -36988,13 +36994,26 @@ if EventTab then
                                         local rimDist = math.clamp(holeRadius + 2.2, 8.5, math.min(halfSize.X, halfSize.Z) - 6)
                                         local rimWorld = surfaceCF:PointToWorldSpace(Vector3.new(holeLoc.X, standH, holeLoc.Z + rimDist))
                                         local distToRimXZ = Vector3.new(hrp.Position.X - rimWorld.X, 0, hrp.Position.Z - rimWorld.Z).Magnitude
+                                        local needSnap = (not holePositioned) or distToRimXZ > 7.5 or math.abs(hrp.Position.Y - rimWorld.Y) > 6.5
 
-                                        if distToRimXZ > 3.2 or math.abs(hrp.Position.Y - rimWorld.Y) > 1.8 then
-                                            local lookTarget = Vector3.new(holePos.X, rimWorld.Y, holePos.Z)
-                                            hrp.CFrame = CFrame.lookAt(rimWorld, lookTarget)
+                                        if needSnap then
+                                            local snapY = rimWorld.Y
+                                            pcall(function()
+                                                local rp = RaycastParams.new()
+                                                rp.FilterType = Enum.RaycastFilterType.Exclude
+                                                rp.FilterDescendantsInstances = char and { char } or {}
+                                                local hit = Workspace:Raycast(Vector3.new(rimWorld.X, rimWorld.Y + 8, rimWorld.Z), Vector3.new(0, -24, 0), rp)
+                                                if hit then
+                                                    snapY = hit.Position.Y + standH
+                                                end
+                                            end)
+                                            local snapPos = Vector3.new(rimWorld.X, snapY, rimWorld.Z)
+                                            local lookTarget = Vector3.new(holePos.X, snapY, holePos.Z)
+                                            hrp.CFrame = CFrame.lookAt(snapPos, lookTarget)
                                             hrp.AssemblyLinearVelocity = Vector3.zero
                                             hrp.AssemblyAngularVelocity = Vector3.zero
-                                            if hum then hum:MoveTo(rimWorld) end
+                                            if hum then hum:MoveTo(snapPos) end
+                                            holePositioned = true
                                         end
 
                                         pcall(function()
@@ -37014,10 +37033,10 @@ if EventTab then
                                         task.wait(0.2)
                                     else
                                         lastHoleNotify = false
+                                        holePositioned = false
                                         stopYetiSmartFishing()
 
                                         if atkName == "Blizzard Breath" and type(atk) == "table" then
-                                            destroyYetiHoverPad()
                                             icicleHoldX, icicleHoldZ = nil, nil
                                             local bKey = tostring(atk.StartedAt or "")
                                             if bKey ~= breathCacheKey then
@@ -37039,13 +37058,16 @@ if EventTab then
                                             if hx and hz then
                                                 breathPillarIdx = hIdx
                                                 local hideWorld = surfaceCF:PointToWorldSpace(Vector3.new(hx, standH, hz))
+                                                clampYetiKnockback(hrp, hideWorld)
                                                 local urgentWarp = (type(atk.BlowAt) == "number" and (atk.BlowAt - now) < 1.2) and 12 or 20
-                                                moveYetiDodge(hrp, hum, hideWorld, urgentWarp)
+                                                moveYetiDodge(hrp, hum, hideWorld, urgentWarp, false)
                                             end
                                             task.wait(0.05)
                                         elseif atkName == "Icicle Shockwave" and type(atk) == "table" then
                                             local impacts = type(atk.Impacts) == "table" and atk.Impacts or {}
                                             local impRadius = tonumber(atk.ImpactRadius) or 9
+                                            local ringSpeed = tonumber(atk.RingSpeed) or 36
+                                            local ringMax = tonumber(atk.RingRadius) or 40
 
                                             local curX = icicleHoldX or hrpLoc.X
                                             local curZ = icicleHoldZ or hrpLoc.Z
@@ -37092,9 +37114,31 @@ if EventTab then
                                             end
 
                                             icicleHoldX, icicleHoldZ = curX, curZ
-                                            local flyWorld = surfaceCF:PointToWorldSpace(Vector3.new(curX, standH + 14, curZ))
-                                            flyTpYetiTo(hrp, flyWorld, standH)
-                                            task.wait(0.04)
+                                            local safeWorld = surfaceCF:PointToWorldSpace(Vector3.new(curX, standH, curZ))
+                                            clampYetiKnockback(hrp, safeWorld)
+                                            local humState = hum and hum:GetState()
+                                            local isAirborne = (humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall)
+                                            moveYetiDodge(hrp, hum, safeWorld, 20, isAirborne)
+
+                                            local shouldJump = false
+                                            for _, imp in ipairs(impacts) do
+                                                if type(imp) == "table" and imp.Position and imp.ImpactAt and now >= imp.ImpactAt then
+                                                    local ringR = (now - imp.ImpactAt) * ringSpeed
+                                                    if ringR <= (ringMax + 2) then
+                                                        local dist = math.sqrt((hrpLoc.X - imp.Position.X) ^ 2 + (hrpLoc.Z - imp.Position.Z) ^ 2)
+                                                        if ringR >= (dist - 7.5) and ringR <= (dist + 3.5) then
+                                                            shouldJump = true
+                                                            break
+                                                        end
+                                                    end
+                                                end
+                                            end
+                                            if shouldJump and hum and (not isAirborne) and (os.clock() - lastIcicleJumpAt) >= 0.65 then
+                                                lastIcicleJumpAt = os.clock()
+                                                hrp.AssemblyLinearVelocity = Vector3.zero
+                                                hum.Jump = true
+                                            end
+                                            task.wait(0.05)
                                         elseif atkName == "Snowball Stampede" and type(atk) == "table" then
                                             destroyYetiHoverPad()
                                             icicleHoldX, icicleHoldZ = nil, nil
@@ -37169,19 +37213,21 @@ if EventTab then
 
                                             local laneCenterX = -halfSize.X + (chosenLane - 0.5) * laneWidth
                                             local laneWorld = surfaceCF:PointToWorldSpace(Vector3.new(laneCenterX, standH, safeStandZ))
-                                            moveYetiDodge(hrp, hum, laneWorld, 24)
+                                            clampYetiKnockback(hrp, laneWorld)
+                                            moveYetiDodge(hrp, hum, laneWorld, 24, false)
                                             task.wait(0.05)
                                         else
-                                            destroyYetiHoverPad()
                                             icicleHoldX, icicleHoldZ = nil, nil
                                             local stayX, stayZ = clampLocalOutsideHole(hrpLoc.X, safeStandZ, halfSize, holeLoc.X, holeLoc.Z, holeRadius)
                                             local stayWorld = surfaceCF:PointToWorldSpace(Vector3.new(stayX, standH, stayZ))
-                                            moveYetiDodge(hrp, hum, stayWorld, 20)
+                                            clampYetiKnockback(hrp, stayWorld)
+                                            moveYetiDodge(hrp, hum, stayWorld, 20, false)
                                             task.wait(0.12)
                                         end
                                     end
                                 end
                             else
+                                holePositioned = false
                                 restoreYetiWalkSpeed()
                                 stopYetiSmartFishing()
                                 icicleHoldX, icicleHoldZ = nil, nil
