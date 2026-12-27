@@ -102,20 +102,20 @@ local InfoTab      = Window:AddTab({ Title = "Info", Icon = "rbxassetid://107234
 local ExclusiveTab = Window:AddTab({ Title = "Fishing", Icon = "rbxassetid://10747376931" })
 local MainTab      = Window:AddTab({ Title = "Automation", Icon = "rbxassetid://10723376114" })
 local KaitunTab    = Window:AddTab({ Title = "Kaitun", Icon = "rbxassetid://10709818626" })
-local QuestTab     = Window:AddTab({ Title = "Quest & Event", Icon = "rbxassetid://10723367380" })
-local EventTab     = QuestTab
+local QuestTab     = Window:AddTab({ Title = "Quest", Icon = "rbxassetid://10723367380" })
+local EventTab     = Window:AddTab({ Title = "Event", Icon = "rbxassetid://10709783673" })
 local CraftAbilityTab = nil
 local AquariumTab  = nil
 local FlyTab       = Window:AddTab({ Title = "Teleport", Icon = "rbxassetid://10734886004" })
 local ShopTab      = Window:AddTab({ Title = "Shop", Icon = "rbxassetid://10734952273" })
 local TradeTab     = Window:AddTab({ Title = "Trade & Plaza", Icon = "rbxassetid://10734952273" })
 local PlazaTab     = TradeTab
-local PlayersTab   = Window:AddTab({ Title = "Player & Clan", Icon = "rbxassetid://10747373176" })
-local ClanTab      = PlayersTab
+local PlayersTab   = Window:AddTab({ Title = "Player", Icon = "rbxassetid://10747373176" })
+local ClanTab      = Window:AddTab({ Title = "Clan", Icon = "rbxassetid://10734951847" })
 local VisualTab    = Window:AddTab({ Title = "Visual", Icon = "rbxassetid://10723346959" })
+local WebhookTab   = Window:AddTab({ Title = "Webhook", Icon = "rbxassetid://10734963400" })
 local ConfigTab    = Window:AddTab({ Title = "Settings", Icon = "rbxassetid://10734950309" })
 local MiscTab      = ConfigTab
-local WebhookTab   = ConfigTab
 
 pcall(function()
     if Fluent.InterfaceManager then
@@ -37372,6 +37372,497 @@ if EventTab then
             end
         })
 
+        local Section_EventTab_XmasPt3 = EventTab:AddSection("Christmas Part 3 (Workshop)", "rbxassetid://10723367380")
+
+        local xmasPt3State = {
+            AutoRain = false,
+            AutoFactory = false,
+            AutoCannon = false,
+            ReturnToSpot = true,
+            RainThread = nil,
+            FactoryThread = nil,
+            CannonThread = nil,
+            StatusText = "Idle",
+            ClaimedTotal = 0,
+            ExchangedTotal = 0,
+            PendingCannonPresents = {},
+            CannonLaunchConn = nil,
+            CannonRemoveConn = nil,
+            FactoryExchangedConn = nil,
+        }
+
+        local xmasPt3StatusPara = Section_EventTab_XmasPt3:AddParagraph({
+            Title = "Santa's Workshop Status",
+            Content = "Present Rain  : Checking...\nFactory Gift  : 0 | Keys: 0\nClaimed/Exch  : 0 / 0\nState         : Idle"
+        })
+
+        local function getXmasPt3InventoryCounts()
+            local presentCount = 0
+            local presentItems = {}
+            local keyCount = 0
+            local cannonUUID = nil
+            pcall(function()
+                local rep = GetPlayerDataReplion()
+                local inv = rep and rep:GetExpect("Inventory")
+                local items = inv and inv.Items
+                if type(items) == "table" then
+                    for _, item in pairs(items) do
+                        if type(item) == "table" and item.Id then
+                            local id = tonumber(item.Id)
+                            local qty = tonumber(item.Quantity) or 1
+                            if id == 1497 then
+                                presentCount = presentCount + qty
+                                if item.UUID then
+                                    table.insert(presentItems, { UUID = item.UUID, Quantity = qty })
+                                end
+                            elseif id == 1495 then
+                                keyCount = keyCount + qty
+                            elseif id == 1494 and item.UUID and not cannonUUID then
+                                cannonUUID = item.UUID
+                            end
+                        end
+                    end
+                end
+            end)
+            return presentCount, presentItems, keyCount, cannonUUID
+        end
+
+        local function formatMinSec(sec)
+            local s = math.max(math.floor(tonumber(sec) or 0), 0)
+            local m = math.floor(s / 60)
+            local r = s % 60
+            return string.format("%02dm %02ds", m, r)
+        end
+
+        local function getPresentRainInfo()
+            local activeCount = 0
+            local isRainActive = false
+            local remainSec = 0
+            pcall(function()
+                local client = require(ReplicatedStorage.Packages.Replion).Client
+                local fpRep = client and client:GetReplion("FallingPresents")
+                local activeMap = fpRep and fpRep:Get("Active")
+                local nowSrv = Workspace:GetServerTimeNow()
+                if type(activeMap) == "table" then
+                    for _, info in pairs(activeMap) do
+                        if type(info) == "table" and (not info.Expires or nowSrv < info.Expires) then
+                            activeCount = activeCount + 1
+                        end
+                    end
+                end
+                local evRep = client and client:GetReplion("Events")
+                if evRep and evRep.Find and evRep:Find("Events", "Present Rain") then
+                    isRainActive = true
+                end
+                local cfgMod = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("ToyFactoryConfig")
+                local cfg = cfgMod and require(cfgMod)
+                if type(cfg) == "table" then
+                    local cyc = tonumber(cfg.RainCycleSeconds) or 3600
+                    local act = tonumber(cfg.RainActiveSeconds) or 600
+                    local modT = nowSrv % cyc
+                    if modT < act then
+                        isRainActive = true
+                        remainSec = act - modT
+                    else
+                        remainSec = cyc - modT
+                    end
+                end
+            end)
+            return isRainActive, remainSec, activeCount
+        end
+
+        local function updateXmasPt3StatusUI(customState)
+            if customState then
+                xmasPt3State.StatusText = customState
+            end
+            pcall(function()
+                local pCount, _, kCount = getXmasPt3InventoryCounts()
+                local rainOn, remSec, activeDrops = getPresentRainInfo()
+                local rainStr = rainOn
+                    and string.format("ACTIVE (%s | Drops: %d)", formatMinSec(remSec), activeDrops)
+                    or string.format("Next %s (Drops: %d)", formatMinSec(remSec), activeDrops)
+                SafeUpdateParagraph(xmasPt3StatusPara, string.format(
+                    "Present Rain  : %s\nFactory Gift  : %d | Keys: %d\nClaimed/Exch  : %d / %d\nState         : %s",
+                    rainStr, pCount, kCount, xmasPt3State.ClaimedTotal, xmasPt3State.ExchangedTotal, tostring(xmasPt3State.StatusText)
+                ))
+            end)
+        end
+
+        local function equipItemUUIDInHand(uuid)
+            if not uuid then return false end
+            local reEquipItem = Events.equipItemRemote or GetServerRemote("RE/EquipItem")
+            local reEquipTool = Events.equipToolRemote or Events.equip or GetServerRemote("RE/EquipToolFromHotbar")
+            local rep = GetPlayerDataReplion()
+            if rep and rep:Get("EquippedId") == uuid then
+                return true
+            end
+            if reEquipItem then
+                pcall(function()
+                    if reEquipItem:IsA("RemoteEvent") then
+                        reEquipItem:FireServer(uuid, "Items")
+                    elseif reEquipItem:IsA("RemoteFunction") then
+                        reEquipItem:InvokeServer(uuid, "Items")
+                    end
+                end)
+                task.wait(0.18)
+            end
+            local slot = (type(findHotbarSlotByUUID) == "function") and findHotbarSlotByUUID(uuid) or nil
+            if slot and reEquipTool then
+                pcall(function() reEquipTool:FireServer(slot) end)
+                task.wait(0.15)
+            end
+            return rep and rep:Get("EquippedId") == uuid
+        end
+
+        local function getToyFactoryPosAndPrompt()
+            local promptObj = nil
+            local promptPos = nil
+            pcall(function()
+                local tagged = CollectionService:GetTagged("OpenPresent")
+                for _, inst in ipairs(tagged) do
+                    if inst:IsA("ProximityPrompt") and inst:IsDescendantOf(Workspace) then
+                        promptObj = inst
+                        local p = inst.Parent
+                        if p and p:IsA("BasePart") then
+                            promptPos = p.Position
+                        elseif p and p:IsA("PVInstance") then
+                            promptPos = p:GetPivot().Position
+                        end
+                        break
+                    end
+                end
+            end)
+            if not promptObj then
+                pcall(function()
+                    local islands = Workspace:FindFirstChild("Islands")
+                    local sw = islands and islands:FindFirstChild("Santa's Workshop")
+                    local ess = sw and sw:FindFirstChild("Essentials")
+                    local tf = ess and ess:FindFirstChild("ToyFactory")
+                    if tf then
+                        local pp = tf:FindFirstChildWhichIsA("ProximityPrompt", true)
+                        if pp then
+                            promptObj = pp
+                            local p = pp.Parent
+                            if p and p:IsA("BasePart") then
+                                promptPos = p.Position
+                            elseif p and p:IsA("PVInstance") then
+                                promptPos = p:GetPivot().Position
+                            end
+                        end
+                    end
+                end)
+            end
+            if not promptPos then
+                local attrPos = Workspace:GetAttribute("ToyFactoryPosition")
+                if typeof(attrPos) == "Vector3" then
+                    promptPos = attrPos
+                elseif LOCATIONS["Santa's Workshop"] then
+                    local cf = LOCATIONS["Santa's Workshop"]
+                    promptPos = (typeof(cf) == "CFrame") and cf.Position or cf
+                end
+            end
+            return promptObj, promptPos
+        end
+
+        local function ensureToyFactoryRevealedListener()
+            if xmasPt3State.FactoryExchangedConn then return end
+            local reExchanged = GetServerRemote("RE/ToyFactoryExchanged")
+            local reRevealed = GetServerRemote("RE/ToyFactoryRevealed")
+            if reExchanged and reExchanged:IsA("RemoteEvent") then
+                xmasPt3State.FactoryExchangedConn = reExchanged.OnClientEvent:Connect(function(payload)
+                    if type(payload) == "table" and payload.Id ~= nil then
+                        xmasPt3State.ExchangedTotal = xmasPt3State.ExchangedTotal + 1
+                        if xmasPt3State.AutoFactory and reRevealed and reRevealed:IsA("RemoteEvent") then
+                            pcall(function() reRevealed:FireServer(payload.Id) end)
+                        end
+                        updateXmasPt3StatusUI()
+                    end
+                end)
+            end
+        end
+
+        ensureToyFactoryRevealedListener()
+
+        local function exchangeOneFactoryPresent()
+            local _, items = getXmasPt3InventoryCounts()
+            if #items == 0 then
+                return false, "Tidak punya Factory Present di tas."
+            end
+            local item = items[1]
+            local hrp = getHRP()
+            local savedCF = hrp and hrp.CFrame or nil
+            local swPos = (LOCATIONS["Santa's Workshop"] and LOCATIONS["Santa's Workshop"].Position) or Vector3.new(2267.18, -1128.59, 3193.30)
+
+            streamToPosition(swPos)
+            local prompt, tfPos = getToyFactoryPosAndPrompt()
+            local destPos = tfPos or swPos
+            if not hrp or (hrp.Position - destPos).Magnitude > 14 then
+                TeleportTo(CFrame.new(destPos + Vector3.new(0, 3, 4), destPos))
+                task.wait(0.35)
+                prompt, tfPos = getToyFactoryPosAndPrompt()
+            end
+
+            equipItemUUIDInHand(item.UUID)
+            task.wait(0.25)
+            prompt = select(1, getToyFactoryPosAndPrompt())
+            if not prompt then
+                task.wait(0.3)
+                prompt = select(1, getToyFactoryPosAndPrompt())
+            end
+
+            local fired = false
+            if prompt and prompt.Parent then
+                pcall(function()
+                    prompt.Enabled = true
+                    prompt.RequiresLineOfSight = false
+                    prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance or 10, 35)
+                end)
+                local hold = (prompt.HoldDuration and prompt.HoldDuration > 0) and prompt.HoldDuration or 0.2
+                if typeof(fireproximityprompt) == "function" then
+                    pcall(function() fireproximityprompt(prompt, 0) end)
+                    pcall(function() fireproximityprompt(prompt, hold) end)
+                    pcall(function() fireproximityprompt(prompt) end)
+                    fired = true
+                end
+                if not fired then
+                    pcall(function()
+                        prompt:InputHoldBegin()
+                        task.wait(hold + 0.1)
+                        prompt:InputHoldEnd()
+                        fired = true
+                    end)
+                end
+            end
+
+            if xmasPt3State.ReturnToSpot and savedCF and not xmasPt3State.AutoFactory then
+                task.wait(0.25)
+                TeleportTo(savedCF)
+            end
+            return fired, fired and "Exchanged" or "Prompt ToyFactory tidak ditemukan."
+        end
+
+        Section_EventTab_XmasPt3:AddToggle("Toggle_AutoClaimFallingPresents", {
+            Title = "Auto Claim Present Rain",
+            Description = "Otomatis TP & ambil Factory Present yang jatuh saat event Present Rain",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                xmasPt3State.AutoRain = val == true
+                if xmasPt3State.RainThread then
+                    pcall(function() task.cancel(xmasPt3State.RainThread) end)
+                    xmasPt3State.RainThread = nil
+                end
+                if xmasPt3State.AutoRain then
+                    xmasPt3State.RainThread = task.spawn(function()
+                        local claimedCache = {}
+                        while xmasPt3State.AutoRain do
+                            pcall(function()
+                                local client = require(ReplicatedStorage.Packages.Replion).Client
+                                local fpRep = client and client:GetReplion("FallingPresents")
+                                local activeMap = fpRep and fpRep:Get("Active")
+                                local rfClaim = GetServerRemote("RF/ClaimPresent")
+                                if type(activeMap) == "table" and rfClaim then
+                                    local pending = {}
+                                    local nowSrv = Workspace:GetServerTimeNow()
+                                    for pId, info in pairs(activeMap) do
+                                        if type(info) == "table" and not claimedCache[pId] and (not info.Expires or nowSrv < info.Expires) and typeof(info.EndLocation) == "Vector3" then
+                                            table.insert(pending, { Id = pId, EndLocation = info.EndLocation })
+                                        end
+                                    end
+                                    if #pending > 0 then
+                                        local hrp = getHRP()
+                                        local savedCF = hrp and hrp.CFrame or nil
+                                        for _, drop in ipairs(pending) do
+                                            if not xmasPt3State.AutoRain then break end
+                                            updateXmasPt3StatusUI("Claiming Falling Present")
+                                            streamToPosition(drop.EndLocation)
+                                            TeleportTo(CFrame.new(drop.EndLocation + Vector3.new(0, 3, 0)))
+                                            task.wait(0.4)
+                                            local okC, resC = pcall(function() return rfClaim:InvokeServer(drop.Id) end)
+                                            if okC and resC then
+                                                claimedCache[drop.Id] = true
+                                                xmasPt3State.ClaimedTotal = xmasPt3State.ClaimedTotal + 1
+                                            end
+                                            task.wait(0.28)
+                                        end
+                                        if xmasPt3State.ReturnToSpot and savedCF then
+                                            TeleportTo(savedCF)
+                                        end
+                                    end
+                                end
+                            end)
+                            updateXmasPt3StatusUI(xmasPt3State.AutoRain and "Watching Present Rain" or "Idle")
+                            task.wait(1.0)
+                        end
+                    end)
+                    NotifySuccess("Christmas Pt.3", "Auto Claim Present Rain aktif!")
+                else
+                    updateXmasPt3StatusUI("Idle")
+                    NotifyInfo("Christmas Pt.3", "Auto Claim Present Rain dimatikan.")
+                end
+            end
+        })
+
+        Section_EventTab_XmasPt3:AddToggle("Toggle_AutoToyFactory", {
+            Title = "Auto Exchange Toy Factory",
+            Description = "Otomatis TP ke Santa's Workshop, pegang Factory Present, & tukar di Toy Factory",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                xmasPt3State.AutoFactory = val == true
+                ensureToyFactoryRevealedListener()
+                if xmasPt3State.FactoryThread then
+                    pcall(function() task.cancel(xmasPt3State.FactoryThread) end)
+                    xmasPt3State.FactoryThread = nil
+                end
+                if xmasPt3State.AutoFactory then
+                    xmasPt3State.FactoryThread = task.spawn(function()
+                        while xmasPt3State.AutoFactory do
+                            local count = getXmasPt3InventoryCounts()
+                            if count > 0 then
+                                local hrpStart = getHRP()
+                                local returnCF = hrpStart and hrpStart.CFrame or nil
+                                updateXmasPt3StatusUI("Exchanging Toy Factory")
+                                while xmasPt3State.AutoFactory do
+                                    local rem = getXmasPt3InventoryCounts()
+                                    if rem <= 0 then break end
+                                    exchangeOneFactoryPresent()
+                                    task.wait(1.15)
+                                end
+                                if xmasPt3State.ReturnToSpot and returnCF then
+                                    TeleportTo(returnCF)
+                                end
+                            end
+                            updateXmasPt3StatusUI(xmasPt3State.AutoFactory and "Waiting Factory Present" or "Idle")
+                            task.wait(2.5)
+                        end
+                    end)
+                    NotifySuccess("Christmas Pt.3", "Auto Exchange Toy Factory aktif!")
+                else
+                    updateXmasPt3StatusUI("Idle")
+                    NotifyInfo("Christmas Pt.3", "Auto Exchange Toy Factory dimatikan.")
+                end
+            end
+        })
+
+        Section_EventTab_XmasPt3:AddToggle("Toggle_AutoClaimCannonPresent", {
+            Title = "Auto Claim Cannon Presents",
+            Description = "Otomatis TP & claim kado yang ditembakkan pemain lain dari Christmas Cannon",
+            Default = false,
+            Callback = function(val)
+                if not _uiReady then return end
+                xmasPt3State.AutoCannon = val == true
+                if xmasPt3State.CannonLaunchConn then
+                    pcall(function() xmasPt3State.CannonLaunchConn:Disconnect() end)
+                    xmasPt3State.CannonLaunchConn = nil
+                end
+                if xmasPt3State.CannonRemoveConn then
+                    pcall(function() xmasPt3State.CannonRemoveConn:Disconnect() end)
+                    xmasPt3State.CannonRemoveConn = nil
+                end
+                if xmasPt3State.CannonThread then
+                    pcall(function() task.cancel(xmasPt3State.CannonThread) end)
+                    xmasPt3State.CannonThread = nil
+                end
+                if xmasPt3State.AutoCannon then
+                    local reLaunched = GetServerRemote("RE/PresentCannonLaunched")
+                    local reRemoved = GetServerRemote("RE/CannonPresentRemoved")
+                    local reClaim = GetServerRemote("RE/ClaimCannonPresent")
+                    if reLaunched and reLaunched:IsA("RemoteEvent") then
+                        xmasPt3State.CannonLaunchConn = reLaunched.OnClientEvent:Connect(function(launcherPlr, payload)
+                            if not xmasPt3State.AutoCannon or launcherPlr == LocalPlayer then return end
+                            if type(payload) == "table" and payload.Id ~= nil and typeof(payload.Position) == "Vector3" then
+                                xmasPt3State.PendingCannonPresents[payload.Id] = {
+                                    Id = payload.Id,
+                                    Position = payload.Position,
+                                    EndTime = tonumber(payload.EndTime) or (Workspace:GetServerTimeNow() + 12),
+                                    ReadyAt = os.clock() + 0.55,
+                                }
+                            end
+                        end)
+                    end
+                    if reRemoved and reRemoved:IsA("RemoteEvent") then
+                        xmasPt3State.CannonRemoveConn = reRemoved.OnClientEvent:Connect(function(pId)
+                            if pId ~= nil then
+                                xmasPt3State.PendingCannonPresents[pId] = nil
+                            end
+                        end)
+                    end
+                    xmasPt3State.CannonThread = task.spawn(function()
+                        while xmasPt3State.AutoCannon do
+                            local nowSrv = Workspace:GetServerTimeNow()
+                            local nowClk = os.clock()
+                            local readyList = {}
+                            for pId, entry in pairs(xmasPt3State.PendingCannonPresents) do
+                                if nowSrv >= entry.EndTime then
+                                    xmasPt3State.PendingCannonPresents[pId] = nil
+                                elseif nowClk >= entry.ReadyAt then
+                                    table.insert(readyList, entry)
+                                end
+                            end
+                            if #readyList > 0 and reClaim then
+                                local hrp = getHRP()
+                                local savedCF = hrp and hrp.CFrame or nil
+                                for _, entry in ipairs(readyList) do
+                                    if not xmasPt3State.AutoCannon then break end
+                                    updateXmasPt3StatusUI("Claiming Cannon Present")
+                                    streamToPosition(entry.Position)
+                                    TeleportTo(CFrame.new(entry.Position + Vector3.new(0, 3, 2), entry.Position))
+                                    task.wait(0.22)
+                                    pcall(function() reClaim:FireServer(entry.Id) end)
+                                    xmasPt3State.PendingCannonPresents[entry.Id] = nil
+                                    xmasPt3State.ClaimedTotal = xmasPt3State.ClaimedTotal + 1
+                                    task.wait(0.2)
+                                end
+                                if xmasPt3State.ReturnToSpot and savedCF then
+                                    TeleportTo(savedCF)
+                                end
+                            end
+                            updateXmasPt3StatusUI(xmasPt3State.AutoCannon and "Watching Cannon Presents" or "Idle")
+                            task.wait(0.5)
+                        end
+                    end)
+                    NotifySuccess("Christmas Pt.3", "Auto Claim Cannon Presents aktif!")
+                else
+                    table.clear(xmasPt3State.PendingCannonPresents)
+                    updateXmasPt3StatusUI("Idle")
+                    NotifyInfo("Christmas Pt.3", "Auto Claim Cannon Presents dimatikan.")
+                end
+            end
+        })
+
+        Section_EventTab_XmasPt3:AddToggle("Toggle_ReturnXmasPt3Spot", {
+            Title = "Return to Spot",
+            Description = "Kembali ke posisi mancing sebelumnya setelah claim kado / tukar Toy Factory",
+            Default = true,
+            Callback = function(val)
+                xmasPt3State.ReturnToSpot = val == true
+            end
+        })
+
+        Section_EventTab_XmasPt3:AddButton({
+            Title = "Exchange 1x Factory Present",
+            Description = "TP ke Santa's Workshop dan tukar 1 Factory Present sekarang",
+            Callback = function()
+                task.spawn(function()
+                    local okEx, msg = exchangeOneFactoryPresent()
+                    if okEx then
+                        NotifySuccess("Toy Factory", "Factory Present ditukar!")
+                    else
+                        NotifyWarning("Toy Factory", tostring(msg))
+                    end
+                    updateXmasPt3StatusUI()
+                end)
+            end
+        })
+
+        task.spawn(function()
+            while true do
+                updateXmasPt3StatusUI()
+                task.wait(3)
+            end
+        end)
+
         local Section_EventTab_Charybdis = EventTab:AddSection("Charybdis Boss", "rbxassetid://10723367380")
 
         local CHARYBDIS_ARENA_POS = Vector3.new(657, 5, 895)
@@ -38769,7 +39260,7 @@ pcall(function()
         end
     end
     if Window and Window.SelectTab then
-        Window:SelectTab(_inTradePlaza and 8 or 1)
+        Window:SelectTab(_inTradePlaza and 9 or 1)
     end
 end)
 
