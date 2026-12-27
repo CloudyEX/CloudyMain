@@ -17480,7 +17480,7 @@ if MainTab then
             return false
         end
 
-        local function pauseFishingForSeaMine()
+        Config.PauseFishingSnapshot = function(existingSnap)
             local opts = Fluent and Fluent.Options
             local gameAuto = false
             pcall(function()
@@ -17489,7 +17489,9 @@ if MainTab then
                     gameAuto = true
                 end
             end)
+
             local curSnap = {
+                fullIndex = (opts and opts.Toggle_AutoFullIndex and opts.Toggle_AutoFullIndex.Value == true) or false,
                 smart = (Config.SmartFish and Config.SmartFish.Active == true) or (opts and opts.Toggle_SmartAutoFishing and opts.Toggle_SmartAutoFishing.Value == true) or false,
                 ub = (Config.UB and Config.UB.Active == true) or (opts and opts.Toggle_QuantumFishingBeta and opts.Toggle_QuantumFishingBeta.Value == true) or false,
                 ytta = (Config.amblatant == true) or (Config.YTTA and Config.YTTA.Active == true) or (opts and opts.Toggle_QuantumYTTA and opts.Toggle_QuantumYTTA.Value == true) or false,
@@ -17497,25 +17499,21 @@ if MainTab then
                 instantV2 = (Config.InstantV2 and Config.InstantV2.Active == true) or (opts and opts.Toggle_EnableInstantFishingV2 and opts.Toggle_EnableInstantFishingV2.Value == true) or false,
                 perfection = (Config.PerfectionEnchant == true) or (opts and opts.Toggle_PerfectionEnchant and opts.Toggle_PerfectionEnchant.Value == true) or false,
                 gameAuto = gameAuto,
+                fallbackSmart = false,
             }
 
-            local snap = seaMineState.PausedFishing
-            if snap then
-                for k, v in pairs(curSnap) do
-                    if v then snap[k] = true end
+            local curAny = curSnap.fullIndex or curSnap.smart or curSnap.ub or curSnap.ytta or curSnap.legit or curSnap.instantV2 or curSnap.perfection or curSnap.gameAuto
+            if not curAny then
+                if existingSnap then
+                    return existingSnap
                 end
-            else
-                snap = curSnap
+                return { smart = true, fallbackSmart = true }
             end
 
-            local anyActive = snap.smart or snap.ub or snap.ytta or snap.legit or snap.instantV2 or snap.perfection or snap.gameAuto
-            if not anyActive then
-                return false
+            if curSnap.fullIndex then
+                setFluentToggleValue("Toggle_AutoFullIndex", false)
+                task.wait(0.25)
             end
-
-            seaMineState.PausedFishing = snap
-            updateSeaMineStatusUI("Pausing Auto Fishing...")
-
             if curSnap.smart then
                 if not setFluentToggleValue("Toggle_SmartAutoFishing", false) or (Config.SmartFish and Config.SmartFish.Active) then
                     if Config.SmartFish and type(Config.SmartFish.Toggle) == "function" then
@@ -17540,7 +17538,9 @@ if MainTab then
             end
             if curSnap.instantV2 then
                 if not setFluentToggleValue("Toggle_EnableInstantFishingV2", false) or (Config.InstantV2 and Config.InstantV2.Active) then
-                    pcall(stopInstantV2)
+                    if type(stopInstantV2) == "function" then
+                        pcall(stopInstantV2)
+                    end
                 end
             end
             if curSnap.perfection then
@@ -17556,7 +17556,64 @@ if MainTab then
                 if cancel then CallRemote(cancel, false) end
             end)
             task.wait(0.25)
-            return true
+            return curSnap
+        end
+
+        Config.ResumeFishingSnapshot = function(snap)
+            local targetSnap = snap or { smart = true, fallbackSmart = true }
+            if targetSnap.perfection then
+                setFluentToggleValue("Toggle_PerfectionEnchant", true)
+                if not Config.PerfectionEnchant then
+                    Config.PerfectionEnchant = true
+                    pcall(setGameAutoFishing, true)
+                end
+            end
+            if targetSnap.fullIndex then
+                setFluentToggleValue("Toggle_AutoFullIndex", true)
+            elseif targetSnap.smart then
+                setFluentToggleValue("Toggle_SmartAutoFishing", true)
+                if not (Config.SmartFish and Config.SmartFish.Active) and Config.SmartFish and type(Config.SmartFish.Toggle) == "function" then
+                    pcall(Config.SmartFish.Toggle, true)
+                end
+            elseif targetSnap.ub then
+                needCast = true
+                setFluentToggleValue("Toggle_QuantumFishingBeta", true)
+                if not (Config.UB and Config.UB.Active) then
+                    pcall(onToggleUB, true)
+                end
+            elseif targetSnap.ytta then
+                setFluentToggleValue("Toggle_QuantumYTTA", true)
+                if not (Config.amblatant or (Config.YTTA and Config.YTTA.Active)) then
+                    pcall(onToggleYTTA, true)
+                end
+            elseif targetSnap.instantV2 then
+                setFluentToggleValue("Toggle_EnableInstantFishingV2", true)
+                if not (Config.InstantV2 and Config.InstantV2.Active) and type(startInstantV2) == "function" then
+                    pcall(startInstantV2)
+                end
+            elseif targetSnap.legit then
+                setFluentToggleValue("Toggle_LegitFishingAutoCatch", true)
+                if not Config.AutoCatch then
+                    pcall(onToggleLegitFishing, true)
+                end
+            elseif targetSnap.gameAuto and not targetSnap.perfection then
+                pcall(setGameAutoFishing, true)
+            else
+                setFluentToggleValue("Toggle_SmartAutoFishing", true)
+                if not (Config.SmartFish and Config.SmartFish.Active) and Config.SmartFish and type(Config.SmartFish.Toggle) == "function" then
+                    pcall(Config.SmartFish.Toggle, true)
+                end
+            end
+        end
+
+        local function pauseFishingForSeaMine()
+            local snap = Config.PauseFishingSnapshot(seaMineState.PausedFishing)
+            seaMineState.PausedFishing = snap
+            if not snap.fallbackSmart then
+                updateSeaMineStatusUI("Pausing Auto Fishing...")
+                return true
+            end
+            return false
         end
 
         local function equipFishingRodAfterMine()
@@ -17596,53 +17653,22 @@ if MainTab then
         end
 
         local function resumeFishingAfterSeaMine()
-            local snap = seaMineState.PausedFishing
+            local snap = seaMineState.PausedFishing or { smart = true, fallbackSmart = true }
             seaMineState.DidHoldRadarThisTrip = false
-            if not snap then return end
             seaMineState.PausedFishing = nil
 
             updateSeaMineStatusUI("Equipping Rod & Resuming Fishing...")
-            equipFishingRodAfterMine()
-            task.wait(0.2)
-
-            if snap.perfection then
-                setFluentToggleValue("Toggle_PerfectionEnchant", true)
-                if not Config.PerfectionEnchant then
-                    Config.PerfectionEnchant = true
-                    pcall(setGameAutoFishing, true)
-                end
+            if not snap.fullIndex then
+                equipFishingRodAfterMine()
+                task.wait(0.2)
             end
-            if snap.smart then
-                setFluentToggleValue("Toggle_SmartAutoFishing", true)
-                if not (Config.SmartFish and Config.SmartFish.Active) and Config.SmartFish and type(Config.SmartFish.Toggle) == "function" then
-                    pcall(Config.SmartFish.Toggle, true)
-                end
-            elseif snap.ub then
-                needCast = true
-                setFluentToggleValue("Toggle_QuantumFishingBeta", true)
-                if not (Config.UB and Config.UB.Active) then
-                    pcall(onToggleUB, true)
-                end
-            elseif snap.ytta then
-                setFluentToggleValue("Toggle_QuantumYTTA", true)
-                if not (Config.amblatant or (Config.YTTA and Config.YTTA.Active)) then
-                    pcall(onToggleYTTA, true)
-                end
-            elseif snap.instantV2 then
-                setFluentToggleValue("Toggle_EnableInstantFishingV2", true)
-                if not (Config.InstantV2 and Config.InstantV2.Active) then
-                    pcall(startInstantV2)
-                end
-            elseif snap.legit then
-                setFluentToggleValue("Toggle_LegitFishingAutoCatch", true)
-                if not Config.AutoCatch then
-                    pcall(onToggleLegitFishing, true)
-                end
-            elseif snap.gameAuto and not snap.perfection then
-                pcall(setGameAutoFishing, true)
-            end
+            Config.ResumeFishingSnapshot(snap)
 
-            NotifySuccess("Sea Mine", "Kembali ke spot & melanjutkan Auto Fishing!")
+            if snap.fallbackSmart then
+                NotifySuccess("Sea Mine", "Selesai mining! Otomatis mengaktifkan Smart Auto Fishing.")
+            else
+                NotifySuccess("Sea Mine", "Kembali ke spot & melanjutkan Auto Fishing!")
+            end
         end
 
         local function prepareMineTripWithRadar(holdRadarNow)
@@ -25081,97 +25107,17 @@ if MainTab then
         end
 
         local function pauseAutoFishingForMining()
-            local opts = Fluent and Fluent.Options
-            local gameAuto = false
-            pcall(function()
-                local rep = GetPlayerDataReplion()
-                if rep and rep:Get("AutoFishing") == true then gameAuto = true end
-            end)
-            local snap = {
-                smart = (Config.SmartFish and Config.SmartFish.Active == true) or (opts and opts.Toggle_SmartAutoFishing and opts.Toggle_SmartAutoFishing.Value == true) or false,
-                ub = (Config.UB and Config.UB.Active == true) or (opts and opts.Toggle_QuantumFishingBeta and opts.Toggle_QuantumFishingBeta.Value == true) or false,
-                ytta = (Config.amblatant == true) or (Config.YTTA and Config.YTTA.Active == true) or (opts and opts.Toggle_QuantumYTTA and opts.Toggle_QuantumYTTA.Value == true) or false,
-                legit = (Config.AutoCatch == true) or (opts and opts.Toggle_LegitFishingAutoCatch and opts.Toggle_LegitFishingAutoCatch.Value == true) or false,
-                instantV2 = (Config.InstantV2 and Config.InstantV2.Active == true) or (opts and opts.Toggle_EnableInstantFishingV2 and opts.Toggle_EnableInstantFishingV2.Value == true) or false,
-                perfection = (Config.PerfectionEnchant == true) or (opts and opts.Toggle_PerfectionEnchant and opts.Toggle_PerfectionEnchant.Value == true) or false,
-                gameAuto = gameAuto,
-            }
-            if not (snap.smart or snap.ub or snap.ytta or snap.legit or snap.instantV2 or snap.perfection or snap.gameAuto) then
-                return nil
+            if type(Config.PauseFishingSnapshot) == "function" then
+                return Config.PauseFishingSnapshot(nil)
             end
-            if snap.smart then
-                if not setMiningFluentToggle("Toggle_SmartAutoFishing", false) or (Config.SmartFish and Config.SmartFish.Active) then
-                    if Config.SmartFish and type(Config.SmartFish.Toggle) == "function" then
-                        pcall(Config.SmartFish.Toggle, false)
-                    end
-                end
-            end
-            if snap.ub then
-                if not setMiningFluentToggle("Toggle_QuantumFishingBeta", false) or (Config.UB and Config.UB.Active) then
-                    pcall(onToggleUB, false)
-                end
-            end
-            if snap.ytta then
-                if not setMiningFluentToggle("Toggle_QuantumYTTA", false) or Config.amblatant or (Config.YTTA and Config.YTTA.Active) then
-                    pcall(onToggleYTTA, false)
-                end
-            end
-            if snap.legit then
-                if not setMiningFluentToggle("Toggle_LegitFishingAutoCatch", false) or Config.AutoCatch then
-                    pcall(onToggleLegitFishing, false)
-                end
-            end
-            if snap.instantV2 then
-                if not setMiningFluentToggle("Toggle_EnableInstantFishingV2", false) or (Config.InstantV2 and Config.InstantV2.Active) then
-                    pcall(stopInstantV2)
-                end
-            end
-            if snap.perfection then
-                if not setMiningFluentToggle("Toggle_PerfectionEnchant", false) or Config.PerfectionEnchant then
-                    Config.PerfectionEnchant = false
-                end
-            end
-            if snap.gameAuto then
-                pcall(setGameAutoFishing, false)
-            end
-            task.wait(0.2)
-            return snap
+            return { smart = true, fallbackSmart = true }
         end
 
         local function resumeAutoFishingAfterMining(snap)
-            if not snap then return end
+            local targetSnap = snap or { smart = true, fallbackSmart = true }
             task.wait(0.2)
-            if snap.perfection then
-                if not setMiningFluentToggle("Toggle_PerfectionEnchant", true) then
-                    Config.PerfectionEnchant = true
-                    pcall(setGameAutoFishing, true)
-                end
-            end
-            if snap.smart then
-                if not setMiningFluentToggle("Toggle_SmartAutoFishing", true) and not (Config.SmartFish and Config.SmartFish.Active) then
-                    if Config.SmartFish and type(Config.SmartFish.Toggle) == "function" then
-                        pcall(Config.SmartFish.Toggle, true)
-                    end
-                end
-            elseif snap.ub then
-                if not setMiningFluentToggle("Toggle_QuantumFishingBeta", true) and not (Config.UB and Config.UB.Active) then
-                    needCast = true
-                    pcall(onToggleUB, true)
-                end
-            elseif snap.ytta then
-                if not setMiningFluentToggle("Toggle_QuantumYTTA", true) and not Config.amblatant then
-                    pcall(onToggleYTTA, true)
-                end
-            elseif snap.instantV2 then
-                if not setMiningFluentToggle("Toggle_EnableInstantFishingV2", true) and not (Config.InstantV2 and Config.InstantV2.Active) then
-                    pcall(startInstantV2)
-                end
-            elseif snap.legit then
-                if not setMiningFluentToggle("Toggle_LegitFishingAutoCatch", true) and not Config.AutoCatch then
-                    pcall(onToggleLegitFishing, true)
-                end
-            elseif snap.gameAuto and not snap.perfection then
-                pcall(setGameAutoFishing, true)
+            if type(Config.ResumeFishingSnapshot) == "function" then
+                Config.ResumeFishingSnapshot(targetSnap)
             end
         end
 
@@ -25283,7 +25229,9 @@ if MainTab then
                 zeroMiningVelocity()
                 task.wait(0.35)
             end
-            restoreFishingRodAfterMining(rodSnap)
+            if not (fishingSnap and fishingSnap.fullIndex) then
+                restoreFishingRodAfterMining(rodSnap)
+            end
             resumeAutoFishingAfterMining(fishingSnap)
         end
 
@@ -25667,6 +25615,7 @@ if MainTab then
                     local savedCFrame = hrp and hrp.CFrame or nil
                     local fishingSnap = pauseAutoFishingForMining()
                     local rodSnap = getEquippedGearSnapshot()
+                    _G.ActiveCrystalTrip = { savedCFrame = savedCFrame, rodSnap = rodSnap, fishingSnap = fishingSnap }
 
                     if #crystals > 0 then
                         NotifySuccess("Crystal Mining", "Ditemukan " .. #crystals .. " crystal! Teleport ke Crystal Depths...")
@@ -25708,12 +25657,14 @@ if MainTab then
                             end
                             task.wait(0.35)
                         end
+                        _G.ActiveCrystalTrip = nil
                         returnFromMiningSpot(savedCFrame, rodSnap, fishingSnap)
                         if minedAny > 0 then
-                            NotifySuccess("Crystal Mining", "Selesai mining! Kembali ke spot & lanjut mancing.")
+                            NotifySuccess("Crystal Mining", fishingSnap and fishingSnap.fallbackSmart and "Selesai mining! Kembali ke spot & aktifkan Smart Auto Fishing." or "Selesai mining! Kembali ke spot & lanjut mancing.")
                         end
                         nextStreamProbeAt = os.clock() + 30
                     else
+                        _G.ActiveCrystalTrip = nil
                         returnFromMiningSpot(savedCFrame, rodSnap, fishingSnap)
                         nextStreamProbeAt = os.clock() + 45
                         if not isContinuous then
@@ -25786,7 +25737,15 @@ if MainTab then
                         pcall(function() task.cancel(_G.AutoMiningThread) end)
                         _G.AutoMiningThread = nil
                     end
-                    destroyMiningPlatform()
+                    local pendingTrip = _G.ActiveCrystalTrip
+                    _G.ActiveCrystalTrip = nil
+                    if pendingTrip then
+                        task.spawn(function()
+                            returnFromMiningSpot(pendingTrip.savedCFrame, pendingTrip.rodSnap, pendingTrip.fishingSnap)
+                        end)
+                    else
+                        destroyMiningPlatform()
+                    end
                     NotifyInfo("Crystal Mining", "Auto mining crystal dihentikan.")
                 end
             end
@@ -25827,6 +25786,7 @@ if MainTab then
                     local savedCFrame = hrp and hrp.CFrame or nil
                     local fishingSnap = pauseAutoFishingForMining()
                     local rodSnap = getEquippedGearSnapshot()
+                    _G.ActiveVeilshardTrip = { savedCFrame = savedCFrame, rodSnap = rodSnap, fishingSnap = fishingSnap }
 
                     NotifySuccess("Veilshard", "Veilshard terdeteksi (" .. #crystals .. ")! Teleport ke Lava Basin...")
                     ensureMiningPlatformAt(LAVA_BASIN_POS, Vector3.new(24, 1.5, 24))
@@ -25860,8 +25820,9 @@ if MainTab then
                         end
                     end
 
+                    _G.ActiveVeilshardTrip = nil
                     returnFromMiningSpot(savedCFrame, rodSnap, fishingSnap)
-                    NotifySuccess("Veilshard", "Mining selesai! Kembali ke spot, equip rod & lanjut Auto Fishing.")
+                    NotifySuccess("Veilshard", fishingSnap and fishingSnap.fallbackSmart and "Mining selesai! Kembali ke spot & aktifkan Smart Auto Fishing." or "Mining selesai! Kembali ke spot, equip rod & lanjut Auto Fishing.")
 
                     if not isContinuous then break end
                 elseif not isContinuous then
@@ -25929,7 +25890,15 @@ if MainTab then
                         pcall(function() task.cancel(_G.VeilshardMiningThread) end)
                         _G.VeilshardMiningThread = nil
                     end
-                    destroyMiningPlatform()
+                    local pendingTrip = _G.ActiveVeilshardTrip
+                    _G.ActiveVeilshardTrip = nil
+                    if pendingTrip then
+                        task.spawn(function()
+                            returnFromMiningSpot(pendingTrip.savedCFrame, pendingTrip.rodSnap, pendingTrip.fishingSnap)
+                        end)
+                    else
+                        destroyMiningPlatform()
+                    end
                     NotifyInfo("Veilshard", "Auto mining Veilshard dihentikan.")
                 end
             end
