@@ -24698,8 +24698,6 @@ if ExclusiveTab then
             end
         })
 
-        local antiAfkIdledConn = nil
-
         Section_Fishing_QoL:AddToggle("Toggle_AntiAFK", {
             Title = "Anti-AFK",
             Description = "Cegah kick otomatis setelah 20 menit AFK",
@@ -24707,34 +24705,14 @@ if ExclusiveTab then
             Callback = function(value)
                 if not _uiReady then return end
                 _G.AntiAFKEnabled = value
-                if antiAfkIdledConn then
-                    pcall(function() antiAfkIdledConn:Disconnect() end)
-                    antiAfkIdledConn = nil
-                end
-
-                if value then
-                    local lp = LocalPlayer or Players.LocalPlayer
-                    if not lp then return end
-                    local getConns = getconnections or get_signal_cons
-                    if getConns and lp.Idled then
-                        pcall(function()
-                            for _, c in pairs(getConns(lp.Idled)) do
-                                pcall(function() c:Disable() end)
-                                pcall(function() c:Disconnect() end)
-                            end
-                        end)
-                    end
-
-                    if lp.Idled then
-                        antiAfkIdledConn = lp.Idled:Connect(function()
-                            if not _G.AntiAFKEnabled then return end
-                            pcall(function()
-                                local vim = Instance.new("VirtualInputManager")
-                                vim:SendMouseButtonEvent(0, 0, 0, true, game, 0)
-                                vim:SendMouseButtonEvent(0, 0, 0, false, game, 0)
-                                vim:Destroy()
-                            end)
-                        end)
+                local sange = getconnections or get_signal_cons
+                if sange then
+                    for _, v in next, sange(Players.LocalPlayer.Idled) do
+                        if value then
+                            v:Disable()
+                        else
+                            v:Enable()
+                        end
                     end
                 end
             end
