@@ -4256,6 +4256,24 @@ function Config.GetPlayerLiveStats()
         local rep = GetPlayerDataReplion()
         if rep and type(rep.Get) == "function" then
             local cur = tonumber(rep:Get({ "Modifiers", "SECRETPity" })) or 0
+            pcall(function()
+                local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+                local bp = pg and pg:FindFirstChild("Backpack")
+                local modsGui = bp and bp:FindFirstChild("Modifiers")
+                local spFrame = modsGui and modsGui:FindFirstChild("SECRETPity")
+                local spLbl = spFrame and spFrame:FindFirstChild("Label")
+                if spLbl and spLbl:IsA("TextLabel") and type(spLbl.Text) == "string" then
+                    local cleanTxt = spLbl.Text:gsub(",", "")
+                    local a, b = cleanTxt:match("(%d+)%s*/%s*(%d+)")
+                    local numA, numB = tonumber(a), tonumber(b)
+                    if numA and numB and numB > 0 then
+                        if cur == 0 or numA > cur then
+                            cur = numA
+                        end
+                        res.pityReq = numB
+                    end
+                end
+            end)
             res.serverPityCur = cur
             res.serverPityPct = math.clamp((cur / res.pityReq) * 100, 0, 100)
             res.pityCur, res.pityPct = _syncVisualPity(cur, res.pityReq)
@@ -22999,7 +23017,8 @@ if MainTab then
                 task.wait(0.25)
             end
             if RE_EquipTool then
-                pcall(function() RE_EquipTool:FireServer(1) end)
+                local equippedSlot = (type(findHotbarSlotByUUID) == "function" and findHotbarSlotByUUID(rodEntry.UUID)) or 1
+                pcall(function() RE_EquipTool:FireServer(equippedSlot) end)
                 task.wait(0.2)
             end
             resumeActiveFishingForIndex(pausedSnap)
@@ -23926,7 +23945,7 @@ local function getSecretPityInventoryData()
 
         if type(inv["Fishing Rods"]) == "table" then
             local seenRod = {}
-            for _, rod in ipairs(inv["Fishing Rods"]) do
+            for _, rod in pairs(inv["Fishing Rods"]) do
                 if type(rod) == "table" and rod.UUID then
                     local rid = tonumber(rod.Id) or 0
                     local rName = rod.Name or rod.Identifier
@@ -23954,7 +23973,7 @@ local function getSecretPityInventoryData()
 
         if type(inv.Baits) == "table" then
             local seenBait = {}
-            for _, bait in ipairs(inv.Baits) do
+            for _, bait in pairs(inv.Baits) do
                 if type(bait) == "table" and bait.Id then
                     local bid = tonumber(bait.Id) or 0
                     local bName = bait.Name or bait.Identifier
@@ -24002,7 +24021,8 @@ local function applySecretPityLoadout()
                 task.wait(0.25)
             end
             if RE_EquipTool then
-                pcall(function() RE_EquipTool:FireServer(1) end)
+                local equippedSlot = (type(findHotbarSlotByUUID) == "function" and findHotbarSlotByUUID(rodEntry.UUID)) or 1
+                pcall(function() RE_EquipTool:FireServer(equippedSlot) end)
                 task.wait(0.2)
             end
             table.insert(swappedParts, "Rod: " .. tostring(rodEntry.Name))
@@ -24078,34 +24098,31 @@ local function pauseFishingMode(modeName)
         InstantV2 = "Toggle_EnableInstantFishingV2",
         Perfection = "Toggle_PerfectionEnchant",
     }
-    local optId = modeToggleMap[modeName]
-    if optId and Fluent and Fluent.Options and Fluent.Options[optId] and Fluent.Options[optId].Value then
-        pcall(function() Fluent.Options[optId]:SetValue(false) end)
-    end
-    if modeName == "Smart" then
-        if Config.SmartFish and Config.SmartFish.Active then pcall(Config.SmartFish.Toggle, false) end
-    elseif modeName == "UB" then
-        if Config.UB and Config.UB.Active then pcall(onToggleUB, false) end
-    elseif modeName == "YTTA" then
-        if (Config.YTTA and Config.YTTA.Active) or Config.amblatant then pcall(onToggleYTTA, false) end
-    elseif modeName == "Legit" then
-        if Config.AutoCatch then pcall(onToggleLegitFishing, false) end
-    elseif modeName == "InstantV2" then
-        if Config.InstantV2 and Config.InstantV2.Active then pcall(stopInstantV2) end
-    elseif modeName == "Perfection" or modeName == "NativeAuto" then
-        Config.PerfectionEnchant = false
-        pcall(setGameAutoFishing, false)
-    end
-    pcall(setGameAutoFishing, false)
-    pcall(function()
-        local cancelRem = (Config.UB and Config.UB.Remotes and Config.UB.Remotes.CancelFishingInputs) or GetServerRemote("RF/CancelFishingInputs")
-        if cancelRem and cancelRem.Parent then
-            if cancelRem:IsA("RemoteFunction") then
-                cancelRem:InvokeServer(false)
-            elseif cancelRem:IsA("RemoteEvent") then
-                cancelRem:FireServer(false)
+    for mKey, optId in pairs(modeToggleMap) do
+        if mKey == modeName or (Fluent and Fluent.Options and Fluent.Options[optId] and Fluent.Options[optId].Value) then
+            if Fluent and Fluent.Options and Fluent.Options[optId] and Fluent.Options[optId].Value then
+                pcall(function() Fluent.Options[optId]:SetValue(false) end)
             end
         end
+    end
+    if Config.SmartFish and Config.SmartFish.Active then pcall(Config.SmartFish.Toggle, false) end
+    if Config.UB and Config.UB.Active then pcall(onToggleUB, false) end
+    if (Config.YTTA and Config.YTTA.Active) or Config.amblatant then pcall(onToggleYTTA, false) end
+    if Config.AutoCatch then pcall(onToggleLegitFishing, false) end
+    if Config.InstantV2 and Config.InstantV2.Active then pcall(stopInstantV2) end
+    Config.PerfectionEnchant = false
+    pcall(setGameAutoFishing, false)
+    task.spawn(function()
+        pcall(function()
+            local cancelRem = (Config.UB and Config.UB.Remotes and Config.UB.Remotes.CancelFishingInputs) or GetServerRemote("RF/CancelFishingInputs")
+            if cancelRem and cancelRem.Parent then
+                if cancelRem:IsA("RemoteFunction") then
+                    cancelRem:InvokeServer(false)
+                elseif cancelRem:IsA("RemoteEvent") then
+                    cancelRem:FireServer(false)
+                end
+            end
+        end)
     end)
 end
 
@@ -24127,11 +24144,12 @@ local function updateSecretPityStatusUI(liveStats)
         or "None"
     pcall(function()
         SafeUpdateParagraph(secretPityPara, string.format(
-            "Status      : %s\nSECRET Pity : %.1f%% (%s / %s)\nTarget Spot : %s\nTarget Rod  : %s\nTarget Bait : %s\nFishing Mode: %s",
+            "Status      : %s\nSECRET Pity : %.1f%% (%s / %s) | Trigger: %d%%\nTarget Spot : %s\nTarget Rod  : %s\nTarget Bait : %s\nFishing Mode: %s",
             tostring(secretPityState.StatusText),
             tonumber(st.pityPct) or 0,
             formatPityCommas(st.pityCur),
             formatPityCommas(st.pityReq),
+            math.floor(tonumber(secretPityState.Threshold) or 99),
             tostring(secretPityState.TargetSpot),
             tostring(secretPityState.TargetRod or "None"),
             tostring(secretPityState.TargetBait or "None"),
@@ -24250,47 +24268,57 @@ Section_AutoSecretPity:AddToggle("Toggle_AutoSecretPity", {
             end
             secretPityState.Thread = task.spawn(function()
                 while secretPityState.Enabled do
-                    local st = Config.GetPlayerLiveStats and Config.GetPlayerLiveStats()
-                    if st then
-                        local pct = tonumber(st.pityPct) or 0
-                        local thr = tonumber(secretPityState.Threshold) or 99
-                        if secretPityState.TriggeredForCycle and pct < math.max(thr - 5, 1) then
-                            secretPityState.TriggeredForCycle = false
-                            secretPityState.StatusText = "Monitoring"
-                        elseif (not secretPityState.TriggeredForCycle) and pct >= thr then
-                            secretPityState.TriggeredForCycle = true
-                            secretPityState.StatusText = "Teleporting..."
-                            updateSecretPityStatusUI(st)
+                    local okTick, errTick = pcall(function()
+                        local st = Config.GetPlayerLiveStats and Config.GetPlayerLiveStats()
+                        if st then
+                            local pct = tonumber(st.pityPct) or 0
+                            local thr = tonumber(secretPityState.Threshold) or 99
+                            if secretPityState.TriggeredForCycle and pct < math.max(thr - 5, 1) then
+                                secretPityState.TriggeredForCycle = false
+                                secretPityState.StatusText = "Monitoring"
+                            elseif (not secretPityState.TriggeredForCycle) and pct >= thr then
+                                secretPityState.TriggeredForCycle = true
+                                secretPityState.StatusText = "Stopping Fishing..."
+                                updateSecretPityStatusUI(st)
 
-                            local activeMode = getActiveFishingModeName()
-                            local targetLoc = LOCATIONS and LOCATIONS[secretPityState.TargetSpot]
-                            if targetLoc then
-                                local targetCF = (typeof(targetLoc) == "CFrame") and targetLoc or CFrame.new(targetLoc + Vector3.new(0, 3, 0))
-                                local hrpNow = getHRP()
-                                if activeMode ~= "None" then
+                                local activeMode = getActiveFishingModeName()
+                                local targetLoc = LOCATIONS and LOCATIONS[secretPityState.TargetSpot]
+                                if targetLoc then
+                                    local targetCF = (typeof(targetLoc) == "CFrame") and targetLoc or CFrame.new(targetLoc + Vector3.new(0, 3, 0))
                                     pauseFishingMode(activeMode)
-                                    task.wait(0.25)
+                                    task.wait(0.3)
+                                    if getActiveFishingModeName() ~= "None" then
+                                        pauseFishingMode(getActiveFishingModeName())
+                                        task.wait(0.2)
+                                    end
+
+                                    secretPityState.StatusText = "Teleporting..."
+                                    updateSecretPityStatusUI(st)
+                                    local hrpNow = getHRP()
+                                    if not hrpNow or (hrpNow.Position - targetCF.Position).Magnitude > 120 then
+                                        pcall(function()
+                                            if LocalPlayer and type(LocalPlayer.RequestStreamAroundAsync) == "function" then
+                                                LocalPlayer:RequestStreamAroundAsync(targetCF.Position, 5)
+                                            end
+                                        end)
+                                        TeleportTo(targetCF)
+                                        task.wait(0.45)
+                                    end
+                                    local swappedParts = applySecretPityLoadout()
+                                    pcall(function() ensureRodEquipped(false) end)
+                                    secretPityState.StatusText = "Idle at Target"
+                                    local swapNote = (#swappedParts > 0) and (" (" .. table.concat(swappedParts, ", ") .. ")") or ""
+                                    NotifySuccess("Auto Secret Pity", string.format("Pity %.1f%% -> TP ke %s%s & diam (hidupkan fishing lagi secara manual).", pct, tostring(secretPityState.TargetSpot), swapNote))
+                                else
+                                    secretPityState.StatusText = "Invalid Target"
+                                    NotifyWarning("Auto Secret Pity", "Lokasi target tidak ditemukan.")
                                 end
-                                if not hrpNow or (hrpNow.Position - targetCF.Position).Magnitude > 120 then
-                                    pcall(function()
-                                        if LocalPlayer and type(LocalPlayer.RequestStreamAroundAsync) == "function" then
-                                            LocalPlayer:RequestStreamAroundAsync(targetCF.Position, 10)
-                                        end
-                                    end)
-                                    TeleportTo(targetCF)
-                                    task.wait(0.45)
-                                end
-                                local swappedParts = applySecretPityLoadout()
-                                pcall(function() ensureRodEquipped(false) end)
-                                secretPityState.StatusText = "Idle at Target"
-                                local swapNote = (#swappedParts > 0) and (" (" .. table.concat(swappedParts, ", ") .. ")") or ""
-                                NotifySuccess("Auto Secret Pity", string.format("Pity %.1f%% -> TP ke %s%s & diam (hidupkan fishing lagi secara manual).", pct, tostring(secretPityState.TargetSpot), swapNote))
-                            else
-                                secretPityState.StatusText = "Invalid Target"
-                                NotifyWarning("Auto Secret Pity", "Lokasi target tidak ditemukan.")
                             end
+                            updateSecretPityStatusUI(st)
                         end
-                        updateSecretPityStatusUI(st)
+                    end)
+                    if not okTick then
+                        warn("[AutoSecretPity] Loop error: " .. tostring(errTick))
                     end
                     task.wait(0.4)
                 end
