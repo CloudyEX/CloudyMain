@@ -1783,6 +1783,7 @@ local LOCATIONS = {
     ["The Singularity"]=CFrame.new(5363.8623, -1066.2504, 3.3601, -0.320841, 0.000000, -0.947133, 0.000000, 1.000000, 0.000000, 0.947133, -0.000000, -0.320841),
     ["Christmas Island"]=CFrame.new(1179.3925, 17.9768, 3047.1116, 0.707157, 0.000000, -0.707056, -0.000000, 1.000000, 0.000000, 0.707056, 0.000000, 0.707157),
     ["Yeti's Cavern"]=CFrame.new(1159.9, -1018.0, 2985.8),
+    ["Santa's Workshop"]=CFrame.new(2267.18652, -1128.5929, 3193.302, 0, 0, -1, 0, 1, 0, 1, 0, 0),
 }
 
 local function NormalizeTargetCFrame(targetCFrame)
@@ -36066,6 +36067,16 @@ if EventTab then
                 streamToPosition(XMAS_ISLAND_CF.Position)
                 TeleportTo(XMAS_ISLAND_CF)
                 NotifySuccess("Christmas", "Teleported to Christmas Island!")
+            end
+        })
+
+        Section_EventTab_TP:AddButton({
+            Title = "TP Santa's Workshop",
+            Callback = function()
+                local swCF = LOCATIONS["Santa's Workshop"] or CFrame.new(2267.18652, -1128.5929, 3193.302, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+                streamToPosition(swCF.Position)
+                TeleportTo(swCF)
+                NotifySuccess("Christmas", "Teleported to Santa's Workshop!")
             end
         })
 
