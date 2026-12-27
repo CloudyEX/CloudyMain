@@ -22285,6 +22285,7 @@ if MainTab then
             TierNameByNum = {},
             ExcludeTiers = { ["SECRET"] = true, ["FORGOTTEN"] = true },
             AutoStarterRod = true,
+            TargetBait = "None",
             UnlockedIds = {},
             UnlockedNames = {},
             SessionNewCount = 0,
@@ -22297,11 +22298,74 @@ if MainTab then
             SavedUserRodUUID = nil,
             SavedUserRodName = nil,
             SavedUserBaitId = nil,
+            SavedSessionBaitId = nil,
             LastBaitCheckAt = 0,
             SwappedToStarter = false,
             RemoteHooked = false,
             TriedBuyStarter = false,
         }
+
+        local indexBaitMap = {}
+        local indexBaitDropdown = nil
+
+        local function getIndexBaitInventoryData()
+            local baitValues = { "None" }
+            local baitMap = {}
+            pcall(function()
+                local replion = GetPlayerDataReplion()
+                local inv = replion and replion:GetExpect("Inventory")
+                if type(inv) ~= "table" or type(inv.Baits) ~= "table" then return end
+                local iu = ItemUtility
+                if not iu then
+                    local sh = ReplicatedStorage:FindFirstChild("Shared")
+                    if sh and sh:FindFirstChild("ItemUtility") then
+                        iu = require(sh.ItemUtility)
+                    end
+                end
+                local seen = {}
+                for _, bait in pairs(inv.Baits) do
+                    if type(bait) == "table" and bait.Id then
+                        local bid = tonumber(bait.Id) or 0
+                        local bName = bait.Name or bait.Identifier
+                        if iu and bid > 0 then
+                            pcall(function()
+                                local bd = iu:GetBaitData(bid)
+                                if bd and bd.Data and bd.Data.Name then
+                                    bName = tostring(bd.Data.Name)
+                                end
+                            end)
+                        end
+                        bName = tostring(bName or ("Bait #" .. tostring(bid)))
+                        if not seen[bName] and bid > 0 then
+                            seen[bName] = true
+                            baitMap[bName] = { Id = bid, Name = bName }
+                            table.insert(baitValues, bName)
+                        end
+                    end
+                end
+            end)
+            return baitValues, baitMap
+        end
+
+        local function refreshIndexBaitList()
+            local vals, map = getIndexBaitInventoryData()
+            indexBaitMap = map
+            if indexBaitDropdown and type(indexBaitDropdown.SetValues) == "function" then
+                pcall(function() indexBaitDropdown:SetValues(vals) end)
+            end
+        end
+
+        local function getIndexSelectedBaitId()
+            local sel = indexState.TargetBait
+            if not sel or sel == "None" then return nil end
+            local entry = indexBaitMap[sel]
+            if not entry then
+                local _, freshMap = getIndexBaitInventoryData()
+                indexBaitMap = freshMap
+                entry = freshMap[sel]
+            end
+            return entry and tonumber(entry.Id) or nil
+        end
 
         local indexStatusParagraph = Section_MainTab_AutoIndex:AddParagraph({
             Title = "Auto Full Index Status",
@@ -23018,7 +23082,7 @@ if MainTab then
                 task.wait(0.25)
             end
             if RE_EquipTool then
-                local equippedSlot = (type(findHotbarSlotByUUID) == "function" and findHotbarSlotByUUID(rodEntry.UUID)) or 1
+                local equippedSlot = (type(findHotbarSlotByUUID) == "function" and findHotbarSlotByUUID(targetUUID)) or 1
                 pcall(function() RE_EquipTool:FireServer(equippedSlot) end)
                 task.wait(0.2)
             end
@@ -23027,6 +23091,20 @@ if MainTab then
             indexState.ActiveRodText = displayName or getCurrentEquippedRodDisplay()
             indexState.LastInfo = "Ganti rod ke " .. indexState.ActiveRodText
             return true
+        end
+
+        local function syncIndexTargetBait()
+            local targetBaitId = getIndexSelectedBaitId()
+            if not targetBaitId then return end
+            if not indexState.SavedSessionBaitId then
+                local curBait = getCurrentEquippedBaitId()
+                if curBait and curBait > 0 then
+                    indexState.SavedSessionBaitId = curBait
+                end
+            end
+            if getCurrentEquippedBaitId() ~= targetBaitId then
+                pcall(equipBaitByIdSafe, targetBaitId)
+            end
         end
 
         local function syncIndexStarterRod(needStarter)
@@ -23043,6 +23121,8 @@ if MainTab then
                     end
                 end
 
+                local desiredBaitId = getIndexSelectedBaitId() or indexState.SavedUserBaitId
+
                 if not holdingStarter then
                     if not indexState.SwappedToStarter then
                         if curEq and curEq.UUID and curId ~= 1 then
@@ -23058,11 +23138,10 @@ if MainTab then
                     if starter then
                         if equipRodByUUID(starter.UUID, "Starter Rod") then
                             indexState.SwappedToStarter = true
-                            local keepBait = indexState.SavedUserBaitId
-                            if keepBait then
+                            if desiredBaitId then
                                 task.delay(0.35, function()
                                     if indexState.Active then
-                                        pcall(equipBaitByIdSafe, keepBait)
+                                        pcall(equipBaitByIdSafe, desiredBaitId)
                                     end
                                 end)
                             end
@@ -23077,21 +23156,21 @@ if MainTab then
                         pcall(function() hum:EquipTool(starterTool) end)
                         indexState.SwappedToStarter = true
                         indexState.ActiveRodText = "Starter Rod"
-                        local keepBait = indexState.SavedUserBaitId
-                        if keepBait then
+                        if desiredBaitId then
                             task.delay(0.35, function()
                                 if indexState.Active then
-                                    pcall(equipBaitByIdSafe, keepBait)
+                                    pcall(equipBaitByIdSafe, desiredBaitId)
                                 end
                             end)
                         end
                         return
                     end
-                elseif indexState.SavedUserBaitId and (os.clock() - (indexState.LastBaitCheckAt or 0)) >= 1.5 then
+                elseif desiredBaitId and (os.clock() - (indexState.LastBaitCheckAt or 0)) >= 1.5 then
                     local curBait = getCurrentEquippedBaitId()
-                    if curBait == 1 and indexState.SavedUserBaitId ~= 1 then
+                    local selectedId = getIndexSelectedBaitId()
+                    if (selectedId and curBait ~= selectedId) or (not selectedId and curBait == 1 and indexState.SavedUserBaitId and indexState.SavedUserBaitId ~= 1) then
                         indexState.LastBaitCheckAt = os.clock()
-                        pcall(equipBaitByIdSafe, indexState.SavedUserBaitId)
+                        pcall(equipBaitByIdSafe, desiredBaitId)
                     end
                 end
                 indexState.ActiveRodText = getCurrentEquippedRodDisplay()
@@ -23102,7 +23181,7 @@ if MainTab then
                 if indexState.SavedUserRodUUID then
                     local restoreUUID = indexState.SavedUserRodUUID
                     local restoreName = indexState.SavedUserRodName or "Rod Awal"
-                    local restoreBait = indexState.SavedUserBaitId
+                    local restoreBait = (indexState.Active and getIndexSelectedBaitId()) or indexState.SavedUserBaitId
                     if equipRodByUUID(restoreUUID, restoreName) then
                         indexState.SwappedToStarter = false
                         indexState.SavedUserRodUUID = nil
@@ -23123,7 +23202,7 @@ if MainTab then
                     if prevTool and hum then
                         pcall(function() hum:EquipTool(prevTool) end)
                     end
-                    local restoreBait = indexState.SavedUserBaitId
+                    local restoreBait = (indexState.Active and getIndexSelectedBaitId()) or indexState.SavedUserBaitId
                     indexState.SwappedToStarter = false
                     indexState.SavedUserRodName = nil
                     indexState.SavedUserBaitId = nil
@@ -23136,6 +23215,10 @@ if MainTab then
                     indexState.SwappedToStarter = false
                     indexState.SavedUserBaitId = nil
                 end
+            end
+
+            if indexState.Active then
+                syncIndexTargetBait()
             end
 
             indexState.ActiveRodText = getCurrentEquippedRodDisplay()
@@ -23182,6 +23265,7 @@ if MainTab then
                     "Target Ikan: " .. targetFishText,
                     "Exclude Tier: " .. exclTxt,
                     "Rod Aktif: " .. indexState.ActiveRodText,
+                    "Target Bait: " .. tostring(indexState.TargetBait or "None"),
                     "Progres: " .. areaProgText,
                     "Info: " .. indexState.LastInfo,
                 }, "\n"))
@@ -23228,6 +23312,13 @@ if MainTab then
                     pcall(syncIndexStarterRod, false)
                 end)
             end
+            if indexState.SavedSessionBaitId then
+                local restoreSessionBait = indexState.SavedSessionBaitId
+                indexState.SavedSessionBaitId = nil
+                task.delay(0.4, function()
+                    pcall(equipBaitByIdSafe, restoreSessionBait)
+                end)
+            end
             pcall(refreshIndexSnapshot)
         end
 
@@ -23268,6 +23359,13 @@ if MainTab then
                             end
                             if indexState.SwappedToStarter then
                                 syncIndexStarterRod(false)
+                            end
+                            if indexState.SavedSessionBaitId then
+                                local restoreSessionBait = indexState.SavedSessionBaitId
+                                indexState.SavedSessionBaitId = nil
+                                task.delay(0.4, function()
+                                    pcall(equipBaitByIdSafe, restoreSessionBait)
+                                end)
                             end
                             updateIndexStatusUI(nil, totalTarget, totalUnlocked, totalMissing, totalDeferred, totalEventBlocked)
                             NotifySuccess("Auto Full Index", "Semua target ikan Index sudah lengkap!")
@@ -23383,10 +23481,37 @@ if MainTab then
             end
         })
 
+        local initIdxBaitVals, initIdxBaitMap = getIndexBaitInventoryData()
+        indexBaitMap = initIdxBaitMap
+
+        indexBaitDropdown = Section_MainTab_AutoIndex:AddDropdown("Dropdown_AutoIndexBait", {
+            Title = "Auto Switch Bait",
+            Description = "Otomatis pakai bait ini saat Auto Full Index berjalan lalu balik ke bait awal saat selesai (None = tetap bait sekarang)",
+            Values = initIdxBaitVals,
+            Default = "None",
+            Multi = false,
+            Callback = function(val)
+                if type(val) == "string" and val ~= "" then
+                    indexState.TargetBait = val
+                    if indexState.Active then
+                        if val == "None" and indexState.SavedSessionBaitId then
+                            local rb = indexState.SavedSessionBaitId
+                            indexState.SavedSessionBaitId = nil
+                            pcall(equipBaitByIdSafe, rb)
+                        else
+                            pcall(syncIndexTargetBait)
+                        end
+                    end
+                    pcall(refreshIndexSnapshot)
+                end
+            end
+        })
+
         Section_MainTab_AutoIndex:AddButton({
             Title = "Sync Index Progress",
-            Description = "Perbarui daftar ikan yang belum terbuka dan cek spot Teleport berikutnya",
+            Description = "Perbarui daftar ikan yang belum terbuka, daftar bait, dan cek spot Teleport berikutnya",
             Callback = function()
+                refreshIndexBaitList()
                 local picked, _, _, _, totalMissing = refreshIndexSnapshot()
                 if picked then
                     NotifyInfo("Auto Full Index", "Tersisa " .. tostring(totalMissing) .. " ikan target, fokus berikut di " .. picked.SpotName)
@@ -23412,7 +23537,11 @@ if MainTab then
             end
         })
 
-        task.defer(refreshIndexSnapshot)
+        task.defer(function()
+            refreshIndexSnapshot()
+            task.wait(1.2)
+            refreshIndexBaitList()
+        end)
     end)
 end
 
