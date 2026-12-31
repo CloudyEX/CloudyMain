@@ -1634,6 +1634,8 @@ local aa = {
                 end
             end
             self._loading = true
+            self._loadGen = (self._loadGen or 0) + 1
+            local myLoadGen = self._loadGen
             for _, opt in ipairs(nonToggles) do
                 self._loadingIdx = opt.idx
                 pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
@@ -1641,6 +1643,7 @@ local aa = {
             self._loadingIdx = nil
             task.spawn(function()
                 task.wait(0.05)
+                if myLoadGen ~= self._loadGen then return end
                 for _, opt in ipairs(falseToggles) do
                     local existing = opts[opt.idx]
                     if existing and existing.Value ~= false then
@@ -1653,11 +1656,14 @@ local aa = {
                     task.wait()
                 end
                 for _, opt in ipairs(trueToggles) do
-                    task.spawn(function()
-                        pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
-                    end)
+                    if myLoadGen ~= self._loadGen then return end
+                    self._loadingIdx = opt.idx
+                    pcall(function() self.Parser[opt.type].Load(opt.idx, opt) end)
+                    task.wait()
                 end
+                if myLoadGen ~= self._loadGen then return end
                 task.wait(0.15)
+                if myLoadGen ~= self._loadGen then return end
                 self._loadingIdx = nil
                 self._loading = false
                 self._readyForAutoSave = true
@@ -1691,6 +1697,9 @@ local aa = {
         function SaveManager:LoadAutoloadConfig()
             self:BuildFolderTree()
             self:_attachLifecycleFlush()
+            self._autoloadCalled = true
+            local ap=_normFsPath(self.Folder.."/settings/autoload.txt")
+            local autoLoadName = _fsIsFile(ap) and self:_sanitizeName(tostring(_fsRead(ap) or "")) or ""
             local autoSavePath = _normFsPath(self.Folder.."/settings/"..self.AutoSaveName..".json")
             if self:IsAutoSaveEnabled() and _fsIsFile(autoSavePath) then
                 local ok = self:Load(self.AutoSaveName)
@@ -1699,18 +1708,21 @@ local aa = {
                     return
                 end
             end
-            local ap=_normFsPath(self.Folder.."/settings/autoload.txt")
-            if _fsIsFile(ap) then
-                local name=self:_sanitizeName(tostring(_fsRead(ap) or ""))
-                if name ~= "" then
-                    local ok,err=self:Load(name)
-                    if not ok then
-                        self._readyForAutoSave = true
-                        return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed to load: "..tostring(err),Duration=7})
-                    end
-                    self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Auto loaded %q",name),Duration=7})
-                    return
+            if autoLoadName ~= "" then
+                local ok,err=self:Load(autoLoadName)
+                if not ok then
+                    self._readyForAutoSave = true
+                    return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="Failed to load: "..tostring(err),Duration=7})
                 end
+                if self:IsAutoSaveEnabled() then
+                    task.delay(0.8, function()
+                        if not self._loading and self:IsAutoSaveEnabled() then
+                            self:SaveAutoSave()
+                        end
+                    end)
+                end
+                self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Auto loaded %q",autoLoadName),Duration=7})
+                return
             end
             self._readyForAutoSave = true
         end
@@ -1806,6 +1818,13 @@ local aa = {
                 else
                     if type(name)~="string" or name=="" then return self.Library:Notify({Title="Interface",Content="Config loader",SubContent="No config selected",Duration=7}) end
                     _fsWrite(_autoPath,name)
+                    if self:IsAutoSaveEnabled() then
+                        local namedPath = _normFsPath(self.Folder.."/settings/"..name..".json")
+                        local namedRaw = _fsRead(namedPath)
+                        if namedRaw then
+                            _fsWrite(_normFsPath(self.Folder.."/settings/"..self.AutoSaveName..".json"), namedRaw)
+                        end
+                    end
                     autoBtn:SetDesc("Current autoload: "..name)
                     self.Library:Notify({Title="Interface",Content="Config loader",SubContent=string.format("Set %q to autoload",name),Duration=7})
                 end
@@ -1815,8 +1834,8 @@ local aa = {
                 if curAuto ~= "" then autoBtn:SetDesc("Current autoload: "..curAuto) end
             end
             self:IgnoreThemeSettings()
-            task.delay(4, function()
-                if not self._loading and not self._readyForAutoSave then
+            task.delay(10, function()
+                if not self._loading and not self._readyForAutoSave and not self._autoloadCalled then
                     self._readyForAutoSave = true
                 end
             end)
@@ -8003,6 +8022,27 @@ local aa = {
                 if C then
                     l.Values = C
                 end
+                if l._pendingValue ~= nil then
+                    local pending = l._pendingValue
+                    if l.Multi and type(pending) == "table" then
+                        local matched = {}
+                        for k, v in next, pending do
+                            local keyStr = (type(k) == "string" and v) and k or (type(k) == "number" and type(v) == "string" and v or nil)
+                            if keyStr and table.find(l.Values, keyStr) then
+                                matched[keyStr] = true
+                            end
+                        end
+                        if next(matched) ~= nil then
+                            l._pendingValue = nil
+                            l:SetValue(matched)
+                            return
+                        end
+                    elseif not l.Multi and table.find(l.Values, pending) then
+                        l._pendingValue = nil
+                        l:SetValue(pending)
+                        return
+                    end
+                end
                 if l.Opened then
                     l:BuildDropdownList()
                 else
@@ -8025,13 +8065,22 @@ local aa = {
                                 D[keyStr] = true
                             end
                         end
+                        if next(D) == nil and next(C) ~= nil then
+                            l._pendingValue = C
+                        else
+                            l._pendingValue = nil
+                        end
                     end
                     l.Value = D
                 else
                     if not C then
+                        l._pendingValue = nil
                         l.Value = nil
                     elseif table.find(l.Values, C) then
+                        l._pendingValue = nil
                         l.Value = C
+                    else
+                        l._pendingValue = C
                     end
                 end
                 if l.Opened and not l._listDirty then
